@@ -43,7 +43,7 @@ export function AIAssistant({ cows, rations, feedLibrary }: AIAssistantProps) {
       toast({
         title: "⚠️ لا توجد أبقار / Aucune vache",
         description: "أضف أبقار أولاً لتحليل القطيع",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -243,13 +243,14 @@ export function AIAssistant({ cows, rations, feedLibrary }: AIAssistantProps) {
         toast({
           title: "✅ اكتمل التحليل / Analyse terminée",
           description: `تم إنشاء ${newRecommendations.length} توصية ذكية`,
+          type: "success",
         })
       } catch (error) {
         console.error("Error generating recommendations:", error)
         toast({
           title: "❌ خطأ في التحليل / Erreur",
           description: "حدث خطأ أثناء تحليل القطيع",
-          variant: "destructive",
+          type: "error",
         })
         setAnalyzing(false)
       }
