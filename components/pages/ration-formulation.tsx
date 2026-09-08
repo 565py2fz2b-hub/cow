@@ -102,7 +102,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
     if (!selectedCow) {
       toast({
         title: "اختر بقرة أولاً / Sélectionnez une vache",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -111,7 +111,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
       toast({
         title: "مكتبة الأعلاف فارغة / Bibliothèque vide",
         description: "أضف أعلاف أولاً / Ajoutez des aliments d'abord",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -126,7 +126,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
           toast({
             title: "❌ فشل الإنشاء / Échec",
             description: "لا توجد أعلاف متوفرة كافية",
-            variant: "destructive",
+            type: "error",
           })
           setAnalyzing(false)
           return
@@ -138,13 +138,14 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
         toast({
           title: "✨ تم إنشاء العليقة بنجاح / Ration générée",
           description: "تم تحسين العليقة حسب احتياجات البقرة",
+          type: "success",
         })
       } catch (error) {
         console.error("Error generating ration:", error)
         toast({
           title: "❌ خطأ في الإنشاء / Erreur",
           description: "حدث خطأ أثناء إنشاء العليقة",
-          variant: "destructive",
+          type: "error",
         })
         setAnalyzing(false)
       }
@@ -165,12 +166,14 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
       toast({
         title: "✅ تمت الإضافة / Ajouté",
         description: `${ingredient.name} - زيادة الكمية إلى ${(existing.quantity + quantity).toFixed(1)} كغ`,
+        type: "success",
       })
     } else {
       setCurrentRation([...currentRation, { ingredientId: ingredient.id, quantity }])
       toast({
         title: "✅ تمت الإضافة / Ajouté",
         description: `${ingredient.name} - ${quantity} كغ`,
+        type: "success",
       })
     }
     setShowAddIngredient(false)
@@ -200,7 +203,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
     if (!selectedCow) {
       toast({
         title: "اختر بقرة أولاً / Sélectionnez une vache",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -208,7 +211,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
     if (currentRation.length === 0) {
       toast({
         title: "أضف مكونات / Ajoutez des ingrédients",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -216,7 +219,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
     if (!rationName.trim()) {
       toast({
         title: "أدخل اسم العليقة / Entrez un nom",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -259,6 +262,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
     toast({
       title: "✅ تم حفظ العليقة / Ration sauvegardée",
       description: `${rationName} - ${validation.totalDM.toFixed(1)} kg MS/jour`,
+      type: "success",
     })
 
     // إعادة تعيين
