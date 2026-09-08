@@ -1,37 +1,45 @@
 "use client"
 
-import { useState } from "react"
-import { motion } from "framer-motion"
-import { Plus, Search, Trash2, Edit, Wheat } from "lucide-react"
+import { useState, useEffect } from "react"
+import { motion, AnimatePresence } from "framer-motion"
+import { Plus, Search, Trash2, Edit, Wheat, FlaskConical, BookOpen, Download, Upload, TrendingUp, AlertCircle, CheckCircle2, Calendar } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input" 
+import { Input } from "@/components/ui/input"
 import { Badge } from "@/components/ui/badge"
 import {
   Dialog,
   DialogContent,
+  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DEFAULT_FEED_LIBRARY } from "@/lib/constants"
 import type { FeedIngredient } from "@/types"
-import { generateId } from "@/lib/utils"
-import { toast } from "@/hooks/use-toast"
+import { generateId, formatDate } from "@/lib/utils"
+import { useToast } from "@/hooks/use-toast"
 
 interface FeedLibraryProps {
   feedLibrary: FeedIngredient[]
-  setFeedLibrary: (feeds: FeedIngredient[]) => void
+  setFeedLibrary: (library: FeedIngredient[]) => void
 }
 
 export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
+  const { toast } = useToast()
   const [searchQuery, setSearchQuery] = useState("")
-  const [dialogOpen, setDialogOpen] = useState(false)
-  const [editingFeed, setEditingFeed] = useState<FeedIngredient | null>(null)
   const [selectedType, setSelectedType] = useState<string>("all")
+  const [selectedView, setSelectedView] = useState<"grid" | "table">("grid")
+  const [showAddDialog, setShowAddDialog] = useState(false)
+  const [editingFeed, setEditingFeed] = useState<FeedIngredient | null>(null)
+  const [showLabOnly, setShowLabOnly] = useState(false)
 
+  // Form data for add/edit dialog
   const [formData, setFormData] = useState<Partial<FeedIngredient>>({
     name: "",
+    nameAr: "",
+    nameFr: "",
     type: "forage",
     dryMatter: 0,
     crudeProtein: 0,
@@ -47,20 +55,42 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
     sodium: 0,
     price: 0,
     availability: 0,
+    description: "",
+    source: "",
+    labAnalysis: false,
+    analysisDate: "",
+    notes: "",
   })
 
-  const loadDefaultLibrary = () => {
-    setFeedLibrary(DEFAULT_FEED_LIBRARY)
-    toast({
-      title: "Bibliothèque chargée",
-      description: "Les aliments INRA par défaut ont été ajoutés",
-    })
-  }
+  // تحميل المكتبة الافتراضية عند أول استخدام
+  useEffect(() => {
+    if (feedLibrary.length === 0) {
+      setFeedLibrary(DEFAULT_FEED_LIBRARY)
+      const labAnalysisCount = DEFAULT_FEED_LIBRARY.filter(f => f.labAnalysis).length
+      toast({
+        title: "✅ تم تحميل مكتبة الأعلاف / Bibliothèque chargée",
+        description: `${DEFAULT_FEED_LIBRARY.length} علف متوفر (${labAnalysisCount} محلل مخبرياً) - INRA 2018`,
+      })
+    }
+  }, [feedLibrary.length, setFeedLibrary, toast])
+
+  const filteredFeeds = feedLibrary.filter((feed) => {
+    const matchesSearch =
+      feed.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      feed.nameAr?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      feed.nameFr?.toLowerCase().includes(searchQuery.toLowerCase()) ||
+      feed.description?.toLowerCase().includes(searchQuery.toLowerCase())
+    const matchesType = selectedType === "all" || feed.type === selectedType
+    const matchesLab = !showLabOnly || feed.labAnalysis
+    return matchesSearch && matchesType && matchesLab
+  })
 
   const openAddDialog = () => {
     setEditingFeed(null)
     setFormData({
       name: "",
+      nameAr: "",
+      nameFr: "",
       type: "forage",
       dryMatter: 0,
       crudeProtein: 0,
@@ -76,22 +106,27 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
       sodium: 0,
       price: 0,
       availability: 0,
+      description: "",
+      source: "",
+      labAnalysis: false,
+      analysisDate: "",
+      notes: "",
     })
-    setDialogOpen(true)
+    setShowAddDialog(true)
   }
 
   const openEditDialog = (feed: FeedIngredient) => {
     setEditingFeed(feed)
     setFormData(feed)
-    setDialogOpen(true)
+    setShowAddDialog(true)
   }
 
   const handleSave = () => {
     if (!formData.name || !formData.type) {
       toast({
-        title: "Erreur",
-        description: "Veuillez remplir tous les champs obligatoires",
-        variant: "destructive",
+        title: "خطأ / Erreur",
+        description: "يرجى ملء الحقول المطلوبة / Veuillez remplir les champs requis",
+        type: "error",
       })
       return
     }
@@ -103,8 +138,8 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
         )
       )
       toast({
-        title: "Aliment modifié",
-        description: `${formData.name} a été mis à jour`,
+        title: "✅ تم التعديل / Modifié",
+        description: `${formData.name} تم تحديثه بنجاح`,
       })
     } else {
       const newFeed: FeedIngredient = {
@@ -113,42 +148,56 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
       } as FeedIngredient
       setFeedLibrary([...feedLibrary, newFeed])
       toast({
-        title: "Aliment ajouté",
-        description: `${formData.name} a été ajouté à la bibliothèque`,
+        title: "✅ تمت الإضافة / Ajouté",
+        description: `${formData.name} تمت إضافته للمكتبة`,
       })
     }
 
-    setDialogOpen(false)
+    setShowAddDialog(false)
   }
 
   const handleDelete = (id: string) => {
     const feed = feedLibrary.find(f => f.id === id)
     setFeedLibrary(feedLibrary.filter((f) => f.id !== id))
     toast({
-      title: "Aliment supprimé",
-      description: `${feed?.name} a été retiré de la bibliothèque`,
+      title: "🗑️ تم الحذف / Supprimé",
+      description: `${feed?.name} تم حذفه من المكتبة`,
     })
   }
 
-  const filteredFeeds = feedLibrary.filter((feed) => {
-    const matchesSearch = feed.name.toLowerCase().includes(searchQuery.toLowerCase())
-    const matchesType = selectedType === "all" || feed.type === selectedType
-    return matchesSearch && matchesType
-  })
+  const handleResetLibrary = () => {
+    setFeedLibrary(DEFAULT_FEED_LIBRARY)
+    const labAnalysisCount = DEFAULT_FEED_LIBRARY.filter(f => f.labAnalysis).length
+    toast({
+      title: "✅ تمت إعادة تحميل المكتبة / Bibliothèque réinitialisée",
+      description: `${DEFAULT_FEED_LIBRARY.length} علف (${labAnalysisCount} محلل مخبرياً)`,
+    })
+  }
 
   const typeColors = {
-    forage: "bg-green-100 text-green-800",
-    concentrate: "bg-yellow-100 text-yellow-800",
-    mineral: "bg-blue-100 text-blue-800",
-    supplement: "bg-purple-100 text-purple-800",
+    forage: "bg-green-100 text-green-800 border-green-300",
+    concentrate: "bg-yellow-100 text-yellow-800 border-yellow-300",
+    mineral: "bg-blue-100 text-blue-800 border-blue-300",
+    supplement: "bg-purple-100 text-purple-800 border-purple-300",
   }
 
   const typeLabels = {
-    forage: "Fourrage",
-    concentrate: "Concentré",
-    mineral: "Minéral",
-    supplement: "Supplément",
+    forage: "علف خشن / Fourrage",
+    concentrate: "مركز / Concentré",
+    mineral: "معدني / Minéral",
+    supplement: "مكمل / Supplément",
   }
+
+  const typeStats = {
+    all: feedLibrary.length,
+    forage: feedLibrary.filter((f) => f.type === "forage").length,
+    concentrate: feedLibrary.filter((f) => f.type === "concentrate").length,
+    mineral: feedLibrary.filter((f) => f.type === "mineral").length,
+    supplement: feedLibrary.filter((f) => f.type === "supplement").length,
+  }
+
+  const labAnalysisCount = feedLibrary.filter(f => f.labAnalysis).length
+  const labAnalysisPercent = feedLibrary.length > 0 ? (labAnalysisCount / feedLibrary.length) * 100 : 0
 
   return (
     <div className="space-y-6">
@@ -156,296 +205,640 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex flex-col md:flex-row md:items-center md:justify-between gap-4"
+        className="space-y-2"
       >
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900">Bibliothèque d'Aliments</h1>
-          <p className="text-gray-600">Gérez vos ingrédients avec les valeurs INRA</p>
-        </div>
-        <div className="flex gap-2">
-          {feedLibrary.length === 0 && (
-            <Button onClick={loadDefaultLibrary} variant="outline">
-              <Wheat className="h-4 w-4 mr-2" />
-              Charger bibliothèque INRA
-            </Button>
-          )}
-          <Button onClick={openAddDialog}>
-            <Plus className="h-4 w-4 mr-2" />
-            Ajouter un aliment
-          </Button>
-        </div>
+        <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+          <Wheat className="h-8 w-8 text-green-600" />
+          مكتبة الأعلاف / Bibliothèque d'aliments
+        </h1>
+        <p className="text-gray-600">
+          {feedLibrary.length} علف متوفر • {labAnalysisCount} محلل مخبرياً ({labAnalysisPercent.toFixed(0)}%)
+        </p>
       </motion.div>
 
-      {/* Filters */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.1 }}
-        className="flex flex-col md:flex-row gap-4"
-      >
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400" />
+      {/* Statistics Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
+        <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-green-700 font-medium">أعلاف خشنة</p>
+                <p className="text-2xl font-bold text-green-900">{typeStats.forage}</p>
+              </div>
+              <Wheat className="h-10 w-10 text-green-600 opacity-50" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-yellow-50 to-yellow-100 border-yellow-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-yellow-700 font-medium">مركزات</p>
+                <p className="text-2xl font-bold text-yellow-900">{typeStats.concentrate}</p>
+              </div>
+              <TrendingUp className="h-10 w-10 text-yellow-600 opacity-50" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-blue-700 font-medium">معادن</p>
+                <p className="text-2xl font-bold text-blue-900">{typeStats.mineral}</p>
+              </div>
+              <FlaskConical className="h-10 w-10 text-blue-600 opacity-50" />
+            </div>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+          <CardContent className="p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-purple-700 font-medium">تحاليل مخبرية</p>
+                <p className="text-2xl font-bold text-purple-900">{labAnalysisCount}</p>
+              </div>
+              <CheckCircle2 className="h-10 w-10 text-purple-600 opacity-50" />
+            </div>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Actions */}
+      <div className="flex flex-col md:flex-row gap-4">
+        <div className="flex-1 relative">
+          <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-5 w-5 text-gray-400" />
           <Input
-            placeholder="Rechercher un aliment..."
             value={searchQuery}
-            onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="بحث في الأعلاف... / Rechercher..."
             className="pl-10"
           />
         </div>
-        <div className="flex gap-2 flex-wrap">
+        <div className="flex gap-2">
           <Button
-            variant={selectedType === "all" ? "default" : "outline"}
-            onClick={() => setSelectedType("all")}
-            size="sm"
+            variant={showLabOnly ? "default" : "outline"}
+            onClick={() => setShowLabOnly(!showLabOnly)}
+            className={showLabOnly ? "bg-purple-600" : ""}
           >
-            Tous
+            <FlaskConical className="h-4 w-4 mr-2" />
+            تحاليل مخبرية فقط
           </Button>
-          {Object.entries(typeLabels).map(([key, label]) => (
-            <Button
-              key={key}
-              variant={selectedType === key ? "default" : "outline"}
-              onClick={() => setSelectedType(key)}
-              size="sm"
-            >
-              {label}
-            </Button>
-          ))}
+          <Button onClick={handleResetLibrary} variant="outline">
+            <Download className="h-4 w-4 mr-2" />
+            إعادة تحميل
+          </Button>
+          <Button onClick={openAddDialog} className="bg-green-600">
+            <Plus className="h-4 w-4 mr-2" />
+            إضافة علف
+          </Button>
         </div>
-      </motion.div>
+      </div>
+
+      {/* Type Filters */}
+      <div className="flex gap-2 flex-wrap">
+        <Button
+          variant={selectedType === "all" ? "default" : "outline"}
+          onClick={() => setSelectedType("all")}
+          size="sm"
+        >
+          الكل / Tous ({typeStats.all})
+        </Button>
+        <Button
+          variant={selectedType === "forage" ? "default" : "outline"}
+          onClick={() => setSelectedType("forage")}
+          size="sm"
+          className={selectedType === "forage" ? "bg-green-600" : ""}
+        >
+          أعلاف خشنة / Fourrages ({typeStats.forage})
+        </Button>
+        <Button
+          variant={selectedType === "concentrate" ? "default" : "outline"}
+          onClick={() => setSelectedType("concentrate")}
+          size="sm"
+          className={selectedType === "concentrate" ? "bg-yellow-600" : ""}
+        >
+          مركزات / Concentrés ({typeStats.concentrate})
+        </Button>
+        <Button
+          variant={selectedType === "mineral" ? "default" : "outline"}
+          onClick={() => setSelectedType("mineral")}
+          size="sm"
+          className={selectedType === "mineral" ? "bg-blue-600" : ""}
+        >
+          معادن / Minéraux ({typeStats.mineral})
+        </Button>
+        <Button
+          variant={selectedType === "supplement" ? "default" : "outline"}
+          onClick={() => setSelectedType("supplement")}
+          size="sm"
+          className={selectedType === "supplement" ? "bg-purple-600" : ""}
+        >
+          مكملات / Suppléments ({typeStats.supplement})
+        </Button>
+      </div>
 
       {/* Feed Grid */}
-      {filteredFeeds.length === 0 ? (
-        <Card>
-          <CardContent className="py-12 text-center">
-            <Wheat className="h-12 w-12 text-gray-400 mx-auto mb-4" />
-            <p className="text-gray-500">
-              {feedLibrary.length === 0
-                ? "Aucun aliment dans la bibliothèque. Ajoutez-en un ou chargez la bibliothèque INRA."
-                : "Aucun aliment trouvé avec ces filtres."}
-            </p>
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-          {filteredFeeds.map((feed, index) => (
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+        <AnimatePresence mode="popLayout">
+          {filteredFeeds.map((feed) => (
             <motion.div
               key={feed.id}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: index * 0.05 }}
+              initial={{ opacity: 0, scale: 0.95 }}
+              animate={{ opacity: 1, scale: 1 }}
+              exit={{ opacity: 0, scale: 0.95 }}
+              whileHover={{ scale: 1.02 }}
+              transition={{ duration: 0.2 }}
+              layout
             >
-              <Card className="hover:shadow-lg transition-shadow">
-                <CardHeader>
-                  <div className="flex items-start justify-between">
+              <Card className={`h-full hover:shadow-lg transition-shadow ${feed.labAnalysis ? 'border-2 border-purple-300' : ''}`}>
+                <CardHeader className="pb-3">
+                  <div className="flex justify-between items-start">
                     <div className="flex-1">
-                      <CardTitle className="text-lg">{feed.name}</CardTitle>
-                      <Badge className={`mt-2 ${typeColors[feed.type]}`}>
-                        {typeLabels[feed.type]}
-                      </Badge>
+                      <div className="flex items-center gap-2">
+                        <CardTitle className="text-lg">{feed.nameAr || feed.name}</CardTitle>
+                        {feed.labAnalysis && (
+                          <FlaskConical className="h-4 w-4 text-purple-600" />
+                        )}
+                      </div>
+                      {feed.nameFr && (
+                        <p className="text-xs text-gray-500 mt-1">{feed.nameFr}</p>
+                      )}
+                      {feed.description && (
+                        <p className="text-xs text-gray-600 mt-1">{feed.description}</p>
+                      )}
                     </div>
-                    <div className="flex gap-1">
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => openEditDialog(feed)}
-                      >
-                        <Edit className="h-4 w-4" />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => handleDelete(feed.id)}
-                      >
-                        <Trash2 className="h-4 w-4 text-red-500" />
-                      </Button>
-                    </div>
+                    <Badge className={typeColors[feed.type]}>
+                      {feed.type === "forage" && "خشن"}
+                      {feed.type === "concentrate" && "مركز"}
+                      {feed.type === "mineral" && "معدني"}
+                      {feed.type === "supplement" && "مكمل"}
+                    </Badge>
                   </div>
                 </CardHeader>
-                <CardContent>
-                  <div className="space-y-2 text-sm">
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">MS:</span>
-                      <span className="font-medium">{feed.dryMatter}%</span>
+                <CardContent className="space-y-4">
+                  {/* Nutritional Values */}
+                  <div className="grid grid-cols-2 gap-3 text-sm">
+                    <div className="bg-blue-50 p-2 rounded">
+                      <p className="text-xs text-gray-600">MS %</p>
+                      <p className="font-bold text-blue-900">{feed.dryMatter}%</p>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">MAT:</span>
-                      <span className="font-medium">{feed.crudeProtein}%</span>
+                    <div className="bg-green-50 p-2 rounded">
+                      <p className="text-xs text-gray-600">UFL/kg</p>
+                      <p className="font-bold text-green-900">{feed.ufl.toFixed(2)}</p>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">UFL:</span>
-                      <span className="font-medium">{feed.ufl.toFixed(2)}/kg MS</span>
+                    <div className="bg-purple-50 p-2 rounded">
+                      <p className="text-xs text-gray-600">PDI g/kg</p>
+                      <p className="font-bold text-purple-900">{feed.digestibleProtein}</p>
                     </div>
-                    <div className="flex justify-between">
-                      <span className="text-gray-600">PDI:</span>
-                      <span className="font-medium">{feed.digestibleProtein}g/kg</span>
+                    <div className="bg-yellow-50 p-2 rounded">
+                      <p className="text-xs text-gray-600">NDF %</p>
+                      <p className="font-bold text-yellow-900">{feed.ndf}%</p>
                     </div>
-                    <div className="flex justify-between border-t pt-2 mt-2">
-                      <span className="text-gray-600">Prix:</span>
-                      <span className="font-bold text-green-600">{feed.price.toFixed(2)} €/kg MS</span>
+                  </div>
+
+                  {/* Minerals */}
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <p className="text-gray-600">Ca</p>
+                      <p className="font-medium">{feed.calcium.toFixed(1)} g</p>
                     </div>
+                    <div>
+                      <p className="text-gray-600">P</p>
+                      <p className="font-medium">{feed.phosphorus.toFixed(1)} g</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-600">Mg</p>
+                      <p className="font-medium">{feed.magnesium.toFixed(1)} g</p>
+                    </div>
+                  </div>
+
+                  {/* Price & Availability */}
+                  <div className="flex justify-between items-center text-sm pt-2 border-t">
+                    <div>
+                      <p className="text-gray-600">السعر / Prix</p>
+                      <p className="font-bold text-green-600">{feed.price.toFixed(2)} €/kg</p>
+                    </div>
+                    <div className="text-right">
+                      <p className="text-gray-600">المتوفر</p>
+                      <p className="font-medium">{feed.availability} kg</p>
+                    </div>
+                  </div>
+
+                  {/* Lab Analysis Info */}
+                  {feed.labAnalysis && (
+                    <div className="bg-purple-50 border border-purple-200 rounded p-2 text-xs">
+                      <div className="flex items-center gap-2 text-purple-900 font-medium mb-1">
+                        <FlaskConical className="h-3 w-3" />
+                        تحليل مخبري / Analyse laboratoire
+                      </div>
+                      {feed.analysisDate && (
+                        <div className="flex items-center gap-1 text-purple-700">
+                          <Calendar className="h-3 w-3" />
+                          {formatDate(feed.analysisDate)}
+                        </div>
+                      )}
+                      {feed.source && (
+                        <p className="text-purple-600 mt-1">{feed.source}</p>
+                      )}
+                    </div>
+                  )}
+
+                  {/* Standard Source */}
+                  {!feed.labAnalysis && feed.source && (
+                    <p className="text-xs text-gray-500 italic">
+                      <BookOpen className="h-3 w-3 inline mr-1" />
+                      {feed.source}
+                    </p>
+                  )}
+
+                  {/* Actions */}
+                  <div className="flex gap-2 pt-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1"
+                      onClick={() => openEditDialog(feed)}
+                    >
+                      <Edit className="h-3 w-3 mr-1" />
+                      تعديل
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleDelete(feed.id)}
+                      className="text-red-600 hover:bg-red-50"
+                    >
+                      <Trash2 className="h-3 w-3" />
+                    </Button>
                   </div>
                 </CardContent>
               </Card>
             </motion.div>
           ))}
-        </div>
+        </AnimatePresence>
+      </div>
+
+      {filteredFeeds.length === 0 && (
+        <Card className="text-center py-12">
+          <CardContent>
+            <AlertCircle className="h-16 w-16 mx-auto text-gray-300 mb-4" />
+            <p className="text-gray-500 text-lg font-medium">
+              لا توجد أعلاف / Aucun aliment trouvé
+            </p>
+            <p className="text-gray-400 text-sm mt-2">
+              جرب تغيير البحث أو الفلتر
+            </p>
+          </CardContent>
+        </Card>
       )}
 
+      {/* Info Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+        <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <BookOpen className="h-5 w-5 text-blue-600" />
+              معايير INRA 2018
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm text-blue-900">
+            <p>
+              <strong>• UFL:</strong> وحدة علف لبن (Unité Fourragère Lait) - طاقة
+            </p>
+            <p>
+              <strong>• PDI:</strong> بروتين قابل للهضم في الأمعاء (Protéines Digestibles Intestinales)
+            </p>
+            <p>
+              <strong>• NDF:</strong> ألياف محايدة المنظف - ضرورية للاجترار
+            </p>
+            <p>
+              <strong>• MS:</strong> مادة جافة (Matière Sèche)
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-r from-purple-50 to-pink-50 border-purple-200">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FlaskConical className="h-5 w-5 text-purple-600" />
+              التحاليل المخبرية
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm text-purple-900">
+            <p>
+              <strong>• دقة أعلى:</strong> التحاليل المخبرية توفر قيم دقيقة للأعلاف المحلية
+            </p>
+            <p>
+              <strong>• تحديث موسمي:</strong> يُنصح بإجراء تحاليل كل موسم حصاد
+            </p>
+            <p>
+              <strong>• {labAnalysisCount} علف محلل:</strong> متوفر حالياً في المكتبة
+            </p>
+            <p>
+              <strong>• مختبرات معتمدة:</strong> Aurea, Inovalys, LDA
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
       {/* Add/Edit Dialog */}
-      <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+      <Dialog open={showAddDialog} onOpenChange={setShowAddDialog}>
+        <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingFeed ? "Modifier l'aliment" : "Ajouter un aliment"}
+              {editingFeed ? "تعديل العلف / Modifier l'aliment" : "إضافة علف / Ajouter un aliment"}
             </DialogTitle>
+            <DialogDescription>
+              {editingFeed 
+                ? "قم بتعديل معلومات العلف / Modifiez les informations de l'aliment"
+                : "أضف علف جديد للمكتبة / Ajoutez un nouvel aliment à la bibliothèque"
+              }
+            </DialogDescription>
           </DialogHeader>
-          <div className="space-y-4 py-4">
-            <div className="grid grid-cols-2 gap-4">
-              <div className="col-span-2">
-                <label className="text-sm font-medium">Nom</label>
-                <Input
-                  value={formData.name}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, name: e.target.value })
-                  }
-                />
+          
+          <div className="space-y-6 py-4">
+            {/* Basic Information */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-gray-700">معلومات أساسية / Informations de base</h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium block mb-1">الاسم / Nom *</label>
+                  <Input
+                    value={formData.name}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, name: e.target.value })
+                    }
+                    placeholder="اسم العلف"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">الاسم بالعربية / Nom arabe</label>
+                  <Input
+                    value={formData.nameAr}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, nameAr: e.target.value })
+                    }
+                    placeholder="الاسم بالعربية"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">الاسم بالفرنسية / Nom français</label>
+                  <Input
+                    value={formData.nameFr}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, nameFr: e.target.value })
+                    }
+                    placeholder="Nom en français"
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">النوع / Type *</label>
+                  <select
+                    value={formData.type}
+                    onChange={(e) =>
+                      setFormData({ ...formData, type: e.target.value as FeedIngredient["type"] })
+                    }
+                    className="w-full h-10 px-3 border border-gray-300 rounded-md"
+                  >
+                    <option value="forage">علف خشن / Fourrage</option>
+                    <option value="concentrate">مركز / Concentré</option>
+                    <option value="mineral">معدني / Minéral</option>
+                    <option value="supplement">مكمل / Supplément</option>
+                  </select>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="text-sm font-medium block mb-1">الوصف / Description</label>
+                  <Input
+                    value={formData.description}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, description: e.target.value })
+                    }
+                    placeholder="وصف مختصر للعلف"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="text-sm font-medium">Type</label>
-                <select
-                  value={formData.type}
-                  onChange={(e) =>
-                    setFormData({ ...formData, type: e.target.value as FeedIngredient["type"] })
-                  }
-                  className="w-full h-10 px-3 border border-gray-300 rounded-md"
-                >
-                  <option value="forage">Fourrage</option>
-                  <option value="concentrate">Concentré</option>
-                  <option value="mineral">Minéral</option>
-                  <option value="supplement">Supplément</option>
-                </select>
+            </div>
+
+            {/* Nutritional Composition */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-gray-700">التركيب الغذائي / Composition nutritionnelle</h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-sm font-medium block mb-1">MS % *</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData.dryMatter}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, dryMatter: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">MAT % *</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData.crudeProtein}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, crudeProtein: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">PDI g/kg *</label>
+                  <Input
+                    type="number"
+                    value={formData.digestibleProtein}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, digestibleProtein: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">UFL /kg *</label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={formData.ufl}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, ufl: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">UFV /kg *</label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={formData.ufv}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, ufv: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">NDF %</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData.ndf}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, ndf: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">ADF %</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData.adf}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, adf: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
               </div>
-              <div>
-                <label className="text-sm font-medium">MS (%)</label>
-                <Input
-                  type="number"
-                  value={formData.dryMatter}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, dryMatter: parseFloat(e.target.value) || 0 })
-                  }
-                />
+            </div>
+
+            {/* Minerals */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-gray-700">المعادن / Minéraux (g/kg MS)</h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-sm font-medium block mb-1">Ca (كالسيوم)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData.calcium}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, calcium: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">P (فوسفور)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData.phosphorus}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, phosphorus: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">Mg (مغنيسيوم)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData.magnesium}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, magnesium: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">K (بوتاسيوم)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData.potassium}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, potassium: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">Na (صوديوم)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData.sodium}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, sodium: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
               </div>
-              <div>
-                <label className="text-sm font-medium">MAT (% MS)</label>
-                <Input
-                  type="number"
-                  value={formData.crudeProtein}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, crudeProtein: parseFloat(e.target.value) || 0 })
-                  }
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">PDI (g/kg MS)</label>
-                <Input
-                  type="number"
-                  value={formData.digestibleProtein}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, digestibleProtein: parseFloat(e.target.value) || 0 })
-                  }
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">UFL (/kg MS)</label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={formData.ufl}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, ufl: parseFloat(e.target.value) || 0 })
-                  }
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">UFV (/kg MS)</label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={formData.ufv}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, ufv: parseFloat(e.target.value) || 0 })
-                  }
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">NDF (% MS)</label>
-                <Input
-                  type="number"
-                  value={formData.ndf}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, ndf: parseFloat(e.target.value) || 0 })
-                  }
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">ADF (% MS)</label>
-                <Input
-                  type="number"
-                  value={formData.adf}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, adf: parseFloat(e.target.value) || 0 })
-                  }
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Calcium (g/kg MS)</label>
-                <Input
-                  type="number"
-                  value={formData.calcium}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, calcium: parseFloat(e.target.value) || 0 })
-                  }
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Phosphore (g/kg MS)</label>
-                <Input
-                  type="number"
-                  value={formData.phosphorus}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, phosphorus: parseFloat(e.target.value) || 0 })
-                  }
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Prix (€/kg MS)</label>
-                <Input
-                  type="number"
-                  step="0.01"
-                  value={formData.price}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })
-                  }
-                />
-              </div>
-              <div>
-                <label className="text-sm font-medium">Disponibilité (kg)</label>
-                <Input
-                  type="number"
-                  value={formData.availability}
-                  onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                    setFormData({ ...formData, availability: parseFloat(e.target.value) || 0 })
-                  }
-                />
+            </div>
+
+            {/* Economics & Source */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-gray-700">اقتصاديات ومصدر / Économie et source</h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="text-sm font-medium block mb-1">السعر €/kg MS</label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    value={formData.price}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, price: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">المتوفر (kg)</label>
+                  <Input
+                    type="number"
+                    value={formData.availability}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, availability: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div className="flex items-center gap-2 pt-6">
+                  <input
+                    type="checkbox"
+                    id="labAnalysis"
+                    checked={formData.labAnalysis}
+                    onChange={(e) =>
+                      setFormData({ ...formData, labAnalysis: e.target.checked })
+                    }
+                    className="h-4 w-4"
+                  />
+                  <label htmlFor="labAnalysis" className="text-sm font-medium">
+                    تحليل مخبري / Analyse labo
+                  </label>
+                </div>
+                <div className="md:col-span-2">
+                  <label className="text-sm font-medium block mb-1">المصدر / Source</label>
+                  <Input
+                    value={formData.source}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, source: e.target.value })
+                    }
+                    placeholder="INRA 2018, Laboratoire..."
+                  />
+                </div>
+                {formData.labAnalysis && (
+                  <div>
+                    <label className="text-sm font-medium block mb-1">تاريخ التحليل / Date analyse</label>
+                    <Input
+                      type="date"
+                      value={formData.analysisDate}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setFormData({ ...formData, analysisDate: e.target.value })
+                      }
+                    />
+                  </div>
+                )}
               </div>
             </div>
           </div>
+
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDialogOpen(false)}>
-              Annuler
+            <Button variant="outline" onClick={() => setShowAddDialog(false)}>
+              إلغاء / Annuler
             </Button>
-            <Button onClick={handleSave}>
-              {editingFeed ? "Modifier" : "Ajouter"}
+            <Button onClick={handleSave} className="bg-green-600">
+              {editingFeed ? "حفظ التعديلات / Enregistrer" : "إضافة / Ajouter"}
             </Button>
           </DialogFooter>
         </DialogContent>
