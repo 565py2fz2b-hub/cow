@@ -94,7 +94,7 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
       toast({
         title: "Erreur",
         description: "Le nom de la vache est obligatoire",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -103,7 +103,7 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
       toast({
         title: "Erreur",
         description: "Le numéro de boucle est obligatoire",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -112,7 +112,7 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
       toast({
         title: "Erreur",
         description: "La date de naissance est obligatoire",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -122,7 +122,7 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
       toast({
         title: "Erreur",
         description: "La note d'état corporel doit être entre 1 et 5",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -131,7 +131,7 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
       toast({
         title: "Erreur",
         description: "Le taux butyreux ne peut pas être négatif",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -140,7 +140,7 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
       toast({
         title: "Erreur",
         description: "Le taux protéique ne peut pas être négatif",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -173,6 +173,7 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
     toast({
       title: cow ? "Vache modifiée" : "Vache ajoutée",
       description: `${completeCow.name} a été ${cow ? "mise à jour" : "ajoutée au troupeau"}`,
+      type: "success",
     })
   }
 
