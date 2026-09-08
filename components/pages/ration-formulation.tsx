@@ -74,6 +74,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
   const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null)
   const [showAddIngredient, setShowAddIngredient] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
+  const [ingredientQuantities, setIngredientQuantities] = useState<Record<string, number>>({})
 
   // تحليل العليقة الحالية
   useEffect(() => {
@@ -84,6 +85,17 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
       setAnalysisResult(null)
     }
   }, [selectedCow, currentRation, feedLibrary])
+
+  // Initialize quantities when dialog opens
+  useEffect(() => {
+    if (showAddIngredient) {
+      const initialQuantities: Record<string, number> = {}
+      feedLibrary.forEach(feed => {
+        initialQuantities[feed.id] = 1
+      })
+      setIngredientQuantities(initialQuantities)
+    }
+  }, [showAddIngredient, feedLibrary])
 
   // إنشاء عليقة تلقائياً بالذكاء الاصطناعي
   const handleAutoGenerate = () => {
@@ -964,53 +976,54 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
                 لا توجد أعلاف / Aucun aliment trouvé
               </p>
             ) : (
-              filteredFeeds.map((feed) => {
-                const [quantity, setQuantity] = useState(1)
-                
-                return (
-                  <motion.div
-                    key={feed.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    className="flex items-center gap-4 p-4 border rounded-lg hover:bg-gray-50"
-                  >
-                    <div className="flex-1">
-                      <div className="flex items-center gap-2 mb-1">
-                        <h4 className="font-medium">{feed.name}</h4>
-                        <Badge variant="outline" className="text-xs">
-                          {feed.type === "forage" ? "خشن" : 
-                           feed.type === "concentrate" ? "مركز" :
-                           feed.type === "mineral" ? "معدني" : "مكمل"}
-                        </Badge>
-                      </div>
-                      <div className="grid grid-cols-4 gap-2 text-xs text-gray-600">
-                        <span>UFL: {feed.ufl}</span>
-                        <span>PDI: {feed.digestibleProtein}g</span>
-                        <span>NDF: {feed.ndf}%</span>
-                        <span>Prix: {feed.price}€/kg</span>
-                      </div>
+              filteredFeeds.map((feed) => (
+                <motion.div
+                  key={feed.id}
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  className="flex items-center gap-4 p-4 border rounded-lg hover:bg-gray-50"
+                >
+                  <div className="flex-1">
+                    <div className="flex items-center gap-2 mb-1">
+                      <h4 className="font-medium">{feed.name}</h4>
+                      <Badge variant="outline" className="text-xs">
+                        {feed.type === "forage" ? "خشن" : 
+                         feed.type === "concentrate" ? "مركز" :
+                         feed.type === "mineral" ? "معدني" : "مكمل"}
+                      </Badge>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Input
-                        type="number"
-                        value={quantity}
-                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuantity(parseFloat(e.target.value) || 1)}
-                        className="w-20 text-center"
-                        step="0.1"
-                        min="0.1"
-                      />
-                      <span className="text-sm text-gray-600 whitespace-nowrap">kg MS</span>
-                      <Button
-                        size="sm"
-                        onClick={() => handleAddIngredient(feed, quantity)}
-                        className="bg-green-600 hover:bg-green-700"
-                      >
-                        <Plus className="h-4 w-4" />
-                      </Button>
+                    <div className="grid grid-cols-4 gap-2 text-xs text-gray-600">
+                      <span>UFL: {feed.ufl}</span>
+                      <span>PDI: {feed.digestibleProtein}g</span>
+                      <span>NDF: {feed.ndf}%</span>
+                      <span>Prix: {feed.price}€/kg</span>
                     </div>
-                  </motion.div>
-                )
-              })
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Input
+                      type="number"
+                      value={ingredientQuantities[feed.id] || 1}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => 
+                        setIngredientQuantities({
+                          ...ingredientQuantities,
+                          [feed.id]: parseFloat(e.target.value) || 1
+                        })
+                      }
+                      className="w-20 text-center"
+                      step="0.1"
+                      min="0.1"
+                    />
+                    <span className="text-sm text-gray-600 whitespace-nowrap">kg MS</span>
+                    <Button
+                      size="sm"
+                      onClick={() => handleAddIngredient(feed, ingredientQuantities[feed.id] || 1)}
+                      className="bg-green-600 hover:bg-green-700"
+                    >
+                      <Plus className="h-4 w-4" />
+                    </Button>
+                  </div>
+                </motion.div>
+              ))
             )}
           </div>
         </DialogContent>
