@@ -73,7 +73,7 @@ export function HerdManagement({ cows, setCows }: HerdManagementProps) {
       toast({
         title: "Erreur",
         description: "Veuillez remplir tous les champs obligatoires",
-        variant: "destructive",
+        type: "error",
       })
       return
     }
@@ -83,6 +83,7 @@ export function HerdManagement({ cows, setCows }: HerdManagementProps) {
       toast({
         title: "Vache modifiée",
         description: `${formData.name} a été mise à jour`,
+        type: "success",
       })
     } else {
       const newCow: Cow = {
@@ -93,6 +94,7 @@ export function HerdManagement({ cows, setCows }: HerdManagementProps) {
       toast({
         title: "Vache ajoutée",
         description: `${formData.name} a été ajoutée au troupeau`,
+        type: "success",
       })
     }
 
@@ -105,6 +107,7 @@ export function HerdManagement({ cows, setCows }: HerdManagementProps) {
     toast({
       title: "Vache supprimée",
       description: `${cow?.name} a été retirée du troupeau`,
+      type: "success",
     })
   }
 
