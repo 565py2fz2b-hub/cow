@@ -1,1 +1,1020 @@
+"use client"
 
+import { useState, useEffect } from "react"
+import { motion, AnimatePresence } from "framer-motion"
+import { 
+  Calculator, Plus, Trash2, Sparkles, AlertCircle, CheckCircle, 
+  TrendingUp, DollarSign, Zap, Target, Brain, Download, Save, Search,
+  Info, Beef, Droplet, Activity
+} from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog"
+import type { Ration, FeedIngredient, Cow, RationComponent } from "@/types"
+import { toast } from "@/hooks/use-toast"
+import { generateId } from "@/lib/utils"
+import { validateRation, calculateEnergyNeeds, calculateProteinNeeds, calculateIntakeCapacity, calculateMineralNeeds } from "@/lib/calculations"
+import { optimizeRationAI, calculatePreciseNeeds, analyzeNutritionalGaps } from "@/lib/advanced-calculations"
+
+interface RationFormulationProps {
+  rations: Ration[]
+  setRations: (rations: Ration[]) => void
+  feedLibrary: FeedIngredient[]
+  cows: Cow[]
+}
+
+interface AnalysisResult {
+  totalDM: number
+  totalUFL: number
+  totalPDI: number
+  totalNDF: number
+  totalCalcium: number
+  totalPhosphorus: number
+  foragePercent: number
+  intakeCapacity: number
+  energyBalance: number
+  proteinBalance: number
+  isBalanced: boolean
+  warnings: string[]
+  recommendations: string[]
+  energyNeeds: {
+    maintenance: number
+    production: number
+    pregnancy: number
+    growth: number
+    total: number
+  }
+  proteinNeeds: {
+    maintenance: number
+    production: number
+    pregnancy: number
+    growth: number
+    total: number
+  }
+  mineralNeeds: {
+    calcium: number
+    phosphorus: number
+    magnesium: number
+  }
+}
+
+export function RationFormulation({ rations, setRations, feedLibrary, cows }: RationFormulationProps) {
+  const [selectedCow, setSelectedCow] = useState<Cow | null>(null)
+  const [currentRation, setCurrentRation] = useState<RationComponent[]>([])
+  const [rationName, setRationName] = useState("")
+  const [analyzing, setAnalyzing] = useState(false)
+  const [analysisResult, setAnalysisResult] = useState<AnalysisResult | null>(null)
+  const [showAddIngredient, setShowAddIngredient] = useState(false)
+  const [searchQuery, setSearchQuery] = useState("")
+
+  // تحليل العليقة الحالية
+  useEffect(() => {
+    if (selectedCow && currentRation.length > 0) {
+      const result = validateRation(selectedCow, currentRation, feedLibrary)
+      setAnalysisResult(result as AnalysisResult)
+    } else {
+      setAnalysisResult(null)
+    }
+  }, [selectedCow, currentRation, feedLibrary])
+
+  // إنشاء عليقة تلقائياً بالذكاء الاصطناعي
+  const handleAutoGenerate = () => {
+    if (!selectedCow) {
+      toast({
+        title: "اختر بقرة أولاً / Sélectionnez une vache",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (feedLibrary.length === 0) {
+      toast({
+        title: "مكتبة الأعلاف فارغة / Bibliothèque vide",
+        description: "أضف أعلاف أولاً / Ajoutez des aliments d'abord",
+        variant: "destructive",
+      })
+      return
+    }
+
+    setAnalyzing(true)
+    
+    setTimeout(() => {
+      try {
+        const optimized = optimizeRationAI(selectedCow, feedLibrary)
+        
+        if (optimized.length === 0) {
+          toast({
+            title: "❌ فشل الإنشاء / Échec",
+            description: "لا توجد أعلاف متوفرة كافية",
+            variant: "destructive",
+          })
+          setAnalyzing(false)
+          return
+        }
+        
+        setCurrentRation(optimized)
+        setAnalyzing(false)
+        
+        toast({
+          title: "✨ تم إنشاء العليقة بنجاح / Ration générée",
+          description: "تم تحسين العليقة حسب احتياجات البقرة",
+        })
+      } catch (error) {
+        console.error("Error generating ration:", error)
+        toast({
+          title: "❌ خطأ في الإنشاء / Erreur",
+          description: "حدث خطأ أثناء إنشاء العليقة",
+          variant: "destructive",
+        })
+        setAnalyzing(false)
+      }
+    }, 1500)
+  }
+
+  // إضافة مكون يدوياً
+  const handleAddIngredient = (ingredient: FeedIngredient, quantity: number) => {
+    const existing = currentRation.find(c => c.ingredientId === ingredient.id)
+    if (existing) {
+      setCurrentRation(
+        currentRation.map(c =>
+          c.ingredientId === ingredient.id
+            ? { ...c, quantity: c.quantity + quantity }
+            : c
+        )
+      )
+      toast({
+        title: "✅ تمت الإضافة / Ajouté",
+        description: `${ingredient.name} - زيادة الكمية إلى ${(existing.quantity + quantity).toFixed(1)} كغ`,
+      })
+    } else {
+      setCurrentRation([...currentRation, { ingredientId: ingredient.id, quantity }])
+      toast({
+        title: "✅ تمت الإضافة / Ajouté",
+        description: `${ingredient.name} - ${quantity} كغ`,
+      })
+    }
+    setShowAddIngredient(false)
+    setSearchQuery("")
+  }
+
+  // حذف مكون
+  const handleRemoveIngredient = (ingredientId: string) => {
+    setCurrentRation(currentRation.filter(c => c.ingredientId !== ingredientId))
+  }
+
+  // تعديل كمية
+  const handleUpdateQuantity = (ingredientId: string, quantity: number) => {
+    if (quantity <= 0) {
+      handleRemoveIngredient(ingredientId)
+    } else {
+      setCurrentRation(
+        currentRation.map(c =>
+          c.ingredientId === ingredientId ? { ...c, quantity } : c
+        )
+      )
+    }
+  }
+
+  // حفظ العليقة
+  const handleSaveRation = () => {
+    if (!selectedCow) {
+      toast({
+        title: "اختر بقرة أولاً / Sélectionnez une vache",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (currentRation.length === 0) {
+      toast({
+        title: "أضف مكونات / Ajoutez des ingrédients",
+        variant: "destructive",
+      })
+      return
+    }
+
+    if (!rationName.trim()) {
+      toast({
+        title: "أدخل اسم العليقة / Entrez un nom",
+        variant: "destructive",
+      })
+      return
+    }
+
+    const validation = validateRation(selectedCow, currentRation, feedLibrary)
+    const needs = calculatePreciseNeeds(selectedCow)
+
+    const newRation: Ration = {
+      id: generateId(),
+      name: rationName,
+      targetGroup: `${selectedCow.name} (${selectedCow.earTag})`,
+      components: currentRation,
+      totalDryMatter: validation.totalDM,
+      totalUFL: validation.totalUFL,
+      totalPDI: validation.totalPDI,
+      totalNDF: validation.totalNDF,
+      totalCalcium: validation.totalCalcium,
+      totalPhosphorus: validation.totalPhosphorus,
+      energyNeeds: needs.energy,
+      proteinNeeds: needs.protein,
+      isBalanced: validation.isBalanced,
+      warnings: validation.warnings,
+      recommendations: validation.recommendations,
+      costPerDay: currentRation.reduce((sum, comp) => {
+        const ing = feedLibrary.find(f => f.id === comp.ingredientId)
+        return sum + (ing ? ing.price * comp.quantity : 0)
+      }, 0),
+      costPerLiter: selectedCow.dailyMilkProduction > 0
+        ? currentRation.reduce((sum, comp) => {
+            const ing = feedLibrary.find(f => f.id === comp.ingredientId)
+            return sum + (ing ? ing.price * comp.quantity : 0)
+          }, 0) / selectedCow.dailyMilkProduction
+        : undefined,
+      createdAt: new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
+    }
+
+    setRations([...rations, newRation])
+    
+    toast({
+      title: "✅ تم حفظ العليقة / Ration sauvegardée",
+      description: `${rationName} - ${validation.totalDM.toFixed(1)} kg MS/jour`,
+    })
+
+    // إعادة تعيين
+    setCurrentRation([])
+    setRationName("")
+    setSelectedCow(null)
+  }
+
+  // الأعلاف المفلترة حسب البحث
+  const filteredFeeds = feedLibrary.filter(feed => 
+    feed.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
+    feed.nameAr?.includes(searchQuery) ||
+    feed.nameFr?.toLowerCase().includes(searchQuery.toLowerCase())
+  )
+
+  return (
+    <div className="space-y-6 pb-20">
+      {/* Header */}
+      <motion.div
+        initial={{ opacity: 0, y: 20 }}
+        animate={{ opacity: 1, y: 0 }}
+        className="space-y-2"
+      >
+        <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+          <Calculator className="h-8 w-8 text-blue-600" />
+          تكوين الوجبات / Formulation de Rations
+        </h1>
+        <p className="text-gray-600">
+          إنشاء وجبات متوازنة حسب معايير INRA 2018 بالذكاء الاصطناعي
+        </p>
+      </motion.div>
+
+      {/* Cow Selector */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center justify-between">
+            <span>1️⃣ اختر البقرة / Sélectionner la vache</span>
+            {selectedCow && (
+              <Badge className="bg-green-100 text-green-800">
+                {selectedCow.name} - {selectedCow.earTag}
+              </Badge>
+            )}
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          {!selectedCow ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {cows.length === 0 ? (
+                <div className="col-span-full text-center py-8 text-gray-500">
+                  لا توجد أبقار. أضف أبقار أولاً / Aucune vache disponible
+                </div>
+              ) : (
+                cows.map((cow) => (
+                  <motion.div
+                    key={cow.id}
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.98 }}
+                  >
+                    <Card
+                      className="cursor-pointer hover:border-blue-500 transition-colors"
+                      onClick={() => setSelectedCow(cow)}
+                    >
+                      <CardContent className="p-4">
+                        <div className="flex justify-between items-start mb-2">
+                          <div>
+                            <h3 className="font-bold text-lg">{cow.name}</h3>
+                            <p className="text-sm text-gray-600">{cow.earTag}</p>
+                          </div>
+                          <Badge>{cow.breed}</Badge>
+                        </div>
+                        <div className="space-y-1 text-sm">
+                          <div className="flex justify-between">
+                            <span className="text-gray-600">الإنتاج / Production:</span>
+                            <span className="font-medium">{cow.dailyMilkProduction} L/j</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-600">DIM:</span>
+                            <span className="font-medium">{cow.daysInMilk} jours</span>
+                          </div>
+                          <div className="flex justify-between">
+                            <span className="text-gray-600">NEC / BCS:</span>
+                            <span className="font-medium">{cow.bodyConditionScore}</span>
+                          </div>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  </motion.div>
+                ))
+              )}
+            </div>
+          ) : (
+            <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
+              <div className="space-y-2">
+                <h3 className="font-bold text-lg">{selectedCow.name} - {selectedCow.earTag}</h3>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
+                  <div>
+                    <span className="text-gray-600">السلالة / Race:</span>
+                    <p className="font-medium">{selectedCow.breed}</p>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">الإنتاج / Production:</span>
+                    <p className="font-medium">{selectedCow.dailyMilkProduction} L/j</p>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">الوزن / Poids:</span>
+                    <p className="font-medium">{selectedCow.weight} kg</p>
+                  </div>
+                  <div>
+                    <span className="text-gray-600">NEC / BCS:</span>
+                    <p className="font-medium">{selectedCow.bodyConditionScore}</p>
+                  </div>
+                </div>
+              </div>
+              <Button variant="outline" onClick={() => {
+                setSelectedCow(null)
+                setCurrentRation([])
+                setRationName("")
+              }}>
+                تغيير / Changer
+              </Button>
+            </div>
+          )}
+        </CardContent>
+      </Card>
+
+      {/* Cow Nutritional Needs */}
+      {selectedCow && (
+        <>
+          <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Info className="h-5 w-5 text-blue-600" />
+                2️⃣ احتياجات البقرة / Besoins de la vache
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="space-y-6">
+              {/* Energy Needs */}
+              <div className="space-y-3">
+                <h4 className="font-bold text-blue-900 flex items-center gap-2">
+                  <Zap className="h-4 w-4" />
+                  احتياجات الطاقة (UFL/يوم) / Besoins énergétiques
+                </h4>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <div className="bg-white p-3 rounded-lg border border-blue-200">
+                    <p className="text-xs text-gray-600 mb-1">الذات / Entretien</p>
+                    <p className="text-lg font-bold text-blue-900">
+                      {calculateEnergyNeeds(selectedCow).maintenance.toFixed(1)}
+                    </p>
+                    <p className="text-xs text-gray-500">UFL</p>
+                  </div>
+                  {selectedCow.dailyMilkProduction > 0 && (
+                    <div className="bg-white p-3 rounded-lg border border-blue-200">
+                      <p className="text-xs text-gray-600 mb-1">الإنتاج / Production</p>
+                      <p className="text-lg font-bold text-blue-900">
+                        {calculateEnergyNeeds(selectedCow).production.toFixed(1)}
+                      </p>
+                      <p className="text-xs text-gray-500">UFL</p>
+                    </div>
+                  )}
+                  {selectedCow.pregnancyStatus === "pregnant" && selectedCow.daysPregnant && selectedCow.daysPregnant > 190 && (
+                    <div className="bg-white p-3 rounded-lg border border-purple-200">
+                      <p className="text-xs text-gray-600 mb-1">الحمل / Gestation</p>
+                      <p className="text-lg font-bold text-purple-900">
+                        {calculateEnergyNeeds(selectedCow).pregnancy.toFixed(1)}
+                      </p>
+                      <p className="text-xs text-gray-500">UFL</p>
+                    </div>
+                  )}
+                  {selectedCow.isHeifer && (
+                    <div className="bg-white p-3 rounded-lg border border-green-200">
+                      <p className="text-xs text-gray-600 mb-1">النمو / Croissance</p>
+                      <p className="text-lg font-bold text-green-900">
+                        {calculateEnergyNeeds(selectedCow).growth.toFixed(1)}
+                      </p>
+                      <p className="text-xs text-gray-500">UFL</p>
+                    </div>
+                  )}
+                  <div className="bg-gradient-to-br from-blue-600 to-indigo-600 p-3 rounded-lg text-white col-span-2 md:col-span-1">
+                    <p className="text-xs mb-1 opacity-90">المجموع / Total</p>
+                    <p className="text-2xl font-bold">
+                      {calculateEnergyNeeds(selectedCow).total.toFixed(1)}
+                    </p>
+                    <p className="text-xs opacity-90">UFL/jour</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Protein Needs */}
+              <div className="space-y-3">
+                <h4 className="font-bold text-red-900 flex items-center gap-2">
+                  <Beef className="h-4 w-4" />
+                  احتياجات البروتين (PDI غرام/يوم) / Besoins protéiques
+                </h4>
+                <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
+                  <div className="bg-white p-3 rounded-lg border border-red-200">
+                    <p className="text-xs text-gray-600 mb-1">الذات / Entretien</p>
+                    <p className="text-lg font-bold text-red-900">
+                      {calculateProteinNeeds(selectedCow).maintenance.toFixed(0)}
+                    </p>
+                    <p className="text-xs text-gray-500">g PDI</p>
+                  </div>
+                  {selectedCow.dailyMilkProduction > 0 && (
+                    <div className="bg-white p-3 rounded-lg border border-red-200">
+                      <p className="text-xs text-gray-600 mb-1">الإنتاج / Production</p>
+                      <p className="text-lg font-bold text-red-900">
+                        {calculateProteinNeeds(selectedCow).production.toFixed(0)}
+                      </p>
+                      <p className="text-xs text-gray-500">g PDI</p>
+                    </div>
+                  )}
+                  {selectedCow.pregnancyStatus === "pregnant" && selectedCow.daysPregnant && selectedCow.daysPregnant > 190 && (
+                    <div className="bg-white p-3 rounded-lg border border-purple-200">
+                      <p className="text-xs text-gray-600 mb-1">الحمل / Gestation</p>
+                      <p className="text-lg font-bold text-purple-900">
+                        {calculateProteinNeeds(selectedCow).pregnancy.toFixed(0)}
+                      </p>
+                      <p className="text-xs text-gray-500">g PDI</p>
+                    </div>
+                  )}
+                  {selectedCow.isHeifer && (
+                    <div className="bg-white p-3 rounded-lg border border-green-200">
+                      <p className="text-xs text-gray-600 mb-1">النمو / Croissance</p>
+                      <p className="text-lg font-bold text-green-900">
+                        {calculateProteinNeeds(selectedCow).growth.toFixed(0)}
+                      </p>
+                      <p className="text-xs text-gray-500">g PDI</p>
+                    </div>
+                  )}
+                  <div className="bg-gradient-to-br from-red-600 to-pink-600 p-3 rounded-lg text-white col-span-2 md:col-span-1">
+                    <p className="text-xs mb-1 opacity-90">المجموع / Total</p>
+                    <p className="text-2xl font-bold">
+                      {calculateProteinNeeds(selectedCow).total.toFixed(0)}
+                    </p>
+                    <p className="text-xs opacity-90">g PDI/jour</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Intake Capacity & Minerals */}
+              <div className="grid md:grid-cols-2 gap-4">
+                <div className="bg-white p-4 rounded-lg border border-amber-200">
+                  <h4 className="font-bold text-amber-900 flex items-center gap-2 mb-3">
+                    <Activity className="h-4 w-4" />
+                    سعة الاستهلاك / Capacité d'ingestion
+                  </h4>
+                  <div className="flex items-end gap-2">
+                    <p className="text-3xl font-bold text-amber-900">
+                      {calculateIntakeCapacity(selectedCow).toFixed(1)}
+                    </p>
+                    <p className="text-sm text-gray-600 mb-1">kg MS/jour</p>
+                  </div>
+                  <p className="text-xs text-gray-500 mt-2">
+                    الحد الأقصى من المادة الجافة التي يمكن للبقرة استهلاكها يومياً
+                  </p>
+                </div>
+
+                <div className="bg-white p-4 rounded-lg border border-cyan-200">
+                  <h4 className="font-bold text-cyan-900 flex items-center gap-2 mb-3">
+                    <Droplet className="h-4 w-4" />
+                    احتياجات المعادن / Besoins minéraux
+                  </h4>
+                  <div className="grid grid-cols-3 gap-2 text-center">
+                    <div>
+                      <p className="text-xs text-gray-600">Ca</p>
+                      <p className="text-lg font-bold text-cyan-900">
+                        {calculateMineralNeeds(selectedCow).calcium.toFixed(0)}
+                      </p>
+                      <p className="text-xs text-gray-500">g/j</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-600">P</p>
+                      <p className="text-lg font-bold text-cyan-900">
+                        {calculateMineralNeeds(selectedCow).phosphorus.toFixed(0)}
+                      </p>
+                      <p className="text-xs text-gray-500">g/j</p>
+                    </div>
+                    <div>
+                      <p className="text-xs text-gray-600">Mg</p>
+                      <p className="text-lg font-bold text-cyan-900">
+                        {calculateMineralNeeds(selectedCow).magnesium.toFixed(0)}
+                      </p>
+                      <p className="text-xs text-gray-500">g/j</p>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Formula Reference */}
+              <div className="bg-blue-100 border-l-4 border-blue-600 p-3 rounded">
+                <p className="text-xs text-blue-900 flex items-center gap-2">
+                  <Info className="h-3 w-3" />
+                  <span className="font-semibold">القوانين المستخدمة:</span>
+                  <span>UFL = 1.4 + (0.006 × الوزن) + (0.44 × الحليب) | PDI = 3.25 × (الوزن^0.75) + (48 × الحليب)</span>
+                </p>
+              </div>
+            </CardContent>
+          </Card>
+
+          {/* AI Generation & Manual Addition */}
+          <div className="grid md:grid-cols-2 gap-4">
+            <Card className="bg-gradient-to-r from-purple-50 to-indigo-50 border-purple-200">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Brain className="h-5 w-5 text-purple-600" />
+                  إنشاء تلقائي / Génération IA
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-purple-900 font-medium mb-2">
+                  دع الذكاء الاصطناعي يحسب أفضل وجبة تلقائياً
+                </p>
+                <p className="text-purple-700 text-sm mb-4">
+                  يستخدم خوارزميات التحسين الخطي ومعايير INRA 2018
+                </p>
+                <Button
+                  onClick={handleAutoGenerate}
+                  disabled={analyzing}
+                  className="bg-gradient-to-r from-purple-500 to-indigo-600 w-full"
+                >
+                  {analyzing ? (
+                    <>
+                      <motion.div
+                        animate={{ rotate: 360 }}
+                        transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                        className="mr-2"
+                      >
+                        <Sparkles className="h-4 w-4" />
+                      </motion.div>
+                      جاري الإنشاء...
+                    </>
+                  ) : (
+                    <>
+                      <Sparkles className="h-4 w-4 mr-2" />
+                      إنشاء تلقائي / Générer
+                    </>
+                  )}
+                </Button>
+              </CardContent>
+            </Card>
+
+            <Card className="bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Plus className="h-5 w-5 text-green-600" />
+                  إضافة يدوية / Ajout manuel
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-green-900 font-medium mb-2">
+                  أضف مكونات من مكتبة الأعلاف يدوياً
+                </p>
+                <p className="text-green-700 text-sm mb-4">
+                  اختر الأعلاف وحدد الكميات بنفسك
+                </p>
+                <Button
+                  onClick={() => setShowAddIngredient(true)}
+                  variant="outline"
+                  className="w-full border-green-300 hover:bg-green-100"
+                  disabled={feedLibrary.length === 0}
+                >
+                  <Plus className="h-4 w-4 mr-2" />
+                  إضافة علف / Ajouter aliment
+                </Button>
+              </CardContent>
+            </Card>
+          </div>
+
+          {/* Current Ration */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center justify-between">
+                <span>3️⃣ الوجبة الحالية / Ration actuelle</span>
+                {currentRation.length > 0 && (
+                  <Badge variant="outline">
+                    {currentRation.length} مكونات / ingrédients
+                  </Badge>
+                )}
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {currentRation.length === 0 ? (
+                <div className="text-center py-12 text-gray-500">
+                  <Calculator className="h-16 w-16 mx-auto mb-4 text-gray-300" />
+                  <p className="text-lg font-medium mb-2">لا توجد مكونات بعد</p>
+                  <p className="text-sm">استخدم الإنشاء التلقائي أو أضف مكونات يدوياً</p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <AnimatePresence>
+                    {currentRation.map((comp) => {
+                      const ingredient = feedLibrary.find(f => f.id === comp.ingredientId)
+                      if (!ingredient) return null
+
+                      return (
+                        <motion.div
+                          key={comp.ingredientId}
+                          initial={{ opacity: 0, x: -20 }}
+                          animate={{ opacity: 1, x: 0 }}
+                          exit={{ opacity: 0, x: 20 }}
+                          className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg"
+                        >
+                          <div className="flex-1">
+                            <div className="flex items-center gap-2 mb-1">
+                              <h4 className="font-medium">{ingredient.name}</h4>
+                              <Badge variant="outline" className="text-xs">
+                                {ingredient.type === "forage" ? "خشن" : 
+                                 ingredient.type === "concentrate" ? "مركز" :
+                                 ingredient.type === "mineral" ? "معدني" : "مكمل"}
+                              </Badge>
+                            </div>
+                            <div className="flex gap-4 text-xs text-gray-600">
+                              <span>UFL: {(ingredient.ufl * comp.quantity).toFixed(2)}</span>
+                              <span>PDI: {(ingredient.digestibleProtein * comp.quantity).toFixed(0)}g</span>
+                              <span>NDF: {(ingredient.ndf * comp.quantity / 100).toFixed(1)}%</span>
+                              <span>Prix: {(ingredient.price * comp.quantity).toFixed(2)}€</span>
+                            </div>
+                          </div>
+                          <div className="flex items-center gap-2">
+                            <Input
+                              type="number"
+                              value={comp.quantity}
+                              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                                handleUpdateQuantity(comp.ingredientId, parseFloat(e.target.value) || 0)
+                              }
+                              className="w-24 text-center"
+                              step="0.1"
+                              min="0"
+                            />
+                            <span className="text-sm text-gray-600">kg MS</span>
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              onClick={() => handleRemoveIngredient(comp.ingredientId)}
+                            >
+                              <Trash2 className="h-4 w-4 text-red-500" />
+                            </Button>
+                          </div>
+                        </motion.div>
+                      )
+                    })}
+                  </AnimatePresence>
+                </div>
+              )}
+            </CardContent>
+          </Card>
+
+          {/* Analysis Results */}
+          {analysisResult && (
+            <Card className={analysisResult.isBalanced ? "border-green-300" : "border-orange-300"}>
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  {analysisResult.isBalanced ? (
+                    <>
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+                      <span className="text-green-900">وجبة متوازنة / Ration équilibrée</span>
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="h-5 w-5 text-orange-600" />
+                      <span className="text-orange-900">يحتاج تحسين / À améliorer</span>
+                    </>
+                  )}
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-6">
+                {/* Summary Stats */}
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+                  <div className="text-center p-4 bg-blue-50 rounded-lg">
+                    <p className="text-sm text-gray-600">المادة الجافة / MS</p>
+                    <p className="text-2xl font-bold text-blue-900">
+                      {analysisResult.totalDM.toFixed(1)}
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      / {analysisResult.intakeCapacity.toFixed(1)} kg
+                    </p>
+                  </div>
+                  <div className="text-center p-4 bg-green-50 rounded-lg">
+                    <p className="text-sm text-gray-600">الطاقة / UFL</p>
+                    <p className="text-2xl font-bold text-green-900">
+                      {analysisResult.totalUFL.toFixed(1)}
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      / {analysisResult.energyNeeds.total.toFixed(1)}
+                    </p>
+                  </div>
+                  <div className="text-center p-4 bg-purple-50 rounded-lg">
+                    <p className="text-sm text-gray-600">البروتين / PDI</p>
+                    <p className="text-2xl font-bold text-purple-900">
+                      {analysisResult.totalPDI.toFixed(0)}
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      / {analysisResult.proteinNeeds.total.toFixed(0)} g
+                    </p>
+                  </div>
+                  <div className="text-center p-4 bg-yellow-50 rounded-lg">
+                    <p className="text-sm text-gray-600">الألياف / NDF</p>
+                    <p className="text-2xl font-bold text-yellow-900">
+                      {analysisResult.totalNDF.toFixed(1)}%
+                    </p>
+                    <p className="text-xs text-gray-600">
+                      (32-45% optimal)
+                    </p>
+                  </div>
+                </div>
+
+                {/* Balance Indicators */}
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span>توازن الطاقة / Équilibre énergétique</span>
+                      <span className={
+                        Math.abs(analysisResult.energyBalance) < 5 ? "text-green-600" :
+                        Math.abs(analysisResult.energyBalance) < 10 ? "text-orange-600" :
+                        "text-red-600"
+                      }>
+                        {analysisResult.energyBalance > 0 ? "+" : ""}
+                        {analysisResult.energyBalance.toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full ${
+                          Math.abs(analysisResult.energyBalance) < 5 ? "bg-green-500" :
+                          Math.abs(analysisResult.energyBalance) < 10 ? "bg-orange-500" :
+                          "bg-red-500"
+                        }`}
+                        style={{
+                          width: `${Math.min(100, Math.abs(analysisResult.energyBalance) * 5)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-sm mb-1">
+                      <span>توازن البروتين / Équilibre protéique</span>
+                      <span className={
+                        Math.abs(analysisResult.proteinBalance) < 5 ? "text-green-600" :
+                        Math.abs(analysisResult.proteinBalance) < 10 ? "text-orange-600" :
+                        "text-red-600"
+                      }>
+                        {analysisResult.proteinBalance > 0 ? "+" : ""}
+                        {analysisResult.proteinBalance.toFixed(1)}%
+                      </span>
+                    </div>
+                    <div className="h-2 bg-gray-200 rounded-full overflow-hidden">
+                      <div
+                        className={`h-full ${
+                          Math.abs(analysisResult.proteinBalance) < 5 ? "bg-green-500" :
+                          Math.abs(analysisResult.proteinBalance) < 10 ? "bg-orange-500" :
+                          "bg-red-500"
+                        }`}
+                        style={{
+                          width: `${Math.min(100, Math.abs(analysisResult.proteinBalance) * 5)}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+
+                {/* Warnings */}
+                {analysisResult.warnings.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="font-medium text-orange-900 flex items-center gap-2">
+                      <AlertCircle className="h-4 w-4" />
+                      تحذيرات / Avertissements
+                    </h4>
+                    <div className="space-y-1">
+                      {analysisResult.warnings.map((warning: string, idx: number) => (
+                        <p key={idx} className="text-sm text-orange-800 bg-orange-50 p-2 rounded">
+                          {warning}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+
+                {/* Recommendations */}
+                {analysisResult.recommendations.length > 0 && (
+                  <div className="space-y-2">
+                    <h4 className="font-medium text-blue-900 flex items-center gap-2">
+                      <Target className="h-4 w-4" />
+                      توصيات / Recommandations
+                    </h4>
+                    <div className="space-y-1">
+                      {analysisResult.recommendations.map((rec: string, idx: number) => (
+                        <p key={idx} className="text-sm text-blue-800 bg-blue-50 p-2 rounded">
+                          {rec}
+                        </p>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Save Ration */}
+          {currentRation.length > 0 && (
+            <Card className="bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
+              <CardHeader>
+                <CardTitle>4️⃣ حفظ الوجبة / Sauvegarder la ration</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="flex flex-col md:flex-row gap-4">
+                  <div className="flex-1">
+                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                      اسم الوجبة / Nom de la ration
+                    </label>
+                    <Input
+                      value={rationName}
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => setRationName(e.target.value)}
+                      placeholder="مثال: وجبة الإنتاج العالي / Ex: Ration haute production"
+                      className="w-full"
+                    />
+                  </div>
+                  <div className="flex items-end gap-2">
+                    <Button
+                      onClick={handleSaveRation}
+                      className="bg-gradient-to-r from-green-500 to-emerald-600"
+                      disabled={!rationName.trim()}
+                    >
+                      <Save className="h-4 w-4 mr-2" />
+                      حفظ / Sauvegarder
+                    </Button>
+                  </div>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Saved Rations */}
+          {rations.length > 0 && (
+            <Card>
+              <CardHeader>
+                <CardTitle>الوجبات المحفوظة / Rations sauvegardées</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {rations.map((ration) => (
+                    <motion.div
+                      key={ration.id}
+                      initial={{ opacity: 0, scale: 0.95 }}
+                      animate={{ opacity: 1, scale: 1 }}
+                    >
+                      <Card className={ration.isBalanced ? "border-green-300" : "border-orange-300"}>
+                        <CardContent className="p-4">
+                          <div className="flex justify-between items-start mb-3">
+                            <div>
+                              <h4 className="font-bold">{ration.name}</h4>
+                              <p className="text-sm text-gray-600">{ration.targetGroup}</p>
+                            </div>
+                            {ration.isBalanced ? (
+                              <Badge className="bg-green-100 text-green-800">
+                                <CheckCircle className="h-3 w-3 mr-1" />
+                                متوازنة
+                              </Badge>
+                            ) : (
+                              <Badge className="bg-orange-100 text-orange-800">
+                                <AlertCircle className="h-3 w-3 mr-1" />
+                                تحتاج تحسين
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-3 gap-2 text-xs">
+                            <div>
+                              <span className="text-gray-600">MS:</span>
+                              <p className="font-medium">{ration.totalDryMatter.toFixed(1)} kg</p>
+                            </div>
+                            <div>
+                              <span className="text-gray-600">UFL:</span>
+                              <p className="font-medium">{ration.totalUFL.toFixed(1)}</p>
+                            </div>
+                            <div>
+                              <span className="text-gray-600">Coût:</span>
+                              <p className="font-medium">{ration.costPerDay.toFixed(2)}€</p>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  ))}
+                </div>
+              </CardContent>
+            </Card>
+          )}
+        </>
+      )}
+
+      {/* Add Ingredient Dialog */}
+      <Dialog open={showAddIngredient} onOpenChange={setShowAddIngredient}>
+        <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>إضافة علف من المكتبة / Ajouter un aliment</DialogTitle>
+            <DialogDescription>
+              اختر العلف وحدد الكمية بالكيلوغرام (مادة جافة)
+            </DialogDescription>
+          </DialogHeader>
+
+          {/* Search */}
+          <div className="relative">
+            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
+            <Input
+              value={searchQuery}
+              onChange={(e: React.ChangeEvent<HTMLInputElement>) => setSearchQuery(e.target.value)}
+              placeholder="ابحث عن علف... / Rechercher..."
+              className="pl-10"
+            />
+          </div>
+
+          {/* Feed List */}
+          <div className="space-y-2 max-h-96 overflow-y-auto">
+            {filteredFeeds.length === 0 ? (
+              <p className="text-center py-8 text-gray-500">
+                لا توجد أعلاف / Aucun aliment trouvé
+              </p>
+            ) : (
+              filteredFeeds.map((feed) => {
+                const [quantity, setQuantity] = useState(1)
+                
+                return (
+                  <motion.div
+                    key={feed.id}
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    className="flex items-center gap-4 p-4 border rounded-lg hover:bg-gray-50"
+                  >
+                    <div className="flex-1">
+                      <div className="flex items-center gap-2 mb-1">
+                        <h4 className="font-medium">{feed.name}</h4>
+                        <Badge variant="outline" className="text-xs">
+                          {feed.type === "forage" ? "خشن" : 
+                           feed.type === "concentrate" ? "مركز" :
+                           feed.type === "mineral" ? "معدني" : "مكمل"}
+                        </Badge>
+                      </div>
+                      <div className="grid grid-cols-4 gap-2 text-xs text-gray-600">
+                        <span>UFL: {feed.ufl}</span>
+                        <span>PDI: {feed.digestibleProtein}g</span>
+                        <span>NDF: {feed.ndf}%</span>
+                        <span>Prix: {feed.price}€/kg</span>
+                      </div>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <Input
+                        type="number"
+                        value={quantity}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) => setQuantity(parseFloat(e.target.value) || 1)}
+                        className="w-20 text-center"
+                        step="0.1"
+                        min="0.1"
+                      />
+                      <span className="text-sm text-gray-600 whitespace-nowrap">kg MS</span>
+                      <Button
+                        size="sm"
+                        onClick={() => handleAddIngredient(feed, quantity)}
+                        className="bg-green-600 hover:bg-green-700"
+                      >
+                        <Plus className="h-4 w-4" />
+                      </Button>
+                    </div>
+                  </motion.div>
+                )
+              })
+            )}
+          </div>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
