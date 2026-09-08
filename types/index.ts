@@ -1,1 +1,150 @@
+export interface Cow {
+  id: string
+  name: string
+  earTag: string
+  breed: string
+  birthDate: string
+  weight: number
+  lactationNumber: number
+  daysInMilk: number
+  dailyMilkProduction: number
+  milkFat: number
+  milkProtein: number
+  bodyConditionScore: number
+  pregnancyStatus: "open" | "pregnant" | "dry"
+  daysPregnant?: number
+  calvingDate?: string
+  lastCalvingDate?: string
+  geneticIndex?: number
+  notes?: string
+  isHeifer?: boolean // هل هي عجلة (أقل من سنتين)
+  targetDailyGain?: number // الزيادة اليومية المستهدفة للعجلات (كغ)
+}
 
+export interface FeedIngredient {
+  id: string
+  name: string
+  nameAr?: string // الاسم بالعربية
+  nameFr?: string // الاسم بالفرنسية
+  type: "forage" | "concentrate" | "mineral" | "supplement"
+  
+  // Composition nutritionnelle (base sèche - INRA)
+  dryMatter: number // % Matière Sèche
+  crudeProtein: number // % MAT (Matières Azotées Totales)
+  digestibleProtein: number // % PDI (Protéines Digestibles Intestinales)
+  
+  // Énergie (système INRA)
+  ufl: number // UFL/kg MS (Unités Fourragères Lait)
+  ufv: number // UFV/kg MS (Unités Fourragères Viande)
+  
+  // Fibres
+  ndf: number // % NDF (Neutral Detergent Fiber)
+  adf: number // % ADF (Acid Detergent Fiber)
+  
+  // Minéraux
+  calcium: number // g/kg MS
+  phosphorus: number // g/kg MS
+  magnesium: number // g/kg MS
+  potassium: number // g/kg MS
+  sodium: number // g/kg MS
+  
+  // Économie
+  price: number // Prix par kg MS
+  availability: number // kg disponibles
+  
+  // Métadonnées
+  source?: string // Source INRA ou autre
+  description?: string // وصف العلف
+  notes?: string
+  labAnalysis?: boolean // هل من تحليل مخبري أم قيم معتارف عليها
+  analysisDate?: string // تاريخ التحليل المخبري
+}
+
+export interface RationComponent {
+  ingredientId: string
+  quantity: number // kg MS par jour
+}
+
+export interface Ration {
+  id: string
+  name: string
+  targetGroup: string
+  components: RationComponent[]
+  
+  // Résultats calculés (INRA)
+  totalDryMatter: number
+  totalUFL: number
+  totalPDI: number
+  totalNDF: number
+  totalCalcium: number
+  totalPhosphorus: number
+  
+  // Besoins détaillés
+  energyNeeds: {
+    maintenance: number
+    production: number
+    pregnancy: number
+    growth: number
+    total: number
+  }
+  proteinNeeds: {
+    maintenance: number
+    production: number
+    pregnancy: number
+    growth: number
+    total: number
+  }
+  
+  // Validation INRA
+  isBalanced: boolean
+  warnings: string[]
+  recommendations: string[]
+  
+  // Coût
+  costPerDay: number
+  costPerLiter?: number
+  
+  createdAt: string
+  updatedAt: string
+}
+
+export interface HealthRecord {
+  id: string
+  cowId: string
+  date: string
+  type: "vaccination" | "treatment" | "checkup" | "calving" | "insemination" | "other"
+  description: string
+  veterinarian?: string
+  cost?: number
+  followUpDate?: string
+  notes?: string
+}
+
+export interface ProductionRecord {
+  date: string
+  cowId: string
+  morningMilk: number
+  eveningMilk: number
+  totalMilk: number
+  fat: number
+  protein: number
+  somaticCells?: number
+}
+
+export interface AIRecommendation {
+  type: "nutrition" | "health" | "breeding" | "management"
+  priority: "high" | "medium" | "low"
+  title: string
+  description: string
+  action: string
+  expectedImpact: string
+  confidence: number
+}
+
+export interface NutritionNeeds {
+  maintenance: number
+  production: number
+  pregnancy: number
+  growth: number
+  total: number
+}
