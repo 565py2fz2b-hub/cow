@@ -23,11 +23,13 @@ import { toast } from "@/hooks/use-toast"
 import { generateId } from "@/lib/utils"
 import { validateRation, calculateEnergyNeeds, calculateProteinNeeds, calculateIntakeCapacity, calculateMineralNeeds } from "@/lib/calculations"
 import { optimizeRationAI, calculatePreciseNeeds, analyzeNutritionalGaps } from "@/lib/advanced-calculations"
+import { formulaTemplates, normalizeFeedName } from "@/lib/formula-templates"
 
 interface RationFormulationProps {
   rations: Ration[]
   setRations: (rations: Ration[]) => void
   feedLibrary: FeedIngredient[]
+  setFeedLibrary: (feedLibrary: FeedIngredient[]) => void
   cows: Cow[]
 }
 
@@ -106,7 +108,7 @@ function QuantityUnitInput({
   )
 }
 
-export function RationFormulation({ rations, setRations, feedLibrary, cows }: RationFormulationProps) {
+export function RationFormulation({ rations, setRations, feedLibrary, setFeedLibrary, cows }: RationFormulationProps) {
   const [selectedCow, setSelectedCow] = useState<Cow | null>(null)
   const [currentRation, setCurrentRation] = useState<RationComponent[]>([])
   const [rationName, setRationName] = useState("")
@@ -117,6 +119,9 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
   const [ingredientQuantities, setIngredientQuantities] = useState<Record<string, number>>({})
   const [ingredientUnits, setIngredientUnits] = useState<Record<string, "kg" | "g">>({})
   const [componentUnits, setComponentUnits] = useState<Record<string, "kg" | "g">>({})
+  const [generationMode, setGenerationMode] = useState<"ai" | "template">("ai")
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string>(formulaTemplates[0]?.id || "")
+  const [templateTotalKg, setTemplateTotalKg] = useState<number>(formulaTemplates[0]?.totalKg || 1000)
 
   // تحليل العليقة الحالية
   useEffect(() => {
@@ -150,6 +155,14 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
     if (type === "mineral" || type === "supplement") return "g"
     return quantity < 1 ? "g" : "kg"
   }
+
+  // تحديث الكمية الإجمالية الافتراضية عند تغيير القالب المختار
+  useEffect(() => {
+    const template = formulaTemplates.find(t => t.id === selectedTemplateId)
+    if (template) {
+      setTemplateTotalKg(template.totalKg)
+    }
+  }, [selectedTemplateId])
 
   // إنشاء عليقة تلقائياً بالذكاء الاصطناعي
   const handleAutoGenerate = () => {
@@ -204,6 +217,75 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
         setAnalyzing(false)
       }
     }, 1500)
+  }
+
+  // تطبيق قالب جاهز (فورمولة محددة مسبقاً) على العليقة الحالية
+  const handleApplyTemplate = () => {
+    const template = formulaTemplates.find(t => t.id === selectedTemplateId)
+    if (!template) return
+
+    if (!templateTotalKg || templateTotalKg <= 0) {
+      toast({
+        title: "أدخل كمية صحيحة / Quantité invalide",
+        type: "error",
+      })
+      return
+    }
+
+    const updatedFeedLibrary = [...feedLibrary]
+    const newComponents: RationComponent[] = []
+    let createdCount = 0
+
+    template.items.forEach(item => {
+      const normalizedItemName = normalizeFeedName(item.name)
+      let feed = updatedFeedLibrary.find(f =>
+        normalizeFeedName(f.name) === normalizedItemName ||
+        (f.nameFr && normalizeFeedName(f.nameFr) === normalizedItemName) ||
+        (f.nameAr && normalizeFeedName(f.nameAr) === normalizedItemName)
+      )
+
+      if (!feed) {
+        feed = {
+          id: generateId(),
+          name: item.name,
+          type: item.type,
+          dryMatter: item.defaultDryMatter ?? 88,
+          crudeProtein: 0,
+          digestibleProtein: 0,
+          ufl: 0,
+          ufv: 0,
+          ndf: 0,
+          adf: 0,
+          calcium: 0,
+          phosphorus: 0,
+          magnesium: 0,
+          potassium: 0,
+          sodium: 0,
+          price: 0,
+          availability: 0,
+        }
+        updatedFeedLibrary.push(feed)
+        createdCount++
+      }
+
+      const quantityKg = (item.percentage / 100) * templateTotalKg
+      newComponents.push({ ingredientId: feed.id, quantity: quantityKg })
+    })
+
+    if (createdCount > 0) {
+      setFeedLibrary(updatedFeedLibrary)
+    }
+
+    setCurrentRation(newComponents)
+
+    toast({
+      title: "✅ تم تطبيق القالب / Formule appliquée",
+      description:
+        createdCount > 0
+          ? `${template.nameAr} (${templateTotalKg} كغ) — تمت إضافة ${createdCount} أعلاف جديدة لمكتبتك، أكمل قيمها الغذائية من صفحة مكتبة الأعلاف`
+          : `${template.nameAr} — ${templateTotalKg} كغ موزعة على ${template.items.length} مكونات`,
+      type: createdCount > 0 ? "info" : "success",
+    })
   }
 
   // تنسيق الكمية للعرض: غرام إذا كانت أقل من 1 كغ (مناسب لـ CMV والمعادن)
@@ -627,39 +709,138 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Brain className="h-5 w-5 text-purple-600" />
-                  إنشاء تلقائي / Génération IA
+                  إنشاء تلقائي / Génération
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <p className="text-purple-900 font-medium mb-2">
-                  دع الذكاء الاصطناعي يحسب أفضل وجبة تلقائياً
-                </p>
-                <p className="text-purple-700 text-sm mb-4">
-                  يستخدم خوارزميات التحسين الخطي ومعايير INRA 2018
-                </p>
-                <Button
-                  onClick={handleAutoGenerate}
-                  disabled={analyzing}
-                  className="bg-gradient-to-r from-purple-500 to-indigo-600 w-full"
-                >
-                  {analyzing ? (
-                    <>
-                      <motion.div
-                        animate={{ rotate: 360 }}
-                        transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                        className="mr-2"
+                {/* Mode toggle: AI dynamique vs Formule prédéfinie */}
+                <div className="flex gap-2 mb-4 bg-white/60 p-1 rounded-lg border border-purple-200">
+                  <button
+                    type="button"
+                    onClick={() => setGenerationMode("ai")}
+                    className={`flex-1 text-sm font-medium py-1.5 rounded-md transition-colors ${
+                      generationMode === "ai"
+                        ? "bg-purple-600 text-white"
+                        : "text-purple-700 hover:bg-purple-100"
+                    }`}
+                  >
+                    🤖 AI ذكي
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setGenerationMode("template")}
+                    className={`flex-1 text-sm font-medium py-1.5 rounded-md transition-colors ${
+                      generationMode === "template"
+                        ? "bg-purple-600 text-white"
+                        : "text-purple-700 hover:bg-purple-100"
+                    }`}
+                  >
+                    📋 قالب جاهز
+                  </button>
+                </div>
+
+                {generationMode === "ai" ? (
+                  <>
+                    <p className="text-purple-900 font-medium mb-2">
+                      دع الذكاء الاصطناعي يحسب أفضل وجبة تلقائياً
+                    </p>
+                    <p className="text-purple-700 text-sm mb-4">
+                      يستخدم خوارزميات التحسين الخطي ومعايير INRA 2018
+                    </p>
+                    <Button
+                      onClick={handleAutoGenerate}
+                      disabled={analyzing}
+                      className="bg-gradient-to-r from-purple-500 to-indigo-600 w-full"
+                    >
+                      {analyzing ? (
+                        <>
+                          <motion.div
+                            animate={{ rotate: 360 }}
+                            transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
+                            className="mr-2"
+                          >
+                            <Sparkles className="h-4 w-4" />
+                          </motion.div>
+                          جاري الإنشاء...
+                        </>
+                      ) : (
+                        <>
+                          <Sparkles className="h-4 w-4 mr-2" />
+                          إنشاء تلقائي / Générer
+                        </>
+                      )}
+                    </Button>
+                  </>
+                ) : (
+                  <>
+                    <p className="text-purple-900 font-medium mb-2">
+                      اختر خلطة جاهزة (فورمولة) وطبّقها مباشرة على العليقة
+                    </p>
+                    <div className="space-y-3 mb-4">
+                      <select
+                        value={selectedTemplateId}
+                        onChange={(e) => setSelectedTemplateId(e.target.value)}
+                        className="w-full text-sm border border-purple-200 rounded-md px-3 py-2 bg-white text-gray-700"
                       >
-                        <Sparkles className="h-4 w-4" />
-                      </motion.div>
-                      جاري الإنشاء...
-                    </>
-                  ) : (
-                    <>
+                        {formulaTemplates.map((t) => (
+                          <option key={t.id} value={t.id}>
+                            {t.code} - {t.name} ({t.nameAr})
+                          </option>
+                        ))}
+                      </select>
+
+                      {/* معاينة مكونات القالب المختار */}
+                      {(() => {
+                        const template = formulaTemplates.find(t => t.id === selectedTemplateId)
+                        if (!template) return null
+                        return (
+                          <div className="bg-white rounded-lg border border-purple-200 p-2 max-h-40 overflow-y-auto">
+                            <table className="w-full text-xs">
+                              <thead>
+                                <tr className="text-purple-700 border-b border-purple-100">
+                                  <th className="text-right font-medium py-1">المكوّن</th>
+                                  <th className="text-left font-medium py-1">%</th>
+                                </tr>
+                              </thead>
+                              <tbody>
+                                {template.items.map((item, idx) => (
+                                  <tr key={idx} className="border-b border-purple-50 last:border-0">
+                                    <td className="py-1 text-gray-800">{item.name}</td>
+                                    <td className="py-1 text-left text-gray-600">{item.percentage}%</td>
+                                  </tr>
+                                ))}
+                              </tbody>
+                            </table>
+                          </div>
+                        )
+                      })()}
+
+                      <div className="flex items-center gap-2">
+                        <label className="text-sm text-purple-900 whitespace-nowrap">
+                          الكمية الإجمالية:
+                        </label>
+                        <Input
+                          type="number"
+                          value={templateTotalKg}
+                          onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                            setTemplateTotalKg(parseFloat(e.target.value) || 0)
+                          }
+                          className="w-24 text-center"
+                          min="0"
+                          step="1"
+                        />
+                        <span className="text-sm text-purple-900">كغ</span>
+                      </div>
+                    </div>
+                    <Button
+                      onClick={handleApplyTemplate}
+                      className="bg-gradient-to-r from-purple-500 to-indigo-600 w-full"
+                    >
                       <Sparkles className="h-4 w-4 mr-2" />
-                      إنشاء تلقائي / Générer
-                    </>
-                  )}
-                </Button>
+                      تطبيق القالب / Appliquer
+                    </Button>
+                  </>
+                )}
               </CardContent>
             </Card>
 
@@ -686,6 +867,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
                   <Plus className="h-4 w-4 mr-2" />
                   إضافة علف / Ajouter aliment
                 </Button>
+
               </CardContent>
             </Card>
           </div>
