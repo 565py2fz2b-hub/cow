@@ -66,6 +66,46 @@ interface AnalysisResult {
   }
 }
 
+// حقل إدخال كمية مع اختيار الوحدة (كغ / غرام)
+// القيمة المخزّنة داخلياً دائماً بالكيلوغرام؛ نعرضها ونحوّلها حسب الوحدة المختارة
+function QuantityUnitInput({
+  quantityKg,
+  unit,
+  onUnitChange,
+  onQuantityChangeKg,
+}: {
+  quantityKg: number
+  unit: "kg" | "g"
+  onUnitChange: (unit: "kg" | "g") => void
+  onQuantityChangeKg: (kg: number) => void
+}) {
+  const displayValue = unit === "g" ? Math.round(quantityKg * 1000) : quantityKg
+
+  return (
+    <div className="flex items-center gap-1.5">
+      <Input
+        type="number"
+        value={displayValue}
+        onChange={(e: React.ChangeEvent<HTMLInputElement>) => {
+          const raw = parseFloat(e.target.value) || 0
+          onQuantityChangeKg(unit === "g" ? raw / 1000 : raw)
+        }}
+        className="w-20 text-center"
+        step={unit === "g" ? "10" : "0.1"}
+        min="0"
+      />
+      <select
+        value={unit}
+        onChange={(e) => onUnitChange(e.target.value as "kg" | "g")}
+        className="text-sm border border-gray-300 rounded-md px-1.5 py-1.5 bg-white text-gray-700"
+      >
+        <option value="kg">كغ / kg</option>
+        <option value="g">غ / g</option>
+      </select>
+    </div>
+  )
+}
+
 export function RationFormulation({ rations, setRations, feedLibrary, cows }: RationFormulationProps) {
   const [selectedCow, setSelectedCow] = useState<Cow | null>(null)
   const [currentRation, setCurrentRation] = useState<RationComponent[]>([])
@@ -75,6 +115,8 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
   const [showAddIngredient, setShowAddIngredient] = useState(false)
   const [searchQuery, setSearchQuery] = useState("")
   const [ingredientQuantities, setIngredientQuantities] = useState<Record<string, number>>({})
+  const [ingredientUnits, setIngredientUnits] = useState<Record<string, "kg" | "g">>({})
+  const [componentUnits, setComponentUnits] = useState<Record<string, "kg" | "g">>({})
 
   // تحليل العليقة الحالية
   useEffect(() => {
@@ -87,15 +129,27 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
   }, [selectedCow, currentRation, feedLibrary])
 
   // Initialize quantities when dialog opens
+  // الأعلاف المعدنية والمكملات (CMV) تُضاف عادةً بالغرام وليس بالكيلوغرام
   useEffect(() => {
     if (showAddIngredient) {
       const initialQuantities: Record<string, number> = {}
+      const initialUnits: Record<string, "kg" | "g"> = {}
       feedLibrary.forEach(feed => {
-        initialQuantities[feed.id] = 1
+        const isSmallDose = feed.type === "mineral" || feed.type === "supplement"
+        initialUnits[feed.id] = isSmallDose ? "g" : "kg"
+        initialQuantities[feed.id] = isSmallDose ? 0.05 : 1 // 0.05 كغ = 50 غ
       })
       setIngredientQuantities(initialQuantities)
+      setIngredientUnits(initialUnits)
     }
   }, [showAddIngredient, feedLibrary])
+
+  // وحدة عرض/تعديل الكمية لمكون موجود في العليقة الحالية
+  const getComponentUnit = (ingredientId: string, quantity: number, type: string): "kg" | "g" => {
+    if (componentUnits[ingredientId]) return componentUnits[ingredientId]
+    if (type === "mineral" || type === "supplement") return "g"
+    return quantity < 1 ? "g" : "kg"
+  }
 
   // إنشاء عليقة تلقائياً بالذكاء الاصطناعي
   const handleAutoGenerate = () => {
@@ -152,7 +206,13 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
     }, 1500)
   }
 
-  // إضافة مكون يدوياً
+  // تنسيق الكمية للعرض: غرام إذا كانت أقل من 1 كغ (مناسب لـ CMV والمعادن)
+  const formatQuantity = (kg: number): string => {
+    if (kg < 1) return `${Math.round(kg * 1000)} غ / g`
+    return `${kg.toFixed(2)} كغ / kg`
+  }
+
+  // إضافة مكون يدوياً (quantity دائماً بالكيلوغرام - التحويل من غرام يتم قبل الاستدعاء)
   const handleAddIngredient = (ingredient: FeedIngredient, quantity: number) => {
     const existing = currentRation.find(c => c.ingredientId === ingredient.id)
     if (existing) {
@@ -165,14 +225,14 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
       )
       toast({
         title: "✅ تمت الإضافة / Ajouté",
-        description: `${ingredient.name} - زيادة الكمية إلى ${(existing.quantity + quantity).toFixed(1)} كغ`,
+        description: `${ingredient.name} - زيادة الكمية إلى ${formatQuantity(existing.quantity + quantity)}`,
         type: "success",
       })
     } else {
       setCurrentRation([...currentRation, { ingredientId: ingredient.id, quantity }])
       toast({
         title: "✅ تمت الإضافة / Ajouté",
-        description: `${ingredient.name} - ${quantity} كغ`,
+        description: `${ingredient.name} - ${formatQuantity(quantity)}`,
         type: "success",
       })
     }
@@ -681,17 +741,14 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
                             </div>
                           </div>
                           <div className="flex items-center gap-2">
-                            <Input
-                              type="number"
-                              value={comp.quantity}
-                              onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                                handleUpdateQuantity(comp.ingredientId, parseFloat(e.target.value) || 0)
+                            <QuantityUnitInput
+                              quantityKg={comp.quantity}
+                              unit={getComponentUnit(comp.ingredientId, comp.quantity, ingredient.type)}
+                              onUnitChange={(unit) =>
+                                setComponentUnits({ ...componentUnits, [comp.ingredientId]: unit })
                               }
-                              className="w-24 text-center"
-                              step="0.1"
-                              min="0"
+                              onQuantityChangeKg={(kg) => handleUpdateQuantity(comp.ingredientId, kg)}
                             />
-                            <span className="text-sm text-gray-600">kg MS</span>
                             <Button
                               variant="ghost"
                               size="sm"
@@ -958,7 +1015,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
           <DialogHeader>
             <DialogTitle>إضافة علف من المكتبة / Ajouter un aliment</DialogTitle>
             <DialogDescription>
-              اختر العلف وحدد الكمية بالكيلوغرام (مادة جافة)
+              اختر العلف وحدد الكمية بالكيلوغرام أو الغرام (مادة جافة) — يُفضل استخدام الغرام لإضافات CMV والمعادن
             </DialogDescription>
           </DialogHeader>
 
@@ -1004,23 +1061,31 @@ export function RationFormulation({ rations, setRations, feedLibrary, cows }: Ra
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Input
-                      type="number"
-                      value={ingredientQuantities[feed.id] || 1}
-                      onChange={(e: React.ChangeEvent<HTMLInputElement>) => 
-                        setIngredientQuantities({
-                          ...ingredientQuantities,
-                          [feed.id]: parseFloat(e.target.value) || 1
-                        })
+                    <QuantityUnitInput
+                      quantityKg={
+                        ingredientQuantities[feed.id] ??
+                        (feed.type === "mineral" || feed.type === "supplement" ? 0.05 : 1)
                       }
-                      className="w-20 text-center"
-                      step="0.1"
-                      min="0.1"
+                      unit={
+                        ingredientUnits[feed.id] ||
+                        (feed.type === "mineral" || feed.type === "supplement" ? "g" : "kg")
+                      }
+                      onUnitChange={(unit) =>
+                        setIngredientUnits({ ...ingredientUnits, [feed.id]: unit })
+                      }
+                      onQuantityChangeKg={(kg) =>
+                        setIngredientQuantities({ ...ingredientQuantities, [feed.id]: kg })
+                      }
                     />
-                    <span className="text-sm text-gray-600 whitespace-nowrap">kg MS</span>
                     <Button
                       size="sm"
-                      onClick={() => handleAddIngredient(feed, ingredientQuantities[feed.id] || 1)}
+                      onClick={() =>
+                        handleAddIngredient(
+                          feed,
+                          ingredientQuantities[feed.id] ??
+                            (feed.type === "mineral" || feed.type === "supplement" ? 0.05 : 1)
+                        )
+                      }
                       className="bg-green-600 hover:bg-green-700"
                     >
                       <Plus className="h-4 w-4" />
