@@ -22,6 +22,7 @@ import {
 } from "@/lib/calculations"
 import { toast } from "@/hooks/use-toast"
 import { CALF_STANDARDS, DEFAULT_CALF_SETTINGS } from "@/lib/constants"
+import { generateId } from "@/lib/utils"
 
 interface CalfManagementProps {
   calves: Calf[]
