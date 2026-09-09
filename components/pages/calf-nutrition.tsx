@@ -243,6 +243,7 @@ function CalfGrowthAnalysisView({
   onRecordWeight: (calfId: string, weight: number) => void 
 }) {
   const analysis = useMemo(() => analyzeCalfGrowth(calf), [calf])
+  const [weightToRecord, setWeightToRecord] = useState("")
 
   return (
     <Card className="border-2 border-green-200 shadow-lg">
@@ -459,7 +460,10 @@ function CalfGrowthAnalysisView({
                 className="flex-1"
               />
               <Button 
-                onClick={() => onRecordWeight(calf.id, parseFloat(weightToRecord))}
+                onClick={() => {
+                  onRecordWeight(calf.id, parseFloat(weightToRecord))
+                  setWeightToRecord("")
+                }}
                 className="bg-green-600"
               >
                 <Plus className="h-4 w-4 mr-2" />
