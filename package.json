@@ -2,6 +2,7 @@
   "name": "dairy-pro-suite-v7",
   "version": "7.0.0",
   "private": true,
+  "author": "Alaeddine",
   "scripts": {
     "dev": "next dev --turbopack",
     "build": "next build",
