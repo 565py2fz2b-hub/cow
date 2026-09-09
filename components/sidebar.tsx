@@ -11,6 +11,7 @@ import {
   BookOpen,
   X,
   Brain,
+  Moon,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
 
@@ -26,6 +27,7 @@ const menuItems = [
   { id: "herd", label: "Gestion du troupeau", icon: Users },
   { id: "feed", label: "Bibliothèque aliments", icon: Wheat },
   { id: "ration", label: "Formulation rations", icon: Calculator },
+  { id: "drycow", label: "Gestion du tarissement", icon: Moon },
   { id: "health", label: "Suivi sanitaire", icon: Heart },
   { id: "ai", label: "Assistant IA", icon: Brain },
   { id: "reports", label: "Rapports", icon: FileText },
@@ -94,6 +96,9 @@ export function Sidebar({ currentPage, setCurrentPage, isOpen, onClose }: Sideba
               </button>
             )
           })}
+          <div className="pt-6 mt-6 border-t border-gray-200 text-center">
+            <p className="text-xs text-gray-400">Développé par Alaeddine</p>
+          </div>
         </nav>
       </motion.aside>
 
