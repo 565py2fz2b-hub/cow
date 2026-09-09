@@ -1,5 +1,6 @@
-import { INRA_STANDARDS, BREED_FACTORS } from "./constants"
 import type { Cow, FeedIngredient, RationComponent, NutritionNeeds } from "@/types"
+import type { Calf, CalfGrowthAnalysis, NutritionStandard } from "@/types"
+import { CALF_STANDARDS, DEFAULT_CALF_SETTINGS } from "./constants"
 
 // ==========================================
 // حساب احتياجات الطاقة (UFL/يوم)
@@ -457,13 +458,267 @@ export function optimizeRation(
 
 // ==========================================
 // دوال مساعدة
-// Helper Functions
+// ==========================================
+// حساب احتياجات الأعلاف للعجول (الوهو)
+// CALF NUTRITION CALCULATIONS
+// Separate from dairy cow calculations - does not affect existing cow features
 // ==========================================
 
-function calculateAgeInMonths(birthDate: string): number {
+import type { Calf, CalfGrowthAnalysis, NutritionStandard } from "@/types"
+import { CALF_STANDARDS, DEFAULT_CALF_SETTINGS } from "./constants"
+
+/**
+ * Calculate age in days from birth date
+ * Automatic calculation of current age from date of birth
+ */
+export function calculateCalfAgeInDays(birthDate: string): number {
   const birth = new Date(birthDate)
   const now = new Date()
-  const months = (now.getFullYear() - birth.getFullYear()) * 12 + 
-                 (now.getMonth() - birth.getMonth())
-  return months
+  const diffMs = now.getTime() - birth.getTime()
+  if (diffMs < 0) return 0
+  return Math.floor(diffMs / (1000 * 60 * 60 * 24))
+}
+
+/**
+ * Get target daily gain based on age (from DEFAULT_CALF_SETTINGS)
+ */
+export function getTargetDailyGainByAge(ageInDays: number): number {
+  for (const setting of DEFAULT_CALF_SETTINGS.TARGET_ADG_BY_AGE) {
+    if (ageInDays <= setting.maxAgeDays) return setting.target
+  }
+  return 0.3
+}
+
+/**
+ * Get target weight for a breed at 365 days (from DEFAULT_CALF_SETTINGS)
+ */
+export function getTargetWeightByBreed(breed: string): number {
+  const breedFactors = CALF_STANDARDS.INRA2018.BREED_FACTORS as Record<string, number>
+  const baseTarget = DEFAULT_CALF_SETTINGS.TARGET_WEIGHT_365D[
+    breed as keyof typeof DEFAULT_CALF_SETTINGS.TARGET_WEIGHT_365D
+  ]
+  if (baseTarget) return baseTarget
+
+  // Fallback: use Holstein target with breed factor
+  const breedFactor = breedFactors[breed] || 1.0
+  return DEFAULT_CALF_SETTINGS.TARGET_WEIGHT_365D["Holstein"] * breedFactor
+}
+
+/**
+ * Calculate calf energy requirements (UFL/jour)
+ * Separates maintenance and growth needs (Besoin de croissance)
+ */
+export function calculateCalfEnergyNeeds(calf: Calf): {
+  maintenance: number
+  growth: number
+  total: number
+} {
+  const std = CALF_STANDARDS[calf.nutritionStandard]
+  const weightFactor = Math.pow(calf.currentWeight, 0.75)
+
+  const maintenance = std.ENERGY.MAINTENANCE_BASE * weightFactor
+  const growth = std.ENERGY.GROWTH_FACTOR * calf.targetDailyGain
+
+  return {
+    maintenance,
+    growth,
+    total: maintenance + growth,
+  }
+}
+
+/**
+ * Calculate calf protein requirements (g PDI/jour)
+ * Separates maintenance and growth needs
+ */
+export function calculateCalfProteinNeeds(calf: Calf): {
+  maintenance: number
+  growth: number
+  total: number
+} {
+  const std = CALF_STANDARDS[calf.nutritionStandard]
+  const weightFactor = Math.pow(calf.currentWeight, 0.75)
+
+  const maintenance = std.PROTEIN.MAINTENANCE_FACTOR * weightFactor
+  const growth = std.PROTEIN.GROWTH_FACTOR * calf.targetDailyGain
+
+  return {
+    maintenance,
+    growth,
+    total: maintenance + growth,
+  }
+}
+
+/**
+ * Calculate calf mineral requirements (g/jour)
+ * Includes special colostrum period adjustment for first 3 days of life
+ */
+export function calculateCalfMineralNeeds(calf: Calf): {
+  calcium: number
+  phosphorus: number
+  magnesium: number
+} {
+  const std = CALF_STANDARDS[calf.nutritionStandard]
+  const weightFactor = Math.pow(calf.currentWeight, 0.75)
+  const ageInDays = calculateCalfAgeInDays(calf.birthDate)
+
+  // Colostrum period: first 3 days of life (72 hours)
+  const isColostrumPeriod = ageInDays <= 3
+
+  const calcium = isColostrumPeriod
+    ? std.MINERALS.CALCIUM.COLOSTRUM_DAYS
+    : std.MINERALS.CALCIUM.MAINTENANCE * weightFactor + std.MINERALS.CALCIUM.GROWTH * calf.targetDailyGain
+
+  const phosphorus = std.MINERALS.PHOSPHORUS.MAINTENANCE * weightFactor +
+    std.MINERALS.PHOSPHORUS.GROWTH * calf.targetDailyGain
+
+  const magnesium = std.MINERALS.MAGNESIUM.BASE + std.MINERALS.MAGNESIUM.GROWTH * calf.targetDailyGain
+
+  return { calcium, phosphorus, magnesium }
+}
+
+/**
+ * Calculate estimated dry matter intake capacity (kg MS/jour)
+ * Conservative estimate: 2.5-3.0% of body weight as dry matter
+ */
+export function calculateCalfIntakeCapacity(calf: Calf): number {
+  const std = CALF_STANDARDS[calf.nutritionStandard]
+  const estimated = calf.currentWeight * std.INTAKE.DM_FACTOR
+  return Math.max(estimated, 2) // Minimum 2 kg DM/day for very young calves
+}
+
+/**
+ * Calculate current average daily gain (ADG) from weight history
+ */
+export function calculateCurrentADG(calf: Calf): number {
+  const history = calf.weightHistory || []
+  if (history.length < 2) return 0
+
+  const sorted = [...history].sort((a, b) => new Date(a.date).getTime() - new Date(b.date).getTime())
+  const first = sorted[0]
+  const last = sorted[sorted.length - 1]
+  const daysDiff = (new Date(last.date).getTime() - new Date(first.date).getTime()) / (1000 * 60 * 60 * 24)
+
+  if (daysDiff <= 0) return 0
+
+  return (last.weight - first.weight) / daysDiff
+}
+
+/**
+ * Analyze calf growth and generate alerts/recommendations
+ */
+export function analyzeCalfGrowth(calf: Calf): CalfGrowthAnalysis {
+  const ageInDays = calculateCalfAgeInDays(calf.birthDate)
+  const energyNeeds = calculateCalfEnergyNeeds(calf)
+  const proteinNeeds = calculateCalfProteinNeeds(calf)
+  const mineralNeeds = calculateCalfMineralNeeds(calf)
+  const intakeCapacity = calculateCalfIntakeCapacity(calf)
+  const currentADG = calculateCurrentADG(calf)
+  const targetADG = calf.targetDailyGain
+  const weightProgress = calf.targetWeight > 0
+    ? (calf.currentWeight / calf.targetWeight) * 100
+    : 0
+
+  const alerts: CalfGrowthAnalysis["alerts"] = []
+  const recommendations: string[] = []
+
+  // Growth rate alert
+  if (currentADG > 0 && currentADG < targetADG * 0.8) {
+    alerts.push({
+      type: "warning",
+      category: "growth",
+      message: `Taux de croissance faible: ${currentADG.toFixed(2)} kg/jour (objectif: ${targetADG.toFixed(2)} kg/jour)`,
+    })
+    recommendations.push("Vérifier l'apport lacté et la qualité de l'aliment de démarrage")
+  }
+
+  // Weight below target alert
+  if (calf.currentWeight < calf.targetWeight * 0.95) {
+    alerts.push({
+      type: "warning",
+      category: "weight",
+      message: `Poids inférieur à l'objectif: ${calf.currentWeight.toFixed(1)} kg vs ${calf.targetWeight.toFixed(1)} kg cible`,
+    })
+    recommendations.push("Augmenter progressivement l'apport lacté ou la concentration de l'aliment de démarrage")
+  }
+
+  // Missing weight records alert
+  const lastRecord = calf.weightHistory && calf.weightHistory.length > 0
+    ? [...calf.weightHistory].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())[0]
+    : null
+  if (!lastRecord || (new Date().getTime() - new Date(lastRecord.date).getTime()) / (1000 * 60 * 60 * 24) > 7) {
+    alerts.push({
+      type: "info",
+      category: "weight",
+      message: "Pas de pesée récente enregistrée (> 7 jours)",
+    })
+    recommendations.push("Enregistrer le poids actuel pour suivre la croissance")
+  }
+
+  // Health status alert
+  if (calf.healthStatus !== "healthy") {
+    const severity = calf.healthStatus === "critical" ? "critical" : "warning"
+    alerts.push({
+      type: severity,
+      category: "health",
+      message: `État de santé: ${calf.healthStatus}`,
+    })
+    recommendations.push("Consulter un vétérinaire pour un examen de santé")
+  }
+
+  return {
+    calf,
+    ageInDays,
+    currentADG,
+    targetADG,
+    weightProgress,
+    maintenance: {
+      energy: energyNeeds.maintenance,
+      protein: proteinNeeds.maintenance,
+      calcium: mineralNeeds.calcium,
+      phosphorus: mineralNeeds.phosphorus,
+    },
+    growth: {
+      energy: energyNeeds.growth,
+      protein: proteinNeeds.growth,
+      calcium: mineralNeeds.calcium * (calf.targetDailyGain / 0.5),
+      phosphorus: mineralNeeds.phosphorus * (calf.targetDailyGain / 0.5),
+    },
+    totals: {
+      energy: energyNeeds.total,
+      protein: proteinNeeds.total,
+      calcium: mineralNeeds.calcium + (mineralNeeds.calcium * (calf.targetDailyGain / 0.5)),
+      phosphorus: mineralNeeds.phosphorus + (mineralNeeds.phosphorus * (calf.targetDailyGain / 0.5)),
+      estimatedDMI: intakeCapacity,
+    },
+    alerts,
+    recommendations,
+  }
+}
+
+/**
+ * Validate calf data for form submission
+ */
+export function validateCalfData(calf: Calf): string[] {
+  const errors: string[] = []
+
+  if (!calf.name || !calf.name.trim()) errors.push("Le nom de l'veau est obligatoire")
+  if (!calf.breed) errors.push("La race est obligatoire")
+  if (!calf.birthDate) errors.push("La date de naissance est obligatoire")
+  if (!(calf.birthWeight > 0)) errors.push("Le poids de naissance doit être supérieur à 0")
+  if (!(calf.currentWeight > 0)) errors.push("Le poids actuel doit être supérieur à 0")
+  if (!(calf.targetWeight > calf.currentWeight)) errors.push("Le poids cible doit être supérieur au poids actuel")
+  if (!(calf.targetDailyGain > 0)) errors.push("Le gain quotidien cible doit être supérieur à 0")
+  if (!calf.nutritionStandard) errors.push("La méthode de référence est obligatoire")
+
+  const ageInDays = calculateCalfAgeInDays(calf.birthDate)
+  if (ageInDays < 0) errors.push("La date de naissance ne peut pas être dans le futur")
+
+  return errors
+}
+
+/**
+ * Get the display name for a nutrition standard
+ */
+export function getNutritionStandardLabel(standard: NutritionStandard): string {
+  return standard === "INRA2018" ? "INRA 2018" : "NRC 2001"
 }

@@ -148,3 +148,64 @@ export interface NutritionNeeds {
   growth: number
   total: number
 }
+
+// ==========================================
+// مكتب جديد: العجول (الوهو) / New: Calves (Veaux)
+// ==========================================
+
+export type NutritionStandard = "INRA2018" | "NRC2001"
+
+export interface Calf {
+  id: string
+  name: string
+  breed: string
+  sex: "male" | "female"
+  birthDate: string  // ISO date
+  birthWeight: number  // kg
+  currentWeight: number  // kg
+  targetWeight: number  // kg
+  targetDailyGain: number  // kg/day
+  healthStatus: "healthy" | "sick" | "quarantine" | "critical"
+  notes?: string
+  nutritionStandard: NutritionStandard
+  weightHistory?: Array<{
+    date: string  // ISO date
+    weight: number  // kg
+    recordedBy?: string
+  }>
+  createdAt: string
+  updatedAt: string
+}
+
+export interface CalfGrowthAnalysis {
+  calf: Calf
+  ageInDays: number
+  currentADG: number  // Average Daily Gain based on history
+  targetADG: number
+  weightProgress: number  // % of target weight reached
+  maintenance: {
+    energy: number  // UFL/jour (UFL/day)
+    protein: number  // g PDI/jour (g PDI/day)
+    calcium: number  // g/jour (g/day)
+    phosphorus: number  // g/jour (g/day)
+  }
+  growth: {
+    energy: number  // UFL/jour
+    protein: number  // g PDI/jour
+    calcium: number  // g/jour
+    phosphorus: number  // g/jour
+  }
+  totals: {
+    energy: number  // UFL/jour
+    protein: number  // g PDI/jour
+    calcium: number  // g/jour
+    phosphorus: number  // g/jour
+    estimatedDMI: number  // kg MS/jour
+  }
+  alerts: Array<{
+    type: "critical" | "warning" | "info"
+    category: "growth" | "weight" | "health" | "nutrition"
+    message: string
+  }>
+  recommendations: string[]
+}
