@@ -7,6 +7,7 @@ import { Dashboard } from "@/components/pages/dashboard"
 import { HerdManagement } from "@/components/pages/herd-management"
 import { FeedLibrary } from "@/components/pages/feed-library"
 import { RationFormulation } from "@/components/pages/ration-formulation"
+import { DryCowManagement } from "@/components/pages/dry-cow-management"
 import { HealthTracking } from "@/components/pages/health-tracking"
 import { AIAssistant } from "@/components/pages/ai-assistant"
 import { Reports } from "@/components/pages/reports"
@@ -40,6 +41,8 @@ export default function Home() {
             cows={cows}
           />
         )
+      case "drycow":
+        return <DryCowManagement cows={cows} feedLibrary={feedLibrary} setCows={setCows} />
       case "health":
         return <HealthTracking healthRecords={healthRecords} setHealthRecords={setHealthRecords} cows={cows} />
       case "ai":
