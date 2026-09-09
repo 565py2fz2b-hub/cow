@@ -12,8 +12,9 @@ import { HealthTracking } from "@/components/pages/health-tracking"
 import { AIAssistant } from "@/components/pages/ai-assistant"
 import { Reports } from "@/components/pages/reports"
 import { Guide } from "@/components/pages/guide"
+import { CalfManagement } from "@/components/pages/calf-management"
 import { useLocalStorage } from "@/hooks/use-local-storage"
-import type { Cow, FeedIngredient, Ration, HealthRecord } from "@/types"
+import type { Cow, FeedIngredient, Ration, HealthRecord, Calf } from "@/types"
 
 export default function Home() {
   const [currentPage, setCurrentPage] = useState("dashboard")
@@ -23,6 +24,7 @@ export default function Home() {
   const [feedLibrary, setFeedLibrary] = useLocalStorage<FeedIngredient[]>("feedLibrary", [])
   const [rations, setRations] = useLocalStorage<Ration[]>("rations", [])
   const [healthRecords, setHealthRecords] = useLocalStorage<HealthRecord[]>("healthRecords", [])
+  const [calves, setCalves] = useLocalStorage<Calf[]>("calves", [])
 
   const renderPage = () => {
     switch (currentPage) {
@@ -30,6 +32,8 @@ export default function Home() {
         return <Dashboard cows={cows} rations={rations} healthRecords={healthRecords} />
       case "herd":
         return <HerdManagement cows={cows} setCows={setCows} />
+      case "calves":
+        return <CalfManagement calves={calves} setCalves={setCalves} />
       case "feed":
         return <FeedLibrary feedLibrary={feedLibrary} setFeedLibrary={setFeedLibrary} />
       case "ration":
