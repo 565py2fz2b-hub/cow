@@ -234,6 +234,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
 
     const updatedFeedLibrary = [...feedLibrary]
     const newComponents: RationComponent[] = []
+    const itemNotes: string[] = []
     let createdCount = 0
 
     template.items.forEach(item => {
@@ -250,22 +251,25 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
           name: item.name,
           type: item.type,
           dryMatter: item.defaultDryMatter ?? 88,
-          crudeProtein: 0,
-          digestibleProtein: 0,
-          ufl: 0,
-          ufv: 0,
-          ndf: 0,
-          adf: 0,
-          calcium: 0,
-          phosphorus: 0,
-          magnesium: 0,
-          potassium: 0,
-          sodium: 0,
+          crudeProtein: item.defaultCrudeProtein ?? 0,
+          digestibleProtein: item.defaultDigestibleProtein ?? 0,
+          ufl: item.defaultUfl ?? 0,
+          ufv: item.defaultUfv ?? 0,
+          ndf: item.defaultNdf ?? 0,
+          adf: item.defaultAdf ?? 0,
+          calcium: item.defaultCalcium ?? 0,
+          phosphorus: item.defaultPhosphorus ?? 0,
+          magnesium: item.defaultMagnesium ?? 0,
+          potassium: item.defaultPotassium ?? 0,
+          sodium: item.defaultSodium ?? 0,
           price: 0,
           availability: 0,
         }
         updatedFeedLibrary.push(feed)
         createdCount++
+        if (item.note) {
+          itemNotes.push(`${item.name}: ${item.note}`)
+        }
       }
 
       const quantityKg = (item.percentage / 100) * templateTotalKg
@@ -282,10 +286,19 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
       title: "✅ تم تطبيق القالب / Formule appliquée",
       description:
         createdCount > 0
-          ? `${template.nameAr} (${templateTotalKg} كغ) — تمت إضافة ${createdCount} أعلاف جديدة لمكتبتك، أكمل قيمها الغذائية من صفحة مكتبة الأعلاف`
+          ? `${template.nameAr} (${templateTotalKg} كغ) — تمت إضافة ${createdCount} أعلاف جديدة بقيم غذائية تقريبية من جداول INRA`
           : `${template.nameAr} — ${templateTotalKg} كغ موزعة على ${template.items.length} مكونات`,
       type: createdCount > 0 ? "info" : "success",
     })
+
+    // تنبيه منفصل بالأعلاف اللي قيمها تقريبية أو تحتاج مراجعة يدوية (منتجات تجارية أو مصادر غير موحدة)
+    if (itemNotes.length > 0) {
+      toast({
+        title: "⚠️ راجع هذي القيم يدوياً / À vérifier",
+        description: itemNotes.join(" — "),
+        type: "info",
+      })
+    }
   }
 
   // تنسيق الكمية للعرض: غرام إذا كانت أقل من 1 كغ (مناسب لـ CMV والمعادن)
