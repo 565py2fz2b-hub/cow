@@ -185,6 +185,44 @@ export const INRA_STANDARDS = {
 // BREED FACTORS
 // ==========================================
 
+// ==========================================
+// معايير الأبقار الجافة - INRA 2018 + DCAD
+// DRY COW STANDARDS - INRA 2018 + DCAD Protocol
+// ==========================================
+
+export const DRY_COW_STANDARDS = {
+  // حالة الجسم المستهدفة (Body Condition Score target)
+  TARGET_BCS: {
+    FAR_OFF: 3.5,  // بداية/منتصف الجفاف (>21 يوم قبل الولادة)
+    CLOSE_UP: 3.5, // تحضير للولادة (≤21 يوم قبل الولادة)
+  },
+
+  // احتياجات المعادن غرام/يوم (Minerals g/day)
+  // Source: INRA 2018, NRC Dairy Cattle
+  MINERALS: {
+    CALCIUM: {
+      FAR_OFF: 30,   // غرام/يوم - بداية/منتصف الجفاف
+      CLOSE_UP: 25,  // غرام/يوم - مرحلة Close-up (أقل لتحفيز التعبئة الذاتية قبل الولادة)
+    },
+    PHOSPHORUS: {
+      FAR_OFF: 20,
+      CLOSE_UP: 18,
+    },
+    MAGNESIUM: {
+      FAR_OFF: 15,
+      CLOSE_UP: 20, // أعلى في Close-up لدعم بروتوكول DCAD
+    },
+  },
+
+  // معدل الاختلاف الأنيوني الكاتيوني (Dietary Cation-Anion Difference)
+  // Target: -50 to -150 mEq/kg DM during close-up period
+  DCAD: {
+    CLOSE_UP_TARGET: -100, // mEq/kg MS - القيمة الوسطى للنطاق الموصى به
+    RANGE_MIN: -150,
+    RANGE_MAX: -50,
+  },
+}
+
 export const BREED_FACTORS = {
   "Holstein": { 
     milkPotential: 1.0,    // الإمكانية الإنتاجية
