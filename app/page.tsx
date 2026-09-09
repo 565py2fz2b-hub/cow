@@ -5,6 +5,8 @@ import { Header } from "@/components/header"
 import { Sidebar } from "@/components/sidebar"
 import { Dashboard } from "@/components/pages/dashboard"
 import { HerdManagement } from "@/components/pages/herd-management"
+import { CalfManagement } from "@/components/pages/calf-management"
+import { CalfNutrition } from "@/components/pages/calf-nutrition"
 import { FeedLibrary } from "@/components/pages/feed-library"
 import { RationFormulation } from "@/components/pages/ration-formulation"
 import { DryCowManagement } from "@/components/pages/dry-cow-management"
@@ -13,13 +15,14 @@ import { AIAssistant } from "@/components/pages/ai-assistant"
 import { Reports } from "@/components/pages/reports"
 import { Guide } from "@/components/pages/guide"
 import { useLocalStorage } from "@/hooks/use-local-storage"
-import type { Cow, FeedIngredient, Ration, HealthRecord } from "@/types"
+import type { Cow, Calf, FeedIngredient, Ration, HealthRecord } from "@/types"
 
 export default function Home() {
   const [currentPage, setCurrentPage] = useState("dashboard")
   const [sidebarOpen, setSidebarOpen] = useState(false)
   
   const [cows, setCows] = useLocalStorage<Cow[]>("cows", [])
+  const [calves, setCalves] = useLocalStorage<Calf[]>("calves", [])
   const [feedLibrary, setFeedLibrary] = useLocalStorage<FeedIngredient[]>("feedLibrary", [])
   const [rations, setRations] = useLocalStorage<Ration[]>("rations", [])
   const [healthRecords, setHealthRecords] = useLocalStorage<HealthRecord[]>("healthRecords", [])
@@ -30,6 +33,10 @@ export default function Home() {
         return <Dashboard cows={cows} rations={rations} healthRecords={healthRecords} />
       case "herd":
         return <HerdManagement cows={cows} setCows={setCows} />
+      case "calf":
+        return <CalfManagement calves={calves} setCalves={setCalves} />
+      case "calfnutrition":
+        return <CalfNutrition calves={calves} setCalves={setCalves} />
       case "feed":
         return <FeedLibrary feedLibrary={feedLibrary} setFeedLibrary={setFeedLibrary} />
       case "ration":
