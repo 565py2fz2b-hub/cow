@@ -77,17 +77,15 @@ export function calculatePreciseNeeds(cow: Cow) {
   if (cow.isHeifer) {
     intakeCapacity = cow.weight * INRA_STANDARDS.INTAKE_CAPACITY.HEIFER_FACTOR
   } else {
-    const baseCapacity = INRA_STANDARDS.INTAKE_CAPACITY.BASE +
-      (INRA_STANDARDS.INTAKE_CAPACITY.MILK_FACTOR * cow.dailyMilkProduction) +
-      (INRA_STANDARDS.INTAKE_CAPACITY.BCS_FACTOR * cow.bodyConditionScore)
-    
-    // عقوبة في أول 60 يوم من الحلابة
-    const dimPenalty = cow.daysInMilk < 60 ? 
-      1 - (INRA_STANDARDS.INTAKE_CAPACITY.DIM_PENALTY * (60 - cow.daysInMilk)) : 1
-    
-    intakeCapacity = baseCapacity * Math.max(0.7, dimPenalty)
+    const std = INRA_STANDARDS.INTAKE_CAPACITY
+    const bcsCorrection = (cow.bodyConditionScore - 3) * std.BCS_FACTOR
+    const earlyLactationPenalty = Math.max(0, 60 - cow.daysInMilk) * std.DIM_PENALTY
+    const rawDMI =
+      cow.weight * std.BODY_WEIGHT_FACTOR +
+      cow.dailyMilkProduction * std.MILK_FACTOR +
+      bcsCorrection
+    intakeCapacity = Math.min(std.MAX_DMI, Math.max(std.MIN_DMI, rawDMI * (1 - earlyLactationPenalty)))
   }
-  
   // احتياجات المعادن
   let calcium, phosphorus, magnesium
   
