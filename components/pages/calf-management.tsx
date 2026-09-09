@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
 import { 
-  Plus, Search, Edit, Trash2, Weight, Calendar, Heart, 
+  Cow, Plus, Search, Edit, Trash2, Weight, Calendar, Heart, 
   AlertCircle, CheckCircle, TrendingUp, Activity, Beef, 
   Droplet, Target, Thermometer, Scale, Droplets, Stethoscope
 } from "lucide-react"
@@ -141,7 +141,7 @@ export function CalfManagement({ calves, setCalves }: CalfManagementProps) {
       >
         <div>
           <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
-            <Beef className="h-8 w-8 text-blue-600" />
+            <Cow className="h-8 w-8 text-blue-600" />
             Gestion des Veaux (Naissance à 3 Mois)
           </h1>
           <p className="text-gray-600">Gestion professionnelle des animaux de naissance à 3 mois</p>
@@ -172,7 +172,7 @@ export function CalfManagement({ calves, setCalves }: CalfManagementProps) {
       {filteredCalves.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
-            <Beef className="h-16 w-16 text-gray-400 mx-auto mb-4" />
+            <Cow className="h-16 w-16 text-gray-400 mx-auto mb-4" />
             <p className="text-gray-500 text-lg">
               {calves.length === 0
                 ? "Aucun veau dans l'effectif. Ajoutez-en un pour commencer."
