@@ -132,23 +132,26 @@ export function calculateProteinNeeds(cow: Cow): NutritionNeeds {
 // ==========================================
 
 export function calculateIntakeCapacity(cow: Cow): number {
-  // للعجلات: 2.5% من وزن الجسم
+  const std = INRA_STANDARDS.INTAKE_CAPACITY
+
+  // Heifers: simple percentage of body weight.
   if (cow.isHeifer) {
-    return cow.weight * INRA_STANDARDS.INTAKE_CAPACITY.HEIFER_FACTOR
+    return cow.weight * std.HEIFER_FACTOR
   }
-  
-  // للأبقار الحلوب
-  // Formula: DMI = (13 + 0.9×Milk + 0.3×BCS) × (1 - 0.003×DIM_penalty)
-  // Source: INRA 2018
-  const baseCapacity = INRA_STANDARDS.INTAKE_CAPACITY.BASE +
-    (INRA_STANDARDS.INTAKE_CAPACITY.MILK_FACTOR * cow.dailyMilkProduction) +
-    (INRA_STANDARDS.INTAKE_CAPACITY.BCS_FACTOR * cow.bodyConditionScore)
-  
-  // عقوبة في أول 60 يوم من الحلابة
-  // Penalty in first 60 days of lactation
-  const dimPenalty = 1 - (INRA_STANDARDS.INTAKE_CAPACITY.DIM_PENALTY * Math.max(0, 60 - cow.daysInMilk))
-  
-  return baseCapacity * Math.max(0.7, dimPenalty)
+
+  // Lactating cows: body weight is the base, milk yield increases intake
+  // progressively. This avoids unrealistically high values such as
+  // 13 + 0.9 × milk, which can predict >40 kg DM/day for high-yield cows.
+  const bcsCorrection = (cow.bodyConditionScore - 3) * std.BCS_FACTOR
+  const earlyLactationPenalty = Math.max(0, 60 - cow.daysInMilk) * std.DIM_PENALTY
+
+  const rawDMI =
+    (cow.weight * std.BODY_WEIGHT_FACTOR) +
+    (cow.dailyMilkProduction * std.MILK_FACTOR) +
+    bcsCorrection
+
+  const correctedDMI = rawDMI * (1 - earlyLactationPenalty)
+  return Math.min(std.MAX_DMI, Math.max(std.MIN_DMI, correctedDMI))
 }
 
 // ==========================================
