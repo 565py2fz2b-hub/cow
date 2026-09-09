@@ -80,10 +80,10 @@ export function CalfDialog({ open, onOpenChange, calf, onSave }: CalfDialogProps
 
     const calfToSave: Calf = {
       id: calf?.id || generateId(),
-      name: formData.name,
+      name: formData.name || "",
       breed: formData.breed || "Holstein",
       sex: formData.sex || "male",
-      birthDate: formData.birthDate,
+      birthDate: formData.birthDate || "",
       birthWeight: formData.birthWeight || 30,
       currentWeight: formData.currentWeight || 30,
       targetWeight: formData.targetWeight || 40,
