@@ -4,6 +4,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import {
   LayoutDashboard,
   Users,
+  Baby,
   Wheat,
   Calculator,
   Heart,
@@ -25,6 +26,8 @@ interface SidebarProps {
 const menuItems = [
   { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard },
   { id: "herd", label: "Gestion du troupeau", icon: Users },
+  { id: "calf", label: "Gestion des veaux", icon: Baby },
+  { id: "calfnutrition", label: "Nutrition des veaux", icon: Wheat },
   { id: "feed", label: "Bibliothèque aliments", icon: Wheat },
   { id: "ration", label: "Formulation rations", icon: Calculator },
   { id: "drycow", label: "Gestion du tarissement", icon: Moon },
