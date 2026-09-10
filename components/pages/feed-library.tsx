@@ -19,6 +19,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DEFAULT_FEED_LIBRARY } from "@/lib/constants"
 import type { FeedIngredient } from "@/types"
 import { generateId, formatDate } from "@/lib/utils"
+import { normalizeFeedName } from "@/lib/formula-templates"
 import { useToast } from "@/hooks/use-toast"
 
 interface FeedLibraryProps {
@@ -166,11 +167,23 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
   }
 
   const handleResetLibrary = () => {
-    setFeedLibrary(DEFAULT_FEED_LIBRARY)
-    const labAnalysisCount = DEFAULT_FEED_LIBRARY.filter(f => f.labAnalysis).length
+    // دمج آمن: يضيف بس الأعلاف الناقصة من قاعدة INRA، ما يلمس أعلافك المخصصة أو المعدّلة يدوياً
+    const existingNames = new Set(feedLibrary.map((f) => normalizeFeedName(f.name)))
+    const missingFeeds = DEFAULT_FEED_LIBRARY.filter((f) => !existingNames.has(normalizeFeedName(f.name)))
+
+    if (missingFeeds.length === 0) {
+      toast({
+        title: "المكتبة محدّثة أصلاً / Bibliothèque à jour",
+        description: "كل أعلاف قاعدة INRA القياسية موجودة عندك أصلاً",
+      })
+      return
+    }
+
+    setFeedLibrary([...feedLibrary, ...missingFeeds])
+    const labAnalysisCount = missingFeeds.filter((f) => f.labAnalysis).length
     toast({
-      title: "✅ تمت إعادة تحميل المكتبة / Bibliothèque réinitialisée",
-      description: `${DEFAULT_FEED_LIBRARY.length} علف (${labAnalysisCount} محلل مخبرياً)`,
+      title: "✅ تم تحميل أعلاف INRA / Aliments INRA ajoutés",
+      description: `${missingFeeds.length} علف جديد أُضيف (${labAnalysisCount} محلل مخبرياً) - أعلافك الحالية ما اتلمست`,
     })
   }
 
@@ -289,7 +302,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
           </Button>
           <Button onClick={handleResetLibrary} variant="outline">
             <Download className="h-4 w-4 mr-2" />
-            إعادة تحميل
+            تحميل أعلاف INRA / Charger base INRA
           </Button>
           <Button onClick={openAddDialog} className="bg-green-600">
             <Plus className="h-4 w-4 mr-2" />
