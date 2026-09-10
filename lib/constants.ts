@@ -148,7 +148,13 @@ export const INRA_STANDARDS = {
     MILK_FACTOR: 0.9,   // معامل الإنتاج
     BCS_FACTOR: 0.3,    // معامل حالة الجسم
     DIM_PENALTY: 0.003, // عقوبة الأيام الأولى من الحلابة
-    
+
+    // Weight-based DMI model (used as the base instead of the flat 13,
+    // to avoid unrealistically high values for high-yield cows).
+    BODY_WEIGHT_FACTOR: 0.03, // ~3% من وزن الجسم
+    MAX_DMI: 28, // الحد الأقصى (كغ مادة جافة/يوم)
+    MIN_DMI: 10, // الحد الأدنى (كغ مادة جافة/يوم)
+
     // للعجلات (حسب الوزن)
     HEIFER_FACTOR: 0.025, // 2.5% من وزن الجسم
   },

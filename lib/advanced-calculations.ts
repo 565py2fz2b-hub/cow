@@ -81,10 +81,10 @@ export function calculatePreciseNeeds(cow: Cow) {
     const bcsCorrection = (cow.bodyConditionScore - 3) * std.BCS_FACTOR
     const earlyLactationPenalty = Math.max(0, 60 - cow.daysInMilk) * std.DIM_PENALTY
     const rawDMI =
-      cow.weight * std.BODY_WEIGHT_FACTOR +
+      std.BASE +
       cow.dailyMilkProduction * std.MILK_FACTOR +
       bcsCorrection
-    intakeCapacity = Math.min(std.MAX_DMI, Math.max(std.MIN_DMI, rawDMI * (1 - earlyLactationPenalty)))
+    intakeCapacity = rawDMI * (1 - earlyLactationPenalty)
   }
   // احتياجات المعادن
   let calcium, phosphorus, magnesium
