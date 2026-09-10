@@ -13,6 +13,7 @@ import { AIAssistant } from "@/components/pages/ai-assistant"
 import { Reports } from "@/components/pages/reports"
 import { Guide } from "@/components/pages/guide"
 import { CalfManagement } from "@/components/pages/calf-management"
+import { CalfNutrition } from "@/components/pages/calf-nutrition"
 import { useLocalStorage } from "@/hooks/use-local-storage"
 import type { Cow, FeedIngredient, Ration, HealthRecord, Calf } from "@/types"
 
@@ -32,8 +33,10 @@ export default function Home() {
         return <Dashboard cows={cows} rations={rations} healthRecords={healthRecords} />
       case "herd":
         return <HerdManagement cows={cows} setCows={setCows} />
-      case "calves":
+      case "calf":
         return <CalfManagement calves={calves} setCalves={setCalves} />
+      case "calfnutrition":
+        return <CalfNutrition calves={calves} setCalves={setCalves} />
       case "feed":
         return <FeedLibrary feedLibrary={feedLibrary} setFeedLibrary={setFeedLibrary} />
       case "ration":
