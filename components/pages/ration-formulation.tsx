@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { 
   Calculator, Plus, Trash2, Sparkles, AlertCircle, CheckCircle, 
   TrendingUp, DollarSign, Zap, Target, Brain, Download, Save, Search,
-  Info, Beef, Droplet, Activity
+  Info, Beef, Droplet, Activity, Users
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -112,6 +112,7 @@ function QuantityUnitInput({
 export function RationFormulation({ rations, setRations, feedLibrary, setFeedLibrary, cows, groups = [] }: RationFormulationProps) {
   const [selectionMode, setSelectionMode] = useState<"cow" | "group">("cow")
   const [selectedCow, setSelectedCow] = useState<Cow | null>(null)
+  const [groupHeadCount, setGroupHeadCount] = useState<number>(1)
   const [currentRation, setCurrentRation] = useState<RationComponent[]>([])
   const [rationName, setRationName] = useState("")
   const [analyzing, setAnalyzing] = useState(false)
@@ -423,6 +424,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
       name: rationName,
       targetGroup: `${selectedCow.name} (${selectedCow.earTag})`,
       components: currentRation,
+      headCount: isGroupSelection(selectedCow) ? groupHeadCount : 1,
       totalDryMatter: validation.totalDM,
       totalUFL: validation.totalUFL,
       totalPDI: validation.totalPDI,
@@ -460,6 +462,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     setCurrentRation([])
     setRationName("")
     setSelectedCow(null)
+    setGroupHeadCount(1)
   }
 
   // الأعلاف المفلترة حسب البحث
@@ -539,7 +542,10 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                   >
                     <Card
                       className="cursor-pointer hover:border-blue-500 transition-colors"
-                      onClick={() => setSelectedCow(cow)}
+                      onClick={() => {
+                        setSelectedCow(cow)
+                        setGroupHeadCount(1)
+                      }}
                     >
                       <CardContent className="p-4">
                         <div className="flex justify-between items-start mb-2">
@@ -587,7 +593,10 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                       <Card
                         className="cursor-pointer hover:border-blue-500 transition-colors"
                         style={{ borderTopWidth: "4px", borderTopColor: group.color }}
-                        onClick={() => setSelectedCow(groupToVirtualCow(group, cows))}
+                        onClick={() => {
+                          setSelectedCow(groupToVirtualCow(group, cows))
+                          setGroupHeadCount(Math.max(1, groupCows.length))
+                        }}
                       >
                         <CardContent className="p-4">
                           <div className="flex justify-between items-start mb-2">
@@ -621,6 +630,11 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
             <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
               <div className="space-y-2">
                 <h3 className="font-bold text-lg">{selectedCow.name} - {selectedCow.earTag}</h3>
+                {groupHeadCount > 1 && (
+                  <Badge className="bg-teal-100 text-teal-800">
+                    👥 مجموعة من {groupHeadCount} رأس - قيم متوسطة تمثيلية
+                  </Badge>
+                )}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4 text-sm">
                   <div>
                     <span className="text-gray-600">السلالة / Race:</span>
@@ -644,6 +658,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                 setSelectedCow(null)
                 setCurrentRation([])
                 setRationName("")
+                setGroupHeadCount(1)
               }}>
                 تغيير / Changer
               </Button>
@@ -824,6 +839,56 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
               </div>
             </CardContent>
           </Card>
+
+          {/* احتياجات المجموعة الإجمالية - تظهر فقط عند تكوين وجبة لمجموعة (أكثر من رأس واحد) */}
+          {groupHeadCount > 1 && (
+            <Card className="bg-gradient-to-r from-teal-50 to-cyan-50 border-teal-300">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-teal-900">
+                  <Users className="h-5 w-5" />
+                  📊 احتياجات المجموعة الإجمالية ({groupHeadCount} رأس) / Besoins totaux du groupe
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <p className="text-sm text-teal-800 mb-4">
+                  بما أن أبقار هذي المجموعة متقاربة بالوزن والإنتاج، الاحتياجات أدناه = احتياج الرأس الواحد × {groupHeadCount}
+                </p>
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                  <div className="bg-white p-3 rounded-lg border border-teal-200 text-center">
+                    <p className="text-xs text-gray-600 mb-1">مادة جافة إجمالية</p>
+                    <p className="text-xl font-bold text-teal-900">
+                      {(calculateIntakeCapacity(selectedCow) * groupHeadCount).toFixed(0)}
+                    </p>
+                    <p className="text-xs text-gray-500">kg MS/يوم</p>
+                  </div>
+                  <div className="bg-white p-3 rounded-lg border border-teal-200 text-center">
+                    <p className="text-xs text-gray-600 mb-1">طاقة إجمالية</p>
+                    <p className="text-xl font-bold text-teal-900">
+                      {(calculateEnergyNeeds(selectedCow).total * groupHeadCount).toFixed(0)}
+                    </p>
+                    <p className="text-xs text-gray-500">UFL/يوم</p>
+                  </div>
+                  <div className="bg-white p-3 rounded-lg border border-teal-200 text-center">
+                    <p className="text-xs text-gray-600 mb-1">بروتين إجمالي</p>
+                    <p className="text-xl font-bold text-teal-900">
+                      {(calculateProteinNeeds(selectedCow).total * groupHeadCount / 1000).toFixed(1)}
+                    </p>
+                    <p className="text-xs text-gray-500">kg PDI/يوم</p>
+                  </div>
+                  <div className="bg-white p-3 rounded-lg border border-teal-200 text-center">
+                    <p className="text-xs text-gray-600 mb-1">كالسيوم إجمالي</p>
+                    <p className="text-xl font-bold text-teal-900">
+                      {(calculateMineralNeeds(selectedCow).calcium * groupHeadCount / 1000).toFixed(2)}
+                    </p>
+                    <p className="text-xs text-gray-500">kg Ca/يوم</p>
+                  </div>
+                </div>
+                <p className="text-xs text-teal-700 mt-3">
+                  💡 هذي الأرقام تفيدك بمعرفة الكمية الإجمالية اللي تحتاج تحضّرها يومياً لعموم المجموعة (لخلطة TMR كاملة)
+                </p>
+              </CardContent>
+            </Card>
+          )}
 
           {/* AI Generation & Manual Addition */}
           <div className="grid md:grid-cols-2 gap-4">
@@ -1043,6 +1108,11 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                               <span>NDF: {(ingredient.ndf * comp.quantity / 100).toFixed(1)}%</span>
                               <span>Prix: {(ingredient.price * comp.quantity).toFixed(2)}€</span>
                             </div>
+                            {groupHeadCount > 1 && (
+                              <p className="text-xs text-teal-700 mt-1">
+                                📦 لعموم المجموعة ({groupHeadCount} رأس): {formatQuantity(comp.quantity * groupHeadCount)}
+                              </p>
+                            )}
                           </div>
                           <div className="flex items-center gap-2">
                             <QuantityUnitInput
@@ -1290,18 +1360,45 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                           </div>
                           <div className="grid grid-cols-3 gap-2 text-xs">
                             <div>
-                              <span className="text-gray-600">MS:</span>
+                              <span className="text-gray-600">MS / رأس:</span>
                               <p className="font-medium">{ration.totalDryMatter.toFixed(1)} kg</p>
                             </div>
                             <div>
-                              <span className="text-gray-600">UFL:</span>
+                              <span className="text-gray-600">UFL / رأس:</span>
                               <p className="font-medium">{ration.totalUFL.toFixed(1)}</p>
                             </div>
                             <div>
-                              <span className="text-gray-600">Coût:</span>
+                              <span className="text-gray-600">Coût / رأس:</span>
                               <p className="font-medium">{ration.costPerDay.toFixed(2)}€</p>
                             </div>
                           </div>
+                          {ration.headCount && ration.headCount > 1 && (
+                            <div className="mt-3 pt-3 border-t border-dashed">
+                              <p className="text-xs font-medium text-teal-800 mb-1">
+                                📦 لعموم المجموعة ({ration.headCount} رأس):
+                              </p>
+                              <div className="grid grid-cols-3 gap-2 text-xs">
+                                <div>
+                                  <span className="text-gray-600">MS إجمالي:</span>
+                                  <p className="font-medium text-teal-900">
+                                    {(ration.totalDryMatter * ration.headCount).toFixed(0)} kg
+                                  </p>
+                                </div>
+                                <div>
+                                  <span className="text-gray-600">UFL إجمالي:</span>
+                                  <p className="font-medium text-teal-900">
+                                    {(ration.totalUFL * ration.headCount).toFixed(0)}
+                                  </p>
+                                </div>
+                                <div>
+                                  <span className="text-gray-600">تكلفة/يوم:</span>
+                                  <p className="font-medium text-teal-900">
+                                    {(ration.costPerDay * ration.headCount).toFixed(2)}€
+                                  </p>
+                                </div>
+                              </div>
+                            </div>
+                          )}
                         </CardContent>
                       </Card>
                     </motion.div>
