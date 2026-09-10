@@ -19,6 +19,20 @@ export interface Cow {
   notes?: string
   isHeifer?: boolean // هل هي عجلة (أقل من سنتين)
   targetDailyGain?: number // الزيادة اليومية المستهدفة للعجلات (كغ)
+  groupId?: string // مجموعة الإنتاج المنتمية لها البقرة (Groupe 1, Groupe 2...)
+}
+
+// مجموعة إنتاج - لتصنيف الأبقار حسب مستوى الإنتاج وتغذية كل مجموعة بنفس الوجبة
+// Groupe de production - pour classer les vaches par niveau de production laitière
+export interface ProductionGroup {
+  id: string
+  name: string // مثال: Groupe 1, عالي الإنتاج...
+  description?: string
+  minMilkProduction: number // الحد الأدنى للإنتاج (لتر/يوم) لتصنيف بقرة ضمن هذي المجموعة
+  maxMilkProduction: number // الحد الأقصى للإنتاج (لتر/يوم) - استخدم رقم كبير (999) لعدم وجود حد أعلى
+  isDryGroup?: boolean // مجموعة الأبقار الجافة (Taries) - بدون إنتاج حليب
+  color: string // لون مميز للعرض (hex أو اسم tailwind)
+  createdAt: string
 }
 
 export interface FeedIngredient {
