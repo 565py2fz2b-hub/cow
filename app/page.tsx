@@ -14,8 +14,9 @@ import { Reports } from "@/components/pages/reports"
 import { Guide } from "@/components/pages/guide"
 import { CalfManagement } from "@/components/pages/calf-management"
 import { CalfNutrition } from "@/components/pages/calf-nutrition"
+import { ProductionGroups } from "@/components/pages/production-groups"
 import { useLocalStorage } from "@/hooks/use-local-storage"
-import type { Cow, FeedIngredient, Ration, HealthRecord, Calf } from "@/types"
+import type { Cow, FeedIngredient, Ration, HealthRecord, Calf, ProductionGroup } from "@/types"
 
 export default function Home() {
   const [currentPage, setCurrentPage] = useState("dashboard")
@@ -26,13 +27,23 @@ export default function Home() {
   const [rations, setRations] = useLocalStorage<Ration[]>("rations", [])
   const [healthRecords, setHealthRecords] = useLocalStorage<HealthRecord[]>("healthRecords", [])
   const [calves, setCalves] = useLocalStorage<Calf[]>("calves", [])
+  const [productionGroups, setProductionGroups] = useLocalStorage<ProductionGroup[]>("productionGroups", [])
 
   const renderPage = () => {
     switch (currentPage) {
       case "dashboard":
         return <Dashboard cows={cows} rations={rations} healthRecords={healthRecords} />
       case "herd":
-        return <HerdManagement cows={cows} setCows={setCows} />
+        return <HerdManagement cows={cows} setCows={setCows} groups={productionGroups} />
+      case "groups":
+        return (
+          <ProductionGroups
+            cows={cows}
+            setCows={setCows}
+            groups={productionGroups}
+            setGroups={setProductionGroups}
+          />
+        )
       case "calf":
         return <CalfManagement calves={calves} setCalves={setCalves} />
       case "calfnutrition":
@@ -47,6 +58,7 @@ export default function Home() {
             feedLibrary={feedLibrary}
             setFeedLibrary={setFeedLibrary}
             cows={cows}
+            groups={productionGroups}
           />
         )
       case "drycow":
