@@ -18,7 +18,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog"
-import type { Ration, FeedIngredient, Cow, RationComponent } from "@/types"
+import type { Ration, FeedIngredient, Cow, RationComponent, ProductionGroup } from "@/types"
 import { toast } from "@/hooks/use-toast"
 import { generateId } from "@/lib/utils"
 import { validateRation, calculateEnergyNeeds, calculateProteinNeeds, calculateIntakeCapacity, calculateMineralNeeds } from "@/lib/calculations"
@@ -31,6 +31,7 @@ interface RationFormulationProps {
   feedLibrary: FeedIngredient[]
   setFeedLibrary: (feedLibrary: FeedIngredient[]) => void
   cows: Cow[]
+  groups?: ProductionGroup[]
 }
 
 interface AnalysisResult {
@@ -108,7 +109,8 @@ function QuantityUnitInput({
   )
 }
 
-export function RationFormulation({ rations, setRations, feedLibrary, setFeedLibrary, cows }: RationFormulationProps) {
+export function RationFormulation({ rations, setRations, feedLibrary, setFeedLibrary, cows, groups = [] }: RationFormulationProps) {
+  const [selectionMode, setSelectionMode] = useState<"cow" | "group">("cow")
   const [selectedCow, setSelectedCow] = useState<Cow | null>(null)
   const [currentRation, setCurrentRation] = useState<RationComponent[]>([])
   const [rationName, setRationName] = useState("")
@@ -307,6 +309,40 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     return `${kg.toFixed(2)} كغ / kg`
   }
 
+  // تحويل مجموعة إنتاج إلى "بقرة افتراضية" تمثّل متوسط المجموعة
+  // بهذي الطريقة نقدر نستخدم كل دوال حساب الاحتياجات الموجودة (INRA) بدون أي تكرار للمنطق
+  const isGroupSelection = (cow: Cow | null): boolean => !!cow?.id.startsWith("group-")
+
+  const groupToVirtualCow = (group: ProductionGroup, allCows: Cow[]): Cow => {
+    const groupCows = allCows.filter((c) => c.groupId === group.id)
+    const avg = (fn: (c: Cow) => number, fallback: number) =>
+      groupCows.length > 0 ? groupCows.reduce((sum, c) => sum + fn(c), 0) / groupCows.length : fallback
+
+    const isDry = group.isDryGroup ?? false
+    const fallbackMilk = isDry
+      ? 0
+      : group.maxMilkProduction >= 999
+      ? group.minMilkProduction + 5
+      : (group.minMilkProduction + group.maxMilkProduction) / 2
+
+    return {
+      id: `group-${group.id}`,
+      name: group.name,
+      earTag: `${groupCows.length} ${groupCows.length === 1 ? "بقرة" : "أبقار"}`,
+      breed: "مجموعة إنتاج / Groupe",
+      birthDate: "",
+      weight: Math.round(avg((c) => c.weight, 650)),
+      lactationNumber: Math.round(avg((c) => c.lactationNumber, 2)),
+      daysInMilk: Math.round(avg((c) => c.daysInMilk, isDry ? 250 : 120)),
+      dailyMilkProduction: Math.round(avg((c) => c.dailyMilkProduction, fallbackMilk) * 10) / 10,
+      milkFat: avg((c) => c.milkFat, 4.0),
+      milkProtein: avg((c) => c.milkProtein, 3.2),
+      bodyConditionScore: Math.round(avg((c) => c.bodyConditionScore, 3.0) * 4) / 4,
+      pregnancyStatus: isDry ? "dry" : "open",
+      isHeifer: false,
+    }
+  }
+
   // إضافة مكون يدوياً (quantity دائماً بالكيلوغرام - التحويل من غرام يتم قبل الاستدعاء)
   const handleAddIngredient = (ingredient: FeedIngredient, quantity: number) => {
     const existing = currentRation.find(c => c.ingredientId === ingredient.id)
@@ -450,20 +486,45 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
         </p>
       </motion.div>
 
-      {/* Cow Selector */}
+      {/* Cow / Group Selector */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
-            <span>1️⃣ اختر البقرة / Sélectionner la vache</span>
+            <span>1️⃣ اختر الهدف / Sélectionner la cible</span>
             {selectedCow && (
               <Badge className="bg-green-100 text-green-800">
+                {isGroupSelection(selectedCow) ? "👥 " : "🐄 "}
                 {selectedCow.name} - {selectedCow.earTag}
               </Badge>
             )}
           </CardTitle>
         </CardHeader>
         <CardContent>
+          {!selectedCow && (
+            <div className="flex gap-2 mb-4 bg-gray-100 p-1 rounded-lg w-fit">
+              <button
+                type="button"
+                onClick={() => setSelectionMode("cow")}
+                className={`text-sm font-medium px-4 py-1.5 rounded-md transition-colors ${
+                  selectionMode === "cow" ? "bg-white shadow text-blue-700" : "text-gray-600"
+                }`}
+              >
+                🐄 بقرة فردية
+              </button>
+              <button
+                type="button"
+                onClick={() => setSelectionMode("group")}
+                className={`text-sm font-medium px-4 py-1.5 rounded-md transition-colors ${
+                  selectionMode === "group" ? "bg-white shadow text-blue-700" : "text-gray-600"
+                }`}
+              >
+                👥 مجموعة إنتاج
+              </button>
+            </div>
+          )}
+
           {!selectedCow ? (
+            selectionMode === "cow" ? (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
               {cows.length === 0 ? (
                 <div className="col-span-full text-center py-8 text-gray-500">
@@ -508,6 +569,54 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                 ))
               )}
             </div>
+            ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {groups.length === 0 ? (
+                <div className="col-span-full text-center py-8 text-gray-500">
+                  لا توجد مجموعات إنتاج. أنشئ مجموعات أولاً من صفحة "مجموعات الإنتاج" / Aucun groupe disponible
+                </div>
+              ) : (
+                groups.map((group) => {
+                  const groupCows = cows.filter((c) => c.groupId === group.id)
+                  const avgProd =
+                    groupCows.length > 0
+                      ? groupCows.reduce((s, c) => s + c.dailyMilkProduction, 0) / groupCows.length
+                      : 0
+                  return (
+                    <motion.div key={group.id} whileHover={{ scale: 1.02 }} whileTap={{ scale: 0.98 }}>
+                      <Card
+                        className="cursor-pointer hover:border-blue-500 transition-colors"
+                        style={{ borderTopWidth: "4px", borderTopColor: group.color }}
+                        onClick={() => setSelectedCow(groupToVirtualCow(group, cows))}
+                      >
+                        <CardContent className="p-4">
+                          <div className="flex justify-between items-start mb-2">
+                            <div>
+                              <h3 className="font-bold text-lg">{group.name}</h3>
+                              <p className="text-sm text-gray-600">{groupCows.length} أبقار</p>
+                            </div>
+                            {group.isDryGroup ? (
+                              <Badge className="bg-gray-100 text-gray-800">Taries</Badge>
+                            ) : (
+                              <Badge variant="outline">
+                                {group.minMilkProduction}-{group.maxMilkProduction >= 999 ? "∞" : group.maxMilkProduction}L
+                              </Badge>
+                            )}
+                          </div>
+                          <div className="space-y-1 text-sm">
+                            <div className="flex justify-between">
+                              <span className="text-gray-600">متوسط الإنتاج الفعلي:</span>
+                              <span className="font-medium">{avgProd.toFixed(1)} L/j</span>
+                            </div>
+                          </div>
+                        </CardContent>
+                      </Card>
+                    </motion.div>
+                  )
+                })
+              )}
+            </div>
+            )
           ) : (
             <div className="flex items-center justify-between p-4 bg-blue-50 rounded-lg">
               <div className="space-y-2">
@@ -550,7 +659,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
             <CardHeader>
               <CardTitle className="flex items-center gap-2">
                 <Info className="h-5 w-5 text-blue-600" />
-                2️⃣ احتياجات البقرة / Besoins de la vache
+                2️⃣ احتياجات الهدف / Besoins nutritionnels
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
