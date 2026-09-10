@@ -14,16 +14,17 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
-import type { Cow } from "@/types"
+import type { Cow, ProductionGroup } from "@/types"
 import { generateId, calculateAge } from "@/lib/utils"
 import { toast } from "@/hooks/use-toast"
 
 interface HerdManagementProps {
   cows: Cow[]
   setCows: (cows: Cow[]) => void
+  groups?: ProductionGroup[]
 }
 
-export function HerdManagement({ cows, setCows }: HerdManagementProps) {
+export function HerdManagement({ cows, setCows, groups = [] }: HerdManagementProps) {
   const [searchQuery, setSearchQuery] = useState("")
   const [dialogOpen, setDialogOpen] = useState(false)
   const [editingCow, setEditingCow] = useState<Cow | null>(null)
@@ -178,7 +179,7 @@ export function HerdManagement({ cows, setCows }: HerdManagementProps) {
                     <div className="flex-1">
                       <CardTitle className="text-lg">{cow.name}</CardTitle>
                       <p className="text-sm text-gray-600">Boucle: {cow.earTag}</p>
-                      <div className="flex gap-2 mt-2">
+                      <div className="flex gap-2 mt-2 flex-wrap">
                         <Badge variant="outline">{cow.breed}</Badge>
                         <Badge
                           className={
@@ -195,6 +196,18 @@ export function HerdManagement({ cows, setCows }: HerdManagementProps) {
                             ? "Tarie"
                             : "Ouverte"}
                         </Badge>
+                        {(() => {
+                          const group = groups.find((g) => g.id === cow.groupId)
+                          if (!group) return null
+                          return (
+                            <Badge
+                              style={{ backgroundColor: `${group.color}20`, color: group.color }}
+                              className="border-0"
+                            >
+                              {group.name}
+                            </Badge>
+                          )
+                        })()}
                       </div>
                     </div>
                     <div className="flex gap-1">
