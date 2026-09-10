@@ -84,6 +84,7 @@ export interface Ration {
   name: string
   targetGroup: string
   components: RationComponent[]
+  headCount?: number // عدد رؤوس المجموعة (لو الوجبة كوّنت لمجموعة إنتاج) - للحساب الإجمالي عند العرض/PDF
   
   // Résultats calculés (INRA)
   totalDryMatter: number
