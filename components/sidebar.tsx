@@ -5,6 +5,7 @@ import {
   LayoutDashboard,
   Users,
   Baby,
+  Layers,
   Wheat,
   Calculator,
   Heart,
@@ -26,6 +27,7 @@ interface SidebarProps {
 const menuItems = [
   { id: "dashboard", label: "Tableau de bord", icon: LayoutDashboard },
   { id: "herd", label: "Gestion du troupeau", icon: Users },
+  { id: "groups", label: "Groupes de production", icon: Layers },
   { id: "calf", label: "Gestion des veaux", icon: Baby },
   { id: "calfnutrition", label: "Nutrition des veaux", icon: Wheat },
   { id: "feed", label: "Bibliothèque aliments", icon: Wheat },
