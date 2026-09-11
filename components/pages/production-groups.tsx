@@ -197,7 +197,7 @@ export function ProductionGroups({ cows, setCows, groups, setGroups }: Productio
       if (isDry) {
         if (dryGroup) {
           assignedCount++
-          return { ...cow, groupId: dryGroup.id }
+          return { ...cow, groupId: dryGroup.id, dailyMilkProduction: 0, pregnancyStatus: "dry" as const }
         }
         unmatchedCount++
         return cow
@@ -229,7 +229,17 @@ export function ProductionGroups({ cows, setCows, groups, setGroups }: Productio
   }
 
   const handleAssignCowToGroup = (cowId: string, groupId: string | null) => {
-    setCows(cows.map((c) => (c.id === cowId ? { ...c, groupId: groupId ?? undefined } : c)))
+    const targetGroup = groupId ? groups.find((g) => g.id === groupId) : null
+    setCows(
+      cows.map((c) => {
+        if (c.id !== cowId) return c
+        // لو المجموعة الهدف "جافة" (Taries)، نصفّر الإنتاج تلقائياً ونحدّث حالة الحمل - بدون تدخل يدوي
+        if (targetGroup?.isDryGroup) {
+          return { ...c, groupId: groupId ?? undefined, dailyMilkProduction: 0, pregnancyStatus: "dry" as const }
+        }
+        return { ...c, groupId: groupId ?? undefined }
+      })
+    )
   }
 
   const unassignedCows = cows.filter((c) => !c.groupId || !groups.find((g) => g.id === c.groupId))
