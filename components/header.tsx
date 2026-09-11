@@ -1,6 +1,7 @@
 "use client"
 
-import { Menu, Milk } from "lucide-react"
+import { Menu } from "lucide-react"
+import Image from "next/image"
 import { Button } from "@/components/ui/button"
 
 interface HeaderProps {
@@ -21,8 +22,8 @@ export function Header({ onMenuClick }: HeaderProps) {
             <Menu className="h-6 w-6" />
           </Button>
           <div className="flex items-center gap-2">
-            <div className="h-10 w-10 rounded-lg bg-gradient-to-br from-green-500 to-emerald-600 flex items-center justify-center">
-              <Milk className="h-6 w-6 text-white" />
+            <div className="h-10 w-10 relative flex items-center justify-center">
+              <Image src="/logo-mark.png" alt="Alae Kerrad" fill className="object-contain" priority />
             </div>
             <div className="hidden sm:block">
               <h1 className="text-xl font-bold text-gray-900">Dairy Pro Suite</h1>
