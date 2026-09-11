@@ -321,7 +321,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
         const percent = ration.totalDryMatter > 0 ? (comp.quantity / ration.totalDryMatter) * 100 : 0
         return { name: ing.name, type: ing.type, quantity: comp.quantity, percent }
       })
-      .filter((row): row is { name: string; type: string; quantity: number; percent: number } => row !== null)
+      .filter((row): row is NonNullable<typeof row> => row !== null)
   }
 
   // تشغيل طباعة/تصدير PDF لوجبة محفوظة معينة (يستخدم نافذة الطباعة المدمجة بالمتصفح - تدعم العربي بدون مشاكل خطوط)
