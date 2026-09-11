@@ -218,12 +218,17 @@ export const DRY_COW_STANDARDS = {
     },
   },
 
-  // معدل الاختلاف الأنيوني الكاتيوني (Dietary Cation-Anion Difference)
-  // Target: -50 to -150 mEq/kg DM during close-up period
+  // معدل الاختلاف الأنيوني الكاتيوني (Dietary Cation-Anion Difference) = BACA
+  // BACA+ (موجب): بداية/منتصف الجفاف - نطاق محايد إلى موجب قليلاً، أقل صرامة
+  // BACA- (سالب): مرحلة Close-up - سالب لتحفيز تعبئة الكالسيوم والوقاية من حمى الحليب
+  // Target: -50 to -150 mEq/kg DM during close-up; +100 to +200 mEq/kg DM far-off
   DCAD: {
-    CLOSE_UP_TARGET: -100, // mEq/kg MS - القيمة الوسطى للنطاق الموصى به
+    CLOSE_UP_TARGET: -100, // mEq/kg MS - BACA- القيمة الوسطى للنطاق الموصى به
     RANGE_MIN: -150,
     RANGE_MAX: -50,
+    FAR_OFF_TARGET: 150,   // mEq/kg MS - BACA+ القيمة الوسطى للنطاق الموصى به
+    FAR_OFF_RANGE_MIN: 100,
+    FAR_OFF_RANGE_MAX: 200,
   },
 }
 
