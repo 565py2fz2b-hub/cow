@@ -195,7 +195,8 @@ export function calculateMineralNeeds(cow: Cow) {
 export function validateRation(
   cow: Cow,
   components: RationComponent[],
-  feedLibrary: FeedIngredient[]
+  feedLibrary: FeedIngredient[],
+  headCount: number = 1
 ) {
   const warnings: string[] = []
   const recommendations: string[] = []
@@ -228,11 +229,61 @@ export function validateRation(
   
   foragePercent = totalDM > 0 ? (foragePercent / totalDM) * 100 : 0
   
-  // حساب الاحتياجات
-  const energyNeeds = calculateEnergyNeeds(cow)
-  const proteinNeeds = calculateProteinNeeds(cow)
-  const intakeCapacity = calculateIntakeCapacity(cow)
-  const mineralNeeds = calculateMineralNeeds(cow)
+  // حساب الاحتياجات الفردية (لرأس واحد) - نفس معادلات INRA كما هي
+  const individualEnergyNeeds = calculateEnergyNeeds(cow)
+  const individualProteinNeeds = calculateProteinNeeds(cow)
+  const individualIntakeCapacity = calculateIntakeCapacity(cow)
+  const individualMineralNeeds = calculateMineralNeeds(cow)
+
+  // احتياجات المجموعة الإجمالية = الاحتياج الفردي × عدد الرؤوس
+  const groupEnergyNeeds = {
+    maintenance: individualEnergyNeeds.maintenance * headCount,
+    production: individualEnergyNeeds.production * headCount,
+    pregnancy: individualEnergyNeeds.pregnancy * headCount,
+    growth: individualEnergyNeeds.growth * headCount,
+    total: individualEnergyNeeds.total * headCount,
+  }
+  const groupProteinNeeds = {
+    maintenance: individualProteinNeeds.maintenance * headCount,
+    production: individualProteinNeeds.production * headCount,
+    pregnancy: individualProteinNeeds.pregnancy * headCount,
+    growth: individualProteinNeeds.growth * headCount,
+    total: individualProteinNeeds.total * headCount,
+  }
+  const groupIntakeCapacity = individualIntakeCapacity * headCount
+  const groupMineralNeeds = {
+    calcium: individualMineralNeeds.calcium * headCount,
+    phosphorus: individualMineralNeeds.phosphorus * headCount,
+    magnesium: individualMineralNeeds.magnesium * headCount,
+  }
+
+  // اختيار مصدر الاحتياجات المستخدم فعلياً بالتقييم حسب النمط (فردي أو مجموعة)
+  const targetType = headCount > 1 ? "group" : "individual"
+  const energyNeeds = targetType === "group" ? groupEnergyNeeds : individualEnergyNeeds
+  const proteinNeeds = targetType === "group" ? groupProteinNeeds : individualProteinNeeds
+  const intakeCapacity = targetType === "group" ? groupIntakeCapacity : individualIntakeCapacity
+  const mineralNeeds = targetType === "group" ? groupMineralNeeds : individualMineralNeeds
+
+  // Logs مؤقتة للتشخيص - يمكن حذفها لاحقاً بعد التأكد من صحة النتائج
+  console.log("Target Type:", targetType, "- Head Count:", headCount)
+  console.log("Individual Needs:", {
+    energy: individualEnergyNeeds,
+    protein: individualProteinNeeds,
+    intakeCapacity: individualIntakeCapacity,
+    minerals: individualMineralNeeds,
+  })
+  console.log("Group Needs:", {
+    energy: groupEnergyNeeds,
+    protein: groupProteinNeeds,
+    intakeCapacity: groupIntakeCapacity,
+    minerals: groupMineralNeeds,
+  })
+  console.log("Needs Used In Evaluation:", {
+    energy: energyNeeds,
+    protein: proteinNeeds,
+    intakeCapacity,
+    minerals: mineralNeeds,
+  })
   
   // ==========================================
   // 1. التحقق من سعة الاستهلاك
