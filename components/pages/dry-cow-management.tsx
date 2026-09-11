@@ -44,8 +44,14 @@ interface DryCowAnalysis {
     calcium: number
     phosphorus: number
     magnesium: number
-    dcad: number // Dietary Cation-Anion Difference
+    dcad: {
+      target: number // mEq/kg MS المستهدف حسب المرحلة
+      rangeMin: number
+      rangeMax: number
+      label: "BACA+" | "BACA-" // موجب (بداية/منتصف الجفاف) أو سالب (Close-up)
+    }
   }
+  phaseIsManual: boolean // هل المرحلة محددة يدوياً من المربي أو محسوبة تلقائياً من التاريخ
   recommendations: string[]
   alerts: {
     type: "critical" | "warning" | "info"
@@ -103,6 +109,16 @@ export function DryCowManagement({ cows, feedLibrary, setCows }: DryCowManagemen
       criticalAlerts
     }
   }, [dryCowAnalyses])
+
+  // تحكم يدوي: تحديد مرحلة الجفاف يدوياً (بداية الجفاف BACA+ أو Close-up BACA-) بدل الاعتماد فقط على التاريخ
+  const handleSetPhase = (cowId: string, phase: "far-off" | "close-up" | null) => {
+    setCows(cows.map(c => c.id === cowId ? { ...c, dryPhaseOverride: phase ?? undefined } : c))
+    toast({
+      title: phase ? "✅ تم تحديث المرحلة يدوياً / Phase mise à jour" : "↩️ رجعت للحساب التلقائي / Retour au calcul automatique",
+      description: phase === "close-up" ? "Close-up (BACA-)" : phase === "far-off" ? "بداية الجفاف (BACA+)" : undefined,
+      type: "success",
+    })
+  }
 
   // توليد وجبة لبقرة محددة
   const handleGenerateRation = (cowId: string) => {
@@ -232,6 +248,7 @@ export function DryCowManagement({ cows, feedLibrary, setCows }: DryCowManagemen
                 index={index}
                 onGenerateRation={handleGenerateRation}
                 generatingRation={generatingRation}
+                onSetPhase={handleSetPhase}
               />
             ))}
           </TabsContent>
@@ -276,11 +293,18 @@ function analyzeDryCow(cow: Cow, feedLibrary: FeedIngredient[]): DryCowAnalysis 
   const daysUntilCalving = cow.daysPregnant ? 280 - cow.daysPregnant : 60
   const dryPeriodDays = cow.daysPregnant ? cow.daysPregnant - 220 : 0 // افتراض بداية الجفاف عند 220 يوم
 
-  // تحديد المرحلة
+  // تحديد المرحلة: يدوياً (لو المربي حددها) أو تلقائياً حسب التاريخ
   let stage: "early" | "mid" | "close-up" | "overdue"
   let stageLabel: string
+  const phaseIsManual = !!cow.dryPhaseOverride
 
-  if (daysUntilCalving < 0) {
+  if (cow.dryPhaseOverride === "close-up") {
+    stage = "close-up"
+    stageLabel = "تحضير للولادة / Close-up (محدد يدوياً)"
+  } else if (cow.dryPhaseOverride === "far-off") {
+    stage = "early"
+    stageLabel = "بداية الجفاف / Far-off (محدد يدوياً)"
+  } else if (daysUntilCalving < 0) {
     stage = "overdue"
     stageLabel = "متأخرة عن الولادة / Vêlage en retard"
   } else if (daysUntilCalving <= 21) {
@@ -315,12 +339,25 @@ function analyzeDryCow(cow: Cow, feedLibrary: FeedIngredient[]): DryCowAnalysis 
   // حساب الاحتياجات
   const needs = calculatePreciseNeeds(cow)
 
-  // احتياجات المعادن مع DCAD
+  // احتياجات المعادن مع BACA (DCAD) - يختلف الهدف جذرياً بين المرحلتين
+  const isCloseUp = stage === "close-up"
   const mineralNeeds = {
-    calcium: DRY_COW_STANDARDS.MINERALS.CALCIUM[stage === "close-up" ? "CLOSE_UP" : "FAR_OFF"],
-    phosphorus: DRY_COW_STANDARDS.MINERALS.PHOSPHORUS[stage === "close-up" ? "CLOSE_UP" : "FAR_OFF"],
-    magnesium: DRY_COW_STANDARDS.MINERALS.MAGNESIUM[stage === "close-up" ? "CLOSE_UP" : "FAR_OFF"],
-    dcad: stage === "close-up" ? DRY_COW_STANDARDS.DCAD.CLOSE_UP_TARGET : 0
+    calcium: DRY_COW_STANDARDS.MINERALS.CALCIUM[isCloseUp ? "CLOSE_UP" : "FAR_OFF"],
+    phosphorus: DRY_COW_STANDARDS.MINERALS.PHOSPHORUS[isCloseUp ? "CLOSE_UP" : "FAR_OFF"],
+    magnesium: DRY_COW_STANDARDS.MINERALS.MAGNESIUM[isCloseUp ? "CLOSE_UP" : "FAR_OFF"],
+    dcad: isCloseUp
+      ? {
+          target: DRY_COW_STANDARDS.DCAD.CLOSE_UP_TARGET,
+          rangeMin: DRY_COW_STANDARDS.DCAD.RANGE_MIN,
+          rangeMax: DRY_COW_STANDARDS.DCAD.RANGE_MAX,
+          label: "BACA-" as const,
+        }
+      : {
+          target: DRY_COW_STANDARDS.DCAD.FAR_OFF_TARGET,
+          rangeMin: DRY_COW_STANDARDS.DCAD.FAR_OFF_RANGE_MIN,
+          rangeMax: DRY_COW_STANDARDS.DCAD.FAR_OFF_RANGE_MAX,
+          label: "BACA+" as const,
+        },
   }
 
   // توصيات
@@ -329,25 +366,27 @@ function analyzeDryCow(cow: Cow, feedLibrary: FeedIngredient[]): DryCowAnalysis 
 
   // التوصيات حسب المرحلة
   if (stage === "early") {
-    recommendations.push("🟢 بداية الجفاف - راحة وتعافي")
+    recommendations.push("🟢 بداية الجفاف (BACA+) - راحة وتعافي")
     recommendations.push("• وجبة منخفضة الطاقة (80-85% من احتياجات الذات)")
     recommendations.push("• أعلاف خشنة عالية الجودة (دريس برسيم، سيلاج عشب)")
+    recommendations.push(`• هدف BACA+ (DCAD موجب): ${mineralNeeds.dcad.rangeMin} إلى +${mineralNeeds.dcad.rangeMax} mEq/kg MS - لا حاجة لأملاح أنيونية بهذي المرحلة`)
     recommendations.push("• تجنب السمنة - هدف BCS: " + targetBCS)
     recommendations.push("• مساحة واسعة للحركة")
     recommendations.push("• مياه نظيفة متوفرة دائماً")
   } else if (stage === "mid") {
-    recommendations.push("🟡 منتصف الجفاف - حفاظ على الحالة")
+    recommendations.push("🟡 منتصف الجفاف (BACA+) - حفاظ على الحالة")
     recommendations.push("• استمرار الوجبة منخفضة الطاقة")
+    recommendations.push(`• هدف BACA+ (DCAD موجب): ${mineralNeeds.dcad.rangeMin} إلى +${mineralNeeds.dcad.rangeMax} mEq/kg MS`)
     recommendations.push("• مراقبة حالة الجسم أسبوعياً")
-    recommendations.push("• تحضير لمرحلة Close-up")
+    recommendations.push("• تحضير لمرحلة Close-up (BACA-)")
     recommendations.push("• فحص صحي شامل")
   } else if (stage === "close-up") {
-    recommendations.push("🔴 تحضير للولادة - مرحلة حرجة!")
+    recommendations.push("🔴 تحضير للولادة (BACA-) - مرحلة حرجة!")
     recommendations.push("• ابدأ ration de transition (3 أسابيع قبل الولادة)")
-    recommendations.push("• أضف أنيونات (DCAD سالب: -50 إلى -150 mEq/kg)")
+    recommendations.push(`• أضف أملاح أنيونية - هدف BACA- (DCAD سالب): ${mineralNeeds.dcad.rangeMin} إلى ${mineralNeeds.dcad.rangeMax} mEq/kg MS`)
     recommendations.push("• زيادة تدريجية للمركزات (0.5 كغ كل 3 أيام)")
     recommendations.push("• مراقبة يومية: شهية، درجة حرارة، حركة")
-    recommendations.push("• هدف: pH بول 6.0-6.5 (مؤشر DCAD فعال)")
+    recommendations.push("• هدف: pH بول 6.0-6.5 (مؤشر BACA/DCAD فعال)")
     recommendations.push("• مكملات: فيتامين E (1000 IU)، سيلينيوم (3 mg)")
     recommendations.push("• تجهيز مكان الولادة")
   } else {
@@ -458,7 +497,8 @@ function analyzeDryCow(cow: Cow, feedLibrary: FeedIngredient[]): DryCowAnalysis 
     mineralNeeds,
     recommendations,
     alerts,
-    ration
+    ration,
+    phaseIsManual
   }
 }
 
@@ -495,11 +535,12 @@ function StatCard({ title, value, icon: Icon, color }: {
   )
 }
 
-function DryCowCard({ analysis, index, onGenerateRation, generatingRation }: {
+function DryCowCard({ analysis, index, onGenerateRation, generatingRation, onSetPhase }: {
   analysis: DryCowAnalysis
   index: number
   onGenerateRation: (cowId: string) => void
   generatingRation: boolean
+  onSetPhase: (cowId: string, phase: "far-off" | "close-up" | null) => void
 }) {
   const stageColors = {
     early: "from-blue-500 to-cyan-600",
@@ -547,6 +588,37 @@ function DryCowCard({ analysis, index, onGenerateRation, generatingRation }: {
                   <Scale className="h-3 w-3 mr-1" />
                   BCS: {analysis.cow.bodyConditionScore} / {analysis.targetBCS}
                 </Badge>
+                {analysis.phaseIsManual && (
+                  <Badge variant="outline" className="border-indigo-400 text-indigo-700">
+                    ✋ محدد يدوياً
+                  </Badge>
+                )}
+              </div>
+
+              {/* تحكم يدوي بالمرحلة - يؤثر مباشرة على هدف BACA+ / BACA- */}
+              <div className="flex flex-wrap gap-2 mt-3">
+                <span className="text-xs text-gray-500 self-center">تحديد المرحلة يدوياً:</span>
+                <Button
+                  size="sm"
+                  variant={analysis.cow.dryPhaseOverride === "far-off" ? "default" : "outline"}
+                  className={analysis.cow.dryPhaseOverride === "far-off" ? "bg-blue-600 hover:bg-blue-700" : ""}
+                  onClick={() => onSetPhase(analysis.cow.id, "far-off")}
+                >
+                  بداية الجفاف (BACA+)
+                </Button>
+                <Button
+                  size="sm"
+                  variant={analysis.cow.dryPhaseOverride === "close-up" ? "default" : "outline"}
+                  className={analysis.cow.dryPhaseOverride === "close-up" ? "bg-orange-600 hover:bg-orange-700" : ""}
+                  onClick={() => onSetPhase(analysis.cow.id, "close-up")}
+                >
+                  Close-up (BACA-)
+                </Button>
+                {analysis.phaseIsManual && (
+                  <Button size="sm" variant="ghost" onClick={() => onSetPhase(analysis.cow.id, null)}>
+                    ↩️ تلقائي حسب التاريخ
+                  </Button>
+                )}
               </div>
             </div>
           </div>
@@ -650,12 +722,24 @@ function DryCowCard({ analysis, index, onGenerateRation, generatingRation }: {
                   <span className="text-gray-600">Mg:</span>
                   <span className="font-medium">{analysis.mineralNeeds.magnesium.toFixed(1)} g</span>
                 </div>
-                {analysis.stage === "close-up" && (
-                  <div className="flex justify-between border-t pt-1">
-                    <span className="font-bold text-cyan-900">DCAD:</span>
-                    <span className="font-bold text-cyan-900">{analysis.mineralNeeds.dcad} mEq/kg</span>
-                  </div>
-                )}
+                <div className="flex justify-between border-t pt-1">
+                  <span className="font-bold text-cyan-900">
+                    {analysis.mineralNeeds.dcad.label} (DCAD):
+                  </span>
+                  <span
+                    className={`font-bold ${
+                      analysis.mineralNeeds.dcad.label === "BACA-" ? "text-orange-700" : "text-blue-700"
+                    }`}
+                  >
+                    {analysis.mineralNeeds.dcad.target > 0 ? "+" : ""}
+                    {analysis.mineralNeeds.dcad.target} mEq/kg
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500">
+                  النطاق: {analysis.mineralNeeds.dcad.rangeMin > 0 ? "+" : ""}
+                  {analysis.mineralNeeds.dcad.rangeMin} إلى {analysis.mineralNeeds.dcad.rangeMax > 0 ? "+" : ""}
+                  {analysis.mineralNeeds.dcad.rangeMax} mEq/kg MS
+                </p>
               </div>
             </div>
           </div>
@@ -1061,22 +1145,45 @@ function AnionicSaltsProtocol() {
       </CardHeader>
       <CardContent className="space-y-4">
         <div className="bg-white p-4 rounded-lg border border-cyan-200">
-          <h4 className="font-bold text-cyan-900 mb-3">ما هو DCAD؟</h4>
+          <h4 className="font-bold text-cyan-900 mb-3">ما هو BACA (DCAD)؟</h4>
           <p className="text-sm text-cyan-800 mb-2">
-            <strong>DCAD (Dietary Cation-Anion Difference)</strong> = (Na + K) - (Cl + S)
+            <strong>BACA / DCAD (Balance Alimentaire Cations-Anions)</strong> = (Na + K) - (Cl + S)
           </p>
           <p className="text-sm text-cyan-800">
-            هو مقياس لتوازن الشوارد في الوجبة. DCAD سالب يحمض الدم قليلاً، مما يحفز امتصاص الكالسيوم ويقي من حمى الحليب.
+            هو مقياس لتوازن الشوارد في الوجبة. يختلف الهدف جذرياً بين مرحلتي الجفاف:
           </p>
         </div>
 
-        <div className="bg-white p-4 rounded-lg border border-cyan-200">
-          <h4 className="font-bold text-cyan-900 mb-3">الأهداف:</h4>
-          <div className="space-y-2 text-sm text-cyan-800">
-            <div className="flex justify-between items-center p-2 bg-cyan-50 rounded">
-              <span>DCAD المستهدف:</span>
-              <span className="font-bold">-50 إلى -150 mEq/kg MS</span>
+        <div className="grid md:grid-cols-2 gap-4">
+          <div className="bg-blue-50 p-4 rounded-lg border border-blue-300">
+            <h4 className="font-bold text-blue-900 mb-2">🔵 BACA+ (بداية/منتصف الجفاف)</h4>
+            <p className="text-sm text-blue-800 mb-2">
+              نطاق محايد إلى موجب، لا حاجة لأملاح أنيونية بهذي المرحلة - الوجبة عادية.
+            </p>
+            <div className="flex justify-between items-center p-2 bg-white rounded">
+              <span className="text-sm">الهدف:</span>
+              <span className="font-bold text-blue-900">
+                +{DRY_COW_STANDARDS.DCAD.FAR_OFF_RANGE_MIN} إلى +{DRY_COW_STANDARDS.DCAD.FAR_OFF_RANGE_MAX} mEq/kg MS
+              </span>
             </div>
+          </div>
+          <div className="bg-orange-50 p-4 rounded-lg border border-orange-300">
+            <h4 className="font-bold text-orange-900 mb-2">🟠 BACA- (Close-up، آخر 21 يوم)</h4>
+            <p className="text-sm text-orange-800 mb-2">
+              سالب لتحميض الدم بشكل خفيف، يحفز تعبئة الكالسيوم من العظام ويقي من حمى الحليب.
+            </p>
+            <div className="flex justify-between items-center p-2 bg-white rounded">
+              <span className="text-sm">الهدف:</span>
+              <span className="font-bold text-orange-900">
+                {DRY_COW_STANDARDS.DCAD.RANGE_MIN} إلى {DRY_COW_STANDARDS.DCAD.RANGE_MAX} mEq/kg MS
+              </span>
+            </div>
+          </div>
+        </div>
+
+        <div className="bg-white p-4 rounded-lg border border-cyan-200">
+          <h4 className="font-bold text-cyan-900 mb-3">أهداف إضافية (مرحلة Close-up):</h4>
+          <div className="space-y-2 text-sm text-cyan-800">
             <div className="flex justify-between items-center p-2 bg-cyan-50 rounded">
               <span>pH البول المستهدف:</span>
               <span className="font-bold">6.0 - 6.5</span>
