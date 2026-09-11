@@ -131,12 +131,12 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
   // تحليل العليقة الحالية
   useEffect(() => {
     if (selectedCow && currentRation.length > 0) {
-      const result = validateRation(selectedCow, currentRation, feedLibrary)
+      const result = validateRation(selectedCow, currentRation, feedLibrary, groupHeadCount)
       setAnalysisResult(result as AnalysisResult)
     } else {
       setAnalysisResult(null)
     }
-  }, [selectedCow, currentRation, feedLibrary])
+  }, [selectedCow, currentRation, feedLibrary, groupHeadCount])
 
   // Initialize quantities when dialog opens
   // الأعلاف المعدنية والمكملات (CMV) تُضاف عادةً بالغرام وليس بالكيلوغرام
@@ -321,7 +321,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
         const percent = ration.totalDryMatter > 0 ? (comp.quantity / ration.totalDryMatter) * 100 : 0
         return { name: ing.name, type: ing.type, quantity: comp.quantity, percent }
       })
-      .filter((row): row is NonNullable<typeof row> => row !== null)
+      .filter((row): row is { name: string; type: string; quantity: number; percent: number } => row !== null)
   }
 
   // تشغيل طباعة/تصدير PDF لوجبة محفوظة معينة (يستخدم نافذة الطباعة المدمجة بالمتصفح - تدعم العربي بدون مشاكل خطوط)
@@ -444,7 +444,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
       return
     }
 
-    const validation = validateRation(selectedCow, currentRation, feedLibrary)
+    const validation = validateRation(selectedCow, currentRation, feedLibrary, groupHeadCount)
     const needs = calculatePreciseNeeds(selectedCow)
 
     const newRation: Ration = {
@@ -881,7 +881,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                 <p className="text-sm text-teal-800 mb-4">
                   بما أن أبقار هذي المجموعة متقاربة بالوزن والإنتاج، الاحتياجات أدناه = احتياج الرأس الواحد × {groupHeadCount}
                 </p>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                <div className="grid grid-cols-2 md:grid-cols-6 gap-3">
                   <div className="bg-white p-3 rounded-lg border border-teal-200 text-center">
                     <p className="text-xs text-gray-600 mb-1">مادة جافة إجمالية</p>
                     <p className="text-xl font-bold text-teal-900">
@@ -909,6 +909,20 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                       {(calculateMineralNeeds(selectedCow).calcium * groupHeadCount / 1000).toFixed(2)}
                     </p>
                     <p className="text-xs text-gray-500">kg Ca/يوم</p>
+                  </div>
+                  <div className="bg-white p-3 rounded-lg border border-teal-200 text-center">
+                    <p className="text-xs text-gray-600 mb-1">فوسفور إجمالي</p>
+                    <p className="text-xl font-bold text-teal-900">
+                      {(calculateMineralNeeds(selectedCow).phosphorus * groupHeadCount / 1000).toFixed(2)}
+                    </p>
+                    <p className="text-xs text-gray-500">kg P/يوم</p>
+                  </div>
+                  <div className="bg-white p-3 rounded-lg border border-teal-200 text-center">
+                    <p className="text-xs text-gray-600 mb-1">مغنيسيوم إجمالي</p>
+                    <p className="text-xl font-bold text-teal-900">
+                      {(calculateMineralNeeds(selectedCow).magnesium * groupHeadCount / 1000).toFixed(2)}
+                    </p>
+                    <p className="text-xs text-gray-500">kg Mg/يوم</p>
                   </div>
                 </div>
                 <p className="text-xs text-teal-700 mt-3">
@@ -1138,7 +1152,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                             </div>
                             {groupHeadCount > 1 && (
                               <p className="text-xs text-teal-700 mt-1">
-                                📦 لعموم المجموعة ({groupHeadCount} رأس): {formatQuantity(comp.quantity * groupHeadCount)}
+                                🐄 لكل رأس (من إجمالي المجموعة ÷ {groupHeadCount}): {formatQuantity(comp.quantity / groupHeadCount)}
                               </p>
                             )}
                           </div>
@@ -1391,40 +1405,46 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                           </div>
                           <div className="grid grid-cols-3 gap-2 text-xs">
                             <div>
-                              <span className="text-gray-600">MS / رأس:</span>
+                              <span className="text-gray-600">
+                                MS {ration.headCount && ration.headCount > 1 ? "إجمالي المجموعة" : ""}:
+                              </span>
                               <p className="font-medium">{ration.totalDryMatter.toFixed(1)} kg</p>
                             </div>
                             <div>
-                              <span className="text-gray-600">UFL / رأس:</span>
+                              <span className="text-gray-600">
+                                UFL {ration.headCount && ration.headCount > 1 ? "إجمالي" : ""}:
+                              </span>
                               <p className="font-medium">{ration.totalUFL.toFixed(1)}</p>
                             </div>
                             <div>
-                              <span className="text-gray-600">Coût / رأس:</span>
+                              <span className="text-gray-600">
+                                Coût {ration.headCount && ration.headCount > 1 ? "إجمالي/يوم" : ""}:
+                              </span>
                               <p className="font-medium">{ration.costPerDay.toFixed(2)}€</p>
                             </div>
                           </div>
                           {ration.headCount && ration.headCount > 1 && (
                             <div className="mt-3 pt-3 border-t border-dashed">
                               <p className="text-xs font-medium text-teal-800 mb-1">
-                                📦 لعموم المجموعة ({ration.headCount} رأس):
+                                🐄 لكل رأس (÷ {ration.headCount}):
                               </p>
                               <div className="grid grid-cols-3 gap-2 text-xs">
                                 <div>
-                                  <span className="text-gray-600">MS إجمالي:</span>
+                                  <span className="text-gray-600">MS / رأس:</span>
                                   <p className="font-medium text-teal-900">
-                                    {(ration.totalDryMatter * ration.headCount).toFixed(0)} kg
+                                    {(ration.totalDryMatter / ration.headCount).toFixed(1)} kg
                                   </p>
                                 </div>
                                 <div>
-                                  <span className="text-gray-600">UFL إجمالي:</span>
+                                  <span className="text-gray-600">UFL / رأس:</span>
                                   <p className="font-medium text-teal-900">
-                                    {(ration.totalUFL * ration.headCount).toFixed(0)}
+                                    {(ration.totalUFL / ration.headCount).toFixed(1)}
                                   </p>
                                 </div>
                                 <div>
-                                  <span className="text-gray-600">تكلفة/يوم:</span>
+                                  <span className="text-gray-600">تكلفة/رأس/يوم:</span>
                                   <p className="font-medium text-teal-900">
-                                    {(ration.costPerDay * ration.headCount).toFixed(2)}€
+                                    {(ration.costPerDay / ration.headCount).toFixed(2)}€
                                   </p>
                                 </div>
                               </div>
@@ -1626,15 +1646,17 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
             </p>
 
             <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "8px" }}>
-              التركيبة / Formule (لكل رأس)
+              التركيبة / Formule {headCount > 1 ? "(إجمالي المجموعة)" : ""}
             </h2>
             <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "20px" }}>
               <thead>
                 <tr style={{ borderBottom: "2px solid #333" }}>
                   <th style={{ textAlign: "right", padding: "6px 4px" }}>المكوّن / Ingrédient</th>
-                  <th style={{ textAlign: "left", padding: "6px 4px" }}>الكمية / رأس</th>
+                  <th style={{ textAlign: "left", padding: "6px 4px" }}>
+                    {headCount > 1 ? "الكمية الإجمالية" : "الكمية"}
+                  </th>
                   {headCount > 1 && (
-                    <th style={{ textAlign: "left", padding: "6px 4px" }}>الإجمالي ({headCount} رأس)</th>
+                    <th style={{ textAlign: "left", padding: "6px 4px" }}>لكل رأس (÷{headCount})</th>
                   )}
                   <th style={{ textAlign: "left", padding: "6px 4px" }}>%</th>
                 </tr>
@@ -1648,7 +1670,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                     </td>
                     {headCount > 1 && (
                       <td style={{ padding: "6px 4px", textAlign: "left" }}>
-                        {formatQuantity(row.quantity * headCount)}
+                        {formatQuantity(row.quantity / headCount)}
                       </td>
                     )}
                     <td style={{ padding: "6px 4px", textAlign: "left" }}>
@@ -1663,7 +1685,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                   </td>
                   {headCount > 1 && (
                     <td style={{ padding: "6px 4px", textAlign: "left" }}>
-                      {formatQuantity(printRation.totalDryMatter * headCount)}
+                      {formatQuantity(printRation.totalDryMatter / headCount)}
                     </td>
                   )}
                   <td style={{ padding: "6px 4px", textAlign: "left" }}>100%</td>
@@ -1672,7 +1694,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
             </table>
 
             <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "8px" }}>
-              القيم الغذائية / Valeurs nutritionnelles (لكل رأس)
+              القيم الغذائية / Valeurs nutritionnelles {headCount > 1 ? "(إجمالي المجموعة)" : ""}
             </h2>
             <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "20px" }}>
               <tbody>
@@ -1701,14 +1723,14 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                   <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalPhosphorus.toFixed(1)} g</td>
                 </tr>
                 <tr style={{ borderBottom: "1px solid #ddd" }}>
-                  <td style={{ padding: "6px 4px" }}>التكلفة اليومية / رأس</td>
+                  <td style={{ padding: "6px 4px" }}>التكلفة اليومية {headCount > 1 ? "الإجمالية" : ""}</td>
                   <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.costPerDay.toFixed(2)} €</td>
                 </tr>
                 {headCount > 1 && (
                   <tr style={{ borderBottom: "1px solid #ddd", fontWeight: "bold" }}>
-                    <td style={{ padding: "6px 4px" }}>التكلفة اليومية الإجمالية ({headCount} رأس)</td>
+                    <td style={{ padding: "6px 4px" }}>لكل رأس (÷{headCount})</td>
                     <td style={{ padding: "6px 4px", textAlign: "left" }}>
-                      {(printRation.costPerDay * headCount).toFixed(2)} €
+                      MS: {(printRation.totalDryMatter / headCount).toFixed(1)} kg — UFL: {(printRation.totalUFL / headCount).toFixed(1)} — {(printRation.costPerDay / headCount).toFixed(2)} €
                     </td>
                   </tr>
                 )}
