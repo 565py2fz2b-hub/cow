@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from "framer-motion"
 import { 
   Calculator, Plus, Trash2, Sparkles, AlertCircle, CheckCircle, 
   TrendingUp, DollarSign, Zap, Target, Brain, Download, Save, Search,
-  Info, Beef, Droplet, Activity, Users
+  Info, Beef, Droplet, Activity, Users, ChevronDown, ChevronUp
 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
@@ -113,6 +113,8 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
   const [selectionMode, setSelectionMode] = useState<"cow" | "group">("cow")
   const [selectedCow, setSelectedCow] = useState<Cow | null>(null)
   const [groupHeadCount, setGroupHeadCount] = useState<number>(1)
+  const [printRationId, setPrintRationId] = useState<string | null>(null)
+  const [expandedRationId, setExpandedRationId] = useState<string | null>(null)
   const [currentRation, setCurrentRation] = useState<RationComponent[]>([])
   const [rationName, setRationName] = useState("")
   const [analyzing, setAnalyzing] = useState(false)
@@ -309,6 +311,32 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     if (kg < 1) return `${Math.round(kg * 1000)} غ / g`
     return `${kg.toFixed(2)} كغ / kg`
   }
+
+  // استخراج تفاصيل تركيبة (formule) وجبة محفوظة - كل مكوّن مع كميته ونسبته من الإجمالي
+  const getRationFormulaRows = (ration: Ration) => {
+    return ration.components
+      .map((comp) => {
+        const ing = feedLibrary.find((f) => f.id === comp.ingredientId)
+        if (!ing) return null
+        const percent = ration.totalDryMatter > 0 ? (comp.quantity / ration.totalDryMatter) * 100 : 0
+        return { name: ing.name, type: ing.type, quantity: comp.quantity, percent }
+      })
+      .filter((row): row is { name: string; type: string; quantity: number; percent: number } => row !== null)
+  }
+
+  // تشغيل طباعة/تصدير PDF لوجبة محفوظة معينة (يستخدم نافذة الطباعة المدمجة بالمتصفح - تدعم العربي بدون مشاكل خطوط)
+  useEffect(() => {
+    if (printRationId) {
+      const timer = setTimeout(() => window.print(), 150)
+      return () => clearTimeout(timer)
+    }
+  }, [printRationId])
+
+  useEffect(() => {
+    const handleAfterPrint = () => setPrintRationId(null)
+    window.addEventListener("afterprint", handleAfterPrint)
+    return () => window.removeEventListener("afterprint", handleAfterPrint)
+  }, [])
 
   // تحويل مجموعة إنتاج إلى "بقرة افتراضية" تمثّل متوسط المجموعة
   // بهذي الطريقة نقدر نستخدم كل دوال حساب الاحتياجات الموجودة (INRA) بدون أي تكرار للمنطق
@@ -1333,7 +1361,10 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
               </CardHeader>
               <CardContent>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                  {rations.map((ration) => (
+                  {rations.map((ration) => {
+                    const isExpanded = expandedRationId === ration.id
+                    const formulaRows = getRationFormulaRows(ration)
+                    return (
                     <motion.div
                       key={ration.id}
                       initial={{ opacity: 0, scale: 0.95 }}
@@ -1399,10 +1430,73 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                               </div>
                             </div>
                           )}
+
+                          {/* أزرار: عرض التركيبة (formule) + تحميل PDF */}
+                          <div className="flex gap-2 mt-3 pt-3 border-t">
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="flex-1 text-xs"
+                              onClick={() => setExpandedRationId(isExpanded ? null : ration.id)}
+                            >
+                              {isExpanded ? (
+                                <ChevronUp className="h-3.5 w-3.5 mr-1" />
+                              ) : (
+                                <ChevronDown className="h-3.5 w-3.5 mr-1" />
+                              )}
+                              التركيبة / Formule
+                            </Button>
+                            <Button
+                              variant="outline"
+                              size="sm"
+                              className="flex-1 text-xs"
+                              onClick={() => setPrintRationId(ration.id)}
+                            >
+                              <Download className="h-3.5 w-3.5 mr-1" />
+                              تحميل PDF
+                            </Button>
+                          </div>
+
+                          <AnimatePresence>
+                            {isExpanded && (
+                              <motion.div
+                                initial={{ opacity: 0, height: 0 }}
+                                animate={{ opacity: 1, height: "auto" }}
+                                exit={{ opacity: 0, height: 0 }}
+                                className="overflow-hidden"
+                              >
+                                <div className="border-t pt-2 mt-2">
+                                  <table className="w-full text-xs">
+                                    <thead>
+                                      <tr className="text-gray-500 border-b">
+                                        <th className="text-right font-medium py-1">المكوّن</th>
+                                        <th className="text-left font-medium py-1">الكمية / رأس</th>
+                                        <th className="text-left font-medium py-1">%</th>
+                                      </tr>
+                                    </thead>
+                                    <tbody>
+                                      {formulaRows.map((row, idx) => (
+                                        <tr key={idx} className="border-b border-gray-100 last:border-0">
+                                          <td className="py-1 text-gray-800">{row.name}</td>
+                                          <td className="py-1 text-left text-gray-600">
+                                            {formatQuantity(row.quantity)}
+                                          </td>
+                                          <td className="py-1 text-left text-gray-600">
+                                            {row.percent.toFixed(1)}%
+                                          </td>
+                                        </tr>
+                                      ))}
+                                    </tbody>
+                                  </table>
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
                         </CardContent>
                       </Card>
                     </motion.div>
-                  ))}
+                    )
+                  })}
                 </div>
               </CardContent>
             </Card>
@@ -1498,6 +1592,157 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
           </div>
         </DialogContent>
       </Dialog>
+
+      {/* منطقة الطباعة/تصدير PDF - تظهر فقط أثناء الطباعة (window.print) */}
+      <style>{`
+        @media print {
+          body * { visibility: hidden; }
+          #ration-print-area, #ration-print-area * { visibility: visible; }
+          #ration-print-area {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            padding: 24px;
+          }
+        }
+        @media screen {
+          #ration-print-area { display: none; }
+        }
+      `}</style>
+      {printRationId && (() => {
+        const printRation = rations.find((r) => r.id === printRationId)
+        if (!printRation) return null
+        const rows = getRationFormulaRows(printRation)
+        const headCount = printRation.headCount && printRation.headCount > 1 ? printRation.headCount : 1
+        return (
+          <div id="ration-print-area" dir="rtl">
+            <h1 style={{ fontSize: "22px", fontWeight: "bold", marginBottom: "4px" }}>
+              {printRation.name}
+            </h1>
+            <p style={{ fontSize: "14px", color: "#555", marginBottom: "16px" }}>
+              {printRation.targetGroup} — {new Date(printRation.createdAt).toLocaleDateString("fr-FR")}
+              {headCount > 1 ? ` — ${headCount} رأس` : ""}
+            </p>
+
+            <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "8px" }}>
+              التركيبة / Formule (لكل رأس)
+            </h2>
+            <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "20px" }}>
+              <thead>
+                <tr style={{ borderBottom: "2px solid #333" }}>
+                  <th style={{ textAlign: "right", padding: "6px 4px" }}>المكوّن / Ingrédient</th>
+                  <th style={{ textAlign: "left", padding: "6px 4px" }}>الكمية / رأس</th>
+                  {headCount > 1 && (
+                    <th style={{ textAlign: "left", padding: "6px 4px" }}>الإجمالي ({headCount} رأس)</th>
+                  )}
+                  <th style={{ textAlign: "left", padding: "6px 4px" }}>%</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, idx) => (
+                  <tr key={idx} style={{ borderBottom: "1px solid #ddd" }}>
+                    <td style={{ padding: "6px 4px" }}>{row.name}</td>
+                    <td style={{ padding: "6px 4px", textAlign: "left" }}>
+                      {formatQuantity(row.quantity)}
+                    </td>
+                    {headCount > 1 && (
+                      <td style={{ padding: "6px 4px", textAlign: "left" }}>
+                        {formatQuantity(row.quantity * headCount)}
+                      </td>
+                    )}
+                    <td style={{ padding: "6px 4px", textAlign: "left" }}>
+                      {row.percent.toFixed(1)}%
+                    </td>
+                  </tr>
+                ))}
+                <tr style={{ borderTop: "2px solid #333", fontWeight: "bold" }}>
+                  <td style={{ padding: "6px 4px" }}>الإجمالي / Total</td>
+                  <td style={{ padding: "6px 4px", textAlign: "left" }}>
+                    {formatQuantity(printRation.totalDryMatter)}
+                  </td>
+                  {headCount > 1 && (
+                    <td style={{ padding: "6px 4px", textAlign: "left" }}>
+                      {formatQuantity(printRation.totalDryMatter * headCount)}
+                    </td>
+                  )}
+                  <td style={{ padding: "6px 4px", textAlign: "left" }}>100%</td>
+                </tr>
+              </tbody>
+            </table>
+
+            <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "8px" }}>
+              القيم الغذائية / Valeurs nutritionnelles (لكل رأس)
+            </h2>
+            <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "20px" }}>
+              <tbody>
+                <tr style={{ borderBottom: "1px solid #ddd" }}>
+                  <td style={{ padding: "6px 4px" }}>المادة الجافة / MS</td>
+                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalDryMatter.toFixed(1)} kg</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid #ddd" }}>
+                  <td style={{ padding: "6px 4px" }}>الطاقة / UFL</td>
+                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalUFL.toFixed(1)}</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid #ddd" }}>
+                  <td style={{ padding: "6px 4px" }}>البروتين / PDI</td>
+                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalPDI.toFixed(0)} g</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid #ddd" }}>
+                  <td style={{ padding: "6px 4px" }}>الألياف / NDF</td>
+                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalNDF.toFixed(1)}%</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid #ddd" }}>
+                  <td style={{ padding: "6px 4px" }}>Ca</td>
+                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalCalcium.toFixed(1)} g</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid #ddd" }}>
+                  <td style={{ padding: "6px 4px" }}>P</td>
+                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalPhosphorus.toFixed(1)} g</td>
+                </tr>
+                <tr style={{ borderBottom: "1px solid #ddd" }}>
+                  <td style={{ padding: "6px 4px" }}>التكلفة اليومية / رأس</td>
+                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.costPerDay.toFixed(2)} €</td>
+                </tr>
+                {headCount > 1 && (
+                  <tr style={{ borderBottom: "1px solid #ddd", fontWeight: "bold" }}>
+                    <td style={{ padding: "6px 4px" }}>التكلفة اليومية الإجمالية ({headCount} رأس)</td>
+                    <td style={{ padding: "6px 4px", textAlign: "left" }}>
+                      {(printRation.costPerDay * headCount).toFixed(2)} €
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+
+            {printRation.warnings.length > 0 && (
+              <>
+                <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "8px" }}>
+                  تحذيرات / Avertissements
+                </h2>
+                <ul style={{ marginBottom: "20px", paddingRight: "18px" }}>
+                  {printRation.warnings.map((w, idx) => (
+                    <li key={idx} style={{ marginBottom: "4px", fontSize: "13px" }}>{w}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+
+            {printRation.recommendations.length > 0 && (
+              <>
+                <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "8px" }}>
+                  توصيات / Recommandations
+                </h2>
+                <ul style={{ paddingRight: "18px" }}>
+                  {printRation.recommendations.map((r, idx) => (
+                    <li key={idx} style={{ marginBottom: "4px", fontSize: "13px" }}>{r}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        )
+      })()}
     </div>
   )
 }
