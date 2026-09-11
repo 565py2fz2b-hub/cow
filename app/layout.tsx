@@ -16,6 +16,10 @@ const geistMono = Geist_Mono({
 export const metadata: Metadata = {
   title: "Dairy Pro Suite V6",
   description: "Built with ChatNow Playground",
+  icons: {
+    icon: "/favicon-mark.png",
+    apple: "/favicon-mark.png",
+  },
 };
 
 export default function RootLayout({
