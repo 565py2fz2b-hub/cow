@@ -187,11 +187,8 @@ export function calculatePreciseNeeds(cow: Cow) {
   const breedFactor = BREED_FACTORS[cow.breed as keyof typeof BREED_FACTORS] || BREED_FACTORS.Holstein
   
   // احتياجات الطاقة
-  let energyMaintenance = 0.071 * Math.pow(cow.weight, 0.75)
-  let growthAllowance = 1.0
-  if (cow.lactationNumber === 1) growthAllowance = 1.10
-  else if (cow.lactationNumber === 2) growthAllowance = 1.05
-  energyMaintenance *= growthAllowance
+  let energyMaintenance = INRA_STANDARDS.ENERGY_MAINTENANCE.BASE + 
+    (INRA_STANDARDS.ENERGY_MAINTENANCE.WEIGHT_FACTOR * cow.weight)
   
   // تصحيح حسب حالة الجسم
   const bcsCorrection = 1 + (cow.bodyConditionScore - 3.0) * 0.05
@@ -200,16 +197,14 @@ export function calculatePreciseNeeds(cow: Cow) {
   // احتياجات الإنتاج مع تصحيح الدهن
   let energyProduction = 0
   if (cow.dailyMilkProduction > 0) {
-    const fatCorrection = (cow.milkFat - 4.0) * INRA_STANDARDS.ENERGY_PRODUCTION.FAT_CORRECTION
+    const fatCorrection = Math.max(0, cow.milkFat - 4.0) * INRA_STANDARDS.ENERGY_PRODUCTION.FAT_CORRECTION
     energyProduction = cow.dailyMilkProduction * INRA_STANDARDS.ENERGY_PRODUCTION.PER_KG_MILK * (1 + fatCorrection)
   }
   
   // احتياجات الحمل
   let energyPregnancy = 0
-  if (cow.pregnancyStatus === "pregnant" && cow.daysPregnant) {
-    if (cow.daysPregnant > 250) energyPregnancy = 2.6
-    else if (cow.daysPregnant > 220) energyPregnancy = 1.6
-    else if (cow.daysPregnant > 190) energyPregnancy = 0.9
+  if (cow.pregnancyStatus === "pregnant" && cow.daysPregnant && cow.daysPregnant > 190) {
+    energyPregnancy = INRA_STANDARDS.ENERGY_PREGNANCY.LAST_2_MONTHS
   }
   
   // احتياجات النمو للعجلات
@@ -221,18 +216,14 @@ export function calculatePreciseNeeds(cow: Cow) {
   const totalEnergy = energyMaintenance + energyProduction + energyPregnancy + energyGrowth
   
   // احتياجات البروتين
-  let proteinMaintenance = INRA_STANDARDS.PROTEIN_MAINTENANCE.FACTOR *
+  const proteinMaintenance = INRA_STANDARDS.PROTEIN_MAINTENANCE.FACTOR * 
     Math.pow(cow.weight, INRA_STANDARDS.PROTEIN_MAINTENANCE.EXPONENT)
-  proteinMaintenance *= growthAllowance
   
-  const proteinCorrection = (cow.milkProtein - 3.2) * 10
-  const proteinProduction = cow.dailyMilkProduction * (48 + proteinCorrection)
+  const proteinProduction = cow.dailyMilkProduction * INRA_STANDARDS.PROTEIN_PRODUCTION.PER_KG_MILK
   
   let proteinPregnancy = 0
-  if (cow.pregnancyStatus === "pregnant" && cow.daysPregnant) {
-    if (cow.daysPregnant > 250) proteinPregnancy = 250
-    else if (cow.daysPregnant > 220) proteinPregnancy = 150
-    else if (cow.daysPregnant > 190) proteinPregnancy = 90
+  if (cow.pregnancyStatus === "pregnant" && cow.daysPregnant && cow.daysPregnant > 190) {
+    proteinPregnancy = INRA_STANDARDS.PROTEIN_PREGNANCY.LAST_2_MONTHS
   }
   
   let proteinGrowth = 0
