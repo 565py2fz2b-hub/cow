@@ -130,18 +130,20 @@ export function calculateEnergyNeeds(
       cow
     )
 
-  const maintenance =
-    getSafeNonNegativeNumber(
-      INRA_STANDARDS
-        .ENERGY_MAINTENANCE
-        .BASE
-    ) +
-    getSafeNonNegativeNumber(
-      INRA_STANDARDS
-        .ENERGY_MAINTENANCE
-        .WEIGHT_FACTOR
-    ) *
-      weight
+  let maintenance =
+    0.071 *
+    Math.pow(
+      weight,
+      0.75
+    )
+
+  let growthAllowance = 1.0
+  if (cow.lactationNumber === 1) {
+    growthAllowance = 1.10
+  } else if (cow.lactationNumber === 2) {
+    growthAllowance = 1.05
+  }
+  maintenance *= growthAllowance
 
   let production = 0
 
@@ -162,10 +164,7 @@ export function calculateEnergyNeeds(
       )
 
     const fatCorrection =
-      Math.max(
-        0,
-        milkFat - 4
-      ) *
+      (milkFat - 4) *
       getSafeNonNegativeNumber(
         INRA_STANDARDS
           .ENERGY_PRODUCTION
@@ -190,17 +189,14 @@ export function calculateEnergyNeeds(
 
   let pregnancy = 0
 
-  if (
-    effectiveDaysPregnant !==
-      undefined &&
-    effectiveDaysPregnant > 190
-  ) {
-    pregnancy =
-      getSafeNonNegativeNumber(
-        INRA_STANDARDS
-          .ENERGY_PREGNANCY
-          .LAST_2_MONTHS
-      )
+  if (effectiveDaysPregnant !== undefined) {
+    if (effectiveDaysPregnant > 250) {
+      pregnancy = 2.6
+    } else if (effectiveDaysPregnant > 220) {
+      pregnancy = 1.6
+    } else if (effectiveDaysPregnant > 190) {
+      pregnancy = 0.9
+    }
   }
 
   /*
@@ -214,11 +210,7 @@ export function calculateEnergyNeeds(
     pregnancy <= 0
   ) {
     pregnancy =
-      getSafeNonNegativeNumber(
-        INRA_STANDARDS
-          .ENERGY_PREGNANCY
-          .LAST_2_MONTHS
-      )
+      2.6
   }
 
   const growth =
@@ -275,6 +267,13 @@ export function calculateProteinNeeds(
       cow
     )
 
+  let growthAllowance = 1.0
+  if (cow.lactationNumber === 1) {
+    growthAllowance = 1.10
+  } else if (cow.lactationNumber === 2) {
+    growthAllowance = 1.05
+  }
+
   const maintenanceFactor =
     getSafeNonNegativeNumber(
       INRA_STANDARDS
@@ -289,7 +288,7 @@ export function calculateProteinNeeds(
         .EXPONENT
     )
 
-  const maintenance =
+  let maintenance =
     weight > 0
       ? maintenanceFactor *
         Math.pow(
@@ -298,6 +297,12 @@ export function calculateProteinNeeds(
         )
       : 0
 
+  maintenance *= growthAllowance
+
+  const proteinCorrection =
+    (getSafeNumber(cow.milkProtein, 3.2) - 3.2) *
+    10
+
   const production =
     isLactating &&
     !isHeifer &&
@@ -305,26 +310,26 @@ export function calculateProteinNeeds(
       ? getSafeMilkProduction(
           cow
         ) *
-        getSafeNonNegativeNumber(
-          INRA_STANDARDS
-            .PROTEIN_PRODUCTION
-            .PER_KG_MILK
+        (
+          getSafeNonNegativeNumber(
+            INRA_STANDARDS
+              .PROTEIN_PRODUCTION
+              .PER_KG_MILK
+          ) +
+          proteinCorrection
         )
       : 0
 
   let pregnancy = 0
 
-  if (
-    effectiveDaysPregnant !==
-      undefined &&
-    effectiveDaysPregnant > 190
-  ) {
-    pregnancy =
-      getSafeNonNegativeNumber(
-        INRA_STANDARDS
-          .PROTEIN_PREGNANCY
-          .LAST_2_MONTHS
-      )
+  if (effectiveDaysPregnant !== undefined) {
+    if (effectiveDaysPregnant > 250) {
+      pregnancy = 250
+    } else if (effectiveDaysPregnant > 220) {
+      pregnancy = 150
+    } else if (effectiveDaysPregnant > 190) {
+      pregnancy = 90
+    }
   }
 
   if (
@@ -332,11 +337,7 @@ export function calculateProteinNeeds(
     pregnancy <= 0
   ) {
     pregnancy =
-      getSafeNonNegativeNumber(
-        INRA_STANDARDS
-          .PROTEIN_PREGNANCY
-          .LAST_2_MONTHS
-      )
+      250
   }
 
   const growth =
@@ -665,4 +666,3 @@ export function calculateMineralNeeds(
       magnesiumProduction,
   }
 }
-
