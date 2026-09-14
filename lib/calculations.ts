@@ -16,6 +16,32 @@ import {
 } from "./constants"
 
 // ==========================================
+// أنواع تحليل إدارة المجموعات
+// ==========================================
+
+export interface AllotmentAnalysis {
+  shouldWarn: boolean
+
+  animalCount: number
+  heiferCount: number
+  dryCowCount: number
+  lactatingCowCount: number
+  closeUpCount: number
+
+  minimumAgeMonths?: number
+  maximumAgeMonths?: number
+  ageGapMonths: number
+
+  hasYoungHeifers: boolean
+  hasOlderHeifers: boolean
+  hasCloseUpAnimals: boolean
+  hasMixedPhysiologicalStages: boolean
+
+  warnings: string[]
+  recommendations: string[]
+}
+
+// ==========================================
 // ثوابت داخلية للحسابات
 // ==========================================
 
@@ -27,6 +53,25 @@ const DEFAULT_GESTATION_DAYS =
 
 const MAX_REPORTED_PREGNANCY_DAYS =
   300
+
+const CLOSE_UP_DAYS_BEFORE_CALVING =
+  30
+
+const CLOSE_UP_PREGNANCY_DAY =
+  DEFAULT_GESTATION_DAYS -
+  CLOSE_UP_DAYS_BEFORE_CALVING
+
+const YOUNG_HEIFER_MIN_MONTHS =
+  8
+
+const YOUNG_HEIFER_MAX_MONTHS =
+  12
+
+const OLDER_HEIFER_MIN_MONTHS =
+  18
+
+const MAX_RECOMMENDED_AGE_GAP_MONTHS =
+  8
 
 const DEFAULT_BODY_CONDITION_SCORE =
   3
@@ -67,7 +112,10 @@ function getSafeNonNegativeNumber(
 ): number {
   return Math.max(
     0,
-    getSafeNumber(value, fallback)
+    getSafeNumber(
+      value,
+      fallback
+    )
   )
 }
 
@@ -78,7 +126,10 @@ function clampNumber(
 ): number {
   return Math.min(
     maximum,
-    Math.max(minimum, value)
+    Math.max(
+      minimum,
+      value
+    )
   )
 }
 
@@ -112,54 +163,7 @@ function getSafeBodyConditionScore(
 }
 
 // ==========================================
-// تصنيف الحيوان
-// يدعم animalCategory والبيانات القديمة
-// ==========================================
-
-export function isHeiferAnimal(
-  cow: Cow
-): boolean {
-  if (cow.animalCategory) {
-    return (
-      cow.animalCategory === "heifer"
-    )
-  }
-
-  return cow.isHeifer === true
-}
-
-export function isDryCowAnimal(
-  cow: Cow
-): boolean {
-  if (cow.animalCategory) {
-    return (
-      cow.animalCategory === "dryCow"
-    )
-  }
-
-  return (
-    cow.pregnancyStatus === "dry"
-  )
-}
-
-export function isLactatingCowAnimal(
-  cow: Cow
-): boolean {
-  if (cow.animalCategory) {
-    return (
-      cow.animalCategory ===
-      "lactatingCow"
-    )
-  }
-
-  return (
-    !isHeiferAnimal(cow) &&
-    !isDryCowAnimal(cow)
-  )
-}
-
-// ==========================================
-// معالجة التواريخ دون تأثير وقت الجهاز
+// معالجة التواريخ محليًا
 // ==========================================
 
 function parseLocalDate(
@@ -169,12 +173,15 @@ function parseLocalDate(
     return null
   }
 
-  const date = new Date(
-    `${dateValue}T00:00:00`
-  )
+  const date =
+    new Date(
+      `${dateValue}T00:00:00`
+    )
 
   if (
-    Number.isNaN(date.getTime())
+    Number.isNaN(
+      date.getTime()
+    )
   ) {
     return null
   }
@@ -183,34 +190,37 @@ function parseLocalDate(
 }
 
 function getTodayAtMidnight(): Date {
-  const now = new Date()
+  const today =
+    new Date()
 
   return new Date(
-    now.getFullYear(),
-    now.getMonth(),
-    now.getDate()
+    today.getFullYear(),
+    today.getMonth(),
+    today.getDate()
   )
 }
 
 // ==========================================
-// حساب العمر بالأشهر
+// العمر بالأشهر
 // ==========================================
 
-function calculateAgeInMonths(
-  birthDate: string
-): number {
+export function calculateCowAgeInMonths(
+  birthDate?: string
+): number | undefined {
   const birth =
-    parseLocalDate(birthDate)
+    parseLocalDate(
+      birthDate
+    )
 
   if (!birth) {
-    return 0
+    return undefined
   }
 
   const today =
     getTodayAtMidnight()
 
   if (birth > today) {
-    return 0
+    return undefined
   }
 
   let months =
@@ -231,62 +241,23 @@ function calculateAgeInMonths(
     months -= 1
   }
 
-  return Math.max(0, months)
-}
-
-// ==========================================
-// الزيادة اليومية المستهدفة للعجلة
-// ==========================================
-
-function getHeiferTargetDailyGain(
-  cow: Cow
-): number {
-  const enteredDailyGain =
-    getSafeNonNegativeNumber(
-      cow.targetDailyGain
-    )
-
-  if (enteredDailyGain > 0) {
-    return enteredDailyGain
-  }
-
-  const ageInMonths =
-    calculateAgeInMonths(
-      cow.birthDate
-    )
-
-  if (ageInMonths < 6) {
-    return getSafeNonNegativeNumber(
-      INRA_STANDARDS
-        .ENERGY_GROWTH
-        .TARGET_DAILY_GAIN["0-6"]
-    )
-  }
-
-  if (ageInMonths < 12) {
-    return getSafeNonNegativeNumber(
-      INRA_STANDARDS
-        .ENERGY_GROWTH
-        .TARGET_DAILY_GAIN["6-12"]
-    )
-  }
-
-  return getSafeNonNegativeNumber(
-    INRA_STANDARDS
-      .ENERGY_GROWTH
-      .TARGET_DAILY_GAIN["12-24"]
+  return Math.max(
+    0,
+    months
   )
 }
 
 // ==========================================
-// حساب أيام الحمل
+// الأيام المتبقية حتى الولادة
 // ==========================================
 
-export function calculateDaysPregnant(
+export function calculateDaysUntilCalving(
   calvingDate?: string
 ): number | undefined {
   const expectedCalvingDate =
-    parseLocalDate(calvingDate)
+    parseLocalDate(
+      calvingDate
+    )
 
   if (!expectedCalvingDate) {
     return undefined
@@ -295,7 +266,7 @@ export function calculateDaysPregnant(
   const today =
     getTodayAtMidnight()
 
-  const daysUntilCalving =
+  const difference =
     Math.ceil(
       (
         expectedCalvingDate.getTime() -
@@ -303,6 +274,35 @@ export function calculateDaysPregnant(
       ) /
       DAYS_IN_MILLISECOND
     )
+
+  if (
+    !Number.isFinite(
+      difference
+    )
+  ) {
+    return undefined
+  }
+
+  return difference
+}
+
+// ==========================================
+// أيام الحمل
+// ==========================================
+
+export function calculateDaysPregnant(
+  calvingDate?: string
+): number | undefined {
+  const daysUntilCalving =
+    calculateDaysUntilCalving(
+      calvingDate
+    )
+
+  if (
+    daysUntilCalving === undefined
+  ) {
+    return undefined
+  }
 
   const daysPregnant =
     DEFAULT_GESTATION_DAYS -
@@ -315,12 +315,131 @@ export function calculateDaysPregnant(
   )
 }
 
+// ==========================================
+// التعرف على العجلة
+// ==========================================
+
+export function isHeiferAnimal(
+  cow: Cow
+): boolean {
+  if (
+    cow.animalCategory ===
+    "heifer"
+  ) {
+    return true
+  }
+
+  /*
+   * نحافظ على دعم البيانات القديمة.
+   * وجود isHeifer له الأولوية لمنع ظهور
+   * العجلة العشار على أنها بقرة جافة.
+   */
+  return cow.isHeifer === true
+}
+
+// ==========================================
+// التعرف على البقرة الجافة
+// ==========================================
+
+export function isDryCowAnimal(
+  cow: Cow
+): boolean {
+  /*
+   * العجلة لا تسمى Tarie علميًا،
+   * حتى لو كانت بيانات قديمة تحمل
+   * pregnancyStatus = dry أو
+   * animalCategory = dryCow.
+   */
+  if (isHeiferAnimal(cow)) {
+    return false
+  }
+
+  if (
+    cow.animalCategory ===
+    "dryCow"
+  ) {
+    return true
+  }
+
+  return (
+    cow.pregnancyStatus ===
+    "dry"
+  )
+}
+
+// ==========================================
+// التعرف على البقرة الحلوب
+// ==========================================
+
+export function isLactatingCowAnimal(
+  cow: Cow
+): boolean {
+  if (
+    isHeiferAnimal(cow) ||
+    isDryCowAnimal(cow)
+  ) {
+    return false
+  }
+
+  if (
+    cow.animalCategory
+  ) {
+    return (
+      cow.animalCategory ===
+      "lactatingCow"
+    )
+  }
+
+  return true
+}
+
+// ==========================================
+// التحقق من وجود حمل
+// ==========================================
+
+export function isPregnantAnimal(
+  cow: Cow
+): boolean {
+  if (
+    cow.pregnancyStatus ===
+    "pregnant"
+  ) {
+    return true
+  }
+
+  /*
+   * البقرة الجافة تعامل كحيوان حامل
+   * في منطق التحضير للولادة فقط إذا
+   * وُجد تاريخ ولادة متوقع أو أيام حمل.
+   */
+  if (
+    isDryCowAnimal(cow)
+  ) {
+    return Boolean(
+      cow.calvingDate
+    ) ||
+      (
+        typeof cow.daysPregnant ===
+          "number" &&
+        Number.isFinite(
+          cow.daysPregnant
+        ) &&
+        cow.daysPregnant > 0
+      )
+  }
+
+  return false
+}
+
+// ==========================================
+// أيام الحمل الفعلية
+// ==========================================
+
 export function getEffectiveDaysPregnant(
   cow: Cow
 ): number | undefined {
   if (
-    cow.pregnancyStatus !==
-    "pregnant"
+    !isPregnantAnimal(cow)
   ) {
     return undefined
   }
@@ -353,6 +472,539 @@ export function getEffectiveDaysPregnant(
 }
 
 // ==========================================
+// التحضير للولادة
+// Préparation au vêlage
+// ==========================================
+
+export function isCloseUpAnimal(
+  cow: Cow
+): boolean {
+  /*
+   * التحكم اليدوي close-up مسموح فقط
+   * للأبقار الجافة، وليس لتغيير تسمية
+   * العجلة إلى Tarie.
+   */
+  if (
+    !isHeiferAnimal(cow) &&
+    isDryCowAnimal(cow) &&
+    cow.dryPhaseOverride ===
+      "close-up"
+  ) {
+    return true
+  }
+
+  if (
+    !isHeiferAnimal(cow) &&
+    isDryCowAnimal(cow) &&
+    cow.dryPhaseOverride ===
+      "far-off"
+  ) {
+    return false
+  }
+
+  const eligibleAnimal =
+    (
+      isHeiferAnimal(cow) &&
+      cow.pregnancyStatus ===
+        "pregnant"
+    ) ||
+    isDryCowAnimal(cow)
+
+  if (!eligibleAnimal) {
+    return false
+  }
+
+  const daysUntilCalving =
+    calculateDaysUntilCalving(
+      cow.calvingDate
+    )
+
+  if (
+    daysUntilCalving !== undefined
+  ) {
+    return (
+      daysUntilCalving >= 0 &&
+      daysUntilCalving <=
+        CLOSE_UP_DAYS_BEFORE_CALVING
+    )
+  }
+
+  const effectiveDaysPregnant =
+    getEffectiveDaysPregnant(
+      cow
+    )
+
+  return (
+    effectiveDaysPregnant !==
+      undefined &&
+    effectiveDaysPregnant >=
+      CLOSE_UP_PREGNANCY_DAY &&
+    effectiveDaysPregnant <=
+      MAX_REPORTED_PREGNANCY_DAYS
+  )
+}
+
+// ==========================================
+// تسمية المرحلة الفسيولوجية
+// ==========================================
+
+export function getAnimalStageLabel(
+  cow: Cow
+): string {
+  if (isCloseUpAnimal(cow)) {
+    return (
+      "تحضير للولادة / " +
+      "Préparation au vêlage"
+    )
+  }
+
+  if (isHeiferAnimal(cow)) {
+    if (
+      cow.pregnancyStatus ===
+      "pregnant"
+    ) {
+      return (
+        "عجلة عشار / " +
+        "Génisse gestante"
+      )
+    }
+
+    return (
+      "عجلة نامية / " +
+      "Génisse en croissance"
+    )
+  }
+
+  if (isDryCowAnimal(cow)) {
+    return (
+      "بقرة جافة / " +
+      "Vache tarie"
+    )
+  }
+
+  if (
+    isLactatingCowAnimal(cow)
+  ) {
+    return (
+      "بقرة حلوب / " +
+      "Vache laitière"
+    )
+  }
+
+  return "غير مصنف"
+}
+// ==========================================
+// تحليل إدارة المجموعات Allotement
+// ==========================================
+
+export function analyzeGroupAllotment(
+  cows: Cow[]
+): AllotmentAnalysis {
+  const safeCows =
+    Array.isArray(cows)
+      ? cows.filter(Boolean)
+      : []
+
+  const warnings: string[] = []
+  const recommendations: string[] = []
+
+  const animalCount =
+    safeCows.length
+
+  const heifers =
+    safeCows.filter(
+      isHeiferAnimal
+    )
+
+  const dryCows =
+    safeCows.filter(
+      isDryCowAnimal
+    )
+
+  const lactatingCows =
+    safeCows.filter(
+      isLactatingCowAnimal
+    )
+
+  const closeUpAnimals =
+    safeCows.filter(
+      isCloseUpAnimal
+    )
+
+  const agesInMonths =
+    safeCows
+      .map((cow) =>
+        calculateCowAgeInMonths(
+          cow.birthDate
+        )
+      )
+      .filter(
+        (
+          age
+        ): age is number =>
+          age !== undefined &&
+          Number.isFinite(age)
+      )
+
+  const minimumAgeMonths =
+    agesInMonths.length > 0
+      ? Math.min(
+          ...agesInMonths
+        )
+      : undefined
+
+  const maximumAgeMonths =
+    agesInMonths.length > 0
+      ? Math.max(
+          ...agesInMonths
+        )
+      : undefined
+
+  const ageGapMonths =
+    minimumAgeMonths !==
+      undefined &&
+    maximumAgeMonths !==
+      undefined
+      ? Math.max(
+          0,
+          maximumAgeMonths -
+            minimumAgeMonths
+        )
+      : 0
+
+  const youngHeifers =
+    heifers.filter((cow) => {
+      const age =
+        calculateCowAgeInMonths(
+          cow.birthDate
+        )
+
+      return (
+        age !== undefined &&
+        age >=
+          YOUNG_HEIFER_MIN_MONTHS &&
+        age <=
+          YOUNG_HEIFER_MAX_MONTHS
+      )
+    })
+
+  const olderHeifers =
+    heifers.filter((cow) => {
+      const age =
+        calculateCowAgeInMonths(
+          cow.birthDate
+        )
+
+      return (
+        age !== undefined &&
+        age >=
+          OLDER_HEIFER_MIN_MONTHS
+      )
+    })
+
+  const pregnantHeifers =
+    heifers.filter(
+      (cow) =>
+        cow.pregnancyStatus ===
+        "pregnant"
+    )
+
+  const closeUpHeifers =
+    heifers.filter(
+      isCloseUpAnimal
+    )
+
+  const closeUpDryCows =
+    dryCows.filter(
+      isCloseUpAnimal
+    )
+
+  const farOffDryCows =
+    dryCows.filter(
+      (cow) =>
+        !isCloseUpAnimal(cow)
+    )
+
+  const hasYoungHeifers =
+    youngHeifers.length > 0
+
+  const hasOlderHeifers =
+    olderHeifers.length > 0
+
+  const hasCloseUpAnimals =
+    closeUpAnimals.length > 0
+
+  const hasWideAgeGap =
+    ageGapMonths >
+    MAX_RECOMMENDED_AGE_GAP_MONTHS
+
+  const hasYoungAndOlderHeifers =
+    hasYoungHeifers &&
+    hasOlderHeifers
+
+  const hasGrowthAndCloseUpHeifers =
+    heifers.some(
+      (cow) =>
+        !isCloseUpAnimal(cow)
+    ) &&
+    closeUpHeifers.length > 0
+
+  const hasFarOffAndCloseUpDryCows =
+    farOffDryCows.length > 0 &&
+    closeUpDryCows.length > 0
+
+  const physiologicalStageCount =
+    [
+      heifers.some(
+        (cow) =>
+          !isCloseUpAnimal(cow)
+      ),
+      dryCows.some(
+        (cow) =>
+          !isCloseUpAnimal(cow)
+      ),
+      lactatingCows.length > 0,
+      closeUpAnimals.length > 0,
+    ].filter(Boolean).length
+
+  const hasMixedPhysiologicalStages =
+    physiologicalStageCount > 1
+
+  if (
+    animalCount === 0
+  ) {
+    warnings.push(
+      "⚠️ المجموعة فارغة ولا يمكن تحليل إدارة الحيوانات"
+    )
+
+    recommendations.push(
+      "أضف حيوانات إلى المجموعة قبل إعداد عليقة جماعية"
+    )
+  }
+
+  if (hasWideAgeGap) {
+    warnings.push(
+      `⚠️ تنبيه Allotement: الفارق العمري داخل المجموعة هو ${ageGapMonths} شهرًا`
+    )
+
+    recommendations.push(
+      "قلل التباين العمري داخل المجموعة لتحسين تجانس الاستهلاك وتقليل المنافسة على المعلف"
+    )
+  }
+
+  if (
+    hasYoungAndOlderHeifers
+  ) {
+    warnings.push(
+      "⚠️ المجموعة تجمع عجلات النمو الأولي مع عجلات أكبر سنًا"
+    )
+
+    recommendations.push(
+      "افصل عجلات النمو من 8 إلى 12 شهرًا عن العجلات الأكبر سنًا"
+    )
+  }
+
+  if (
+    hasGrowthAndCloseUpHeifers
+  ) {
+    warnings.push(
+      "⚠️ المجموعة تجمع عجلات نامية مع عجلات عشار قريبة من الولادة"
+    )
+
+    recommendations.push(
+      "انقل العجلات الموجودة في آخر 30 يومًا قبل الولادة إلى مجموعة تحضير للولادة / Préparation au vêlage"
+    )
+  }
+
+  if (
+    hasFarOffAndCloseUpDryCows
+  ) {
+    warnings.push(
+      "⚠️ المجموعة تجمع أبقار الجفاف المبكر مع أبقار قريبة من الولادة"
+    )
+
+    recommendations.push(
+      "افصل مرحلة Far-off عن مرحلة Close-up لتخصيص العليقة الانتقالية"
+    )
+  }
+
+  if (
+    lactatingCows.length > 0 &&
+    (
+      heifers.length > 0 ||
+      dryCows.length > 0 ||
+      closeUpAnimals.length > 0
+    )
+  ) {
+    warnings.push(
+      "⚠️ المجموعة تجمع أبقارًا حلوبًا مع حيوانات غير حلوب"
+    )
+
+    recommendations.push(
+      "خصص مجموعات مستقلة للحلوب والجافة والعجلات والتحضير للولادة"
+    )
+  }
+
+  if (
+    pregnantHeifers.length > 0 &&
+    pregnantHeifers.some(
+      (cow) =>
+        cow.pregnancyStatus ===
+        "dry"
+    )
+  ) {
+    warnings.push(
+      "⚠️ توجد عجلة مسجلة بحالة جفاف غير دقيقة علميًا"
+    )
+
+    recommendations.push(
+      "استخدم حالة عجلة عشار / Génisse gestante بدل Tarie"
+    )
+  }
+
+  if (
+    closeUpHeifers.length > 0 &&
+    closeUpDryCows.length > 0
+  ) {
+    recommendations.push(
+      "يمكن جمع الأبقار الجافة المتأخرة والعجلات العشار في آخر شهر ضمن مجموعة تحضير للولادة عند استخدام عليقة انتقالية مناسبة"
+    )
+  }
+
+  const shouldWarn =
+    warnings.length > 0
+
+  return {
+    shouldWarn,
+
+    animalCount,
+
+    heiferCount:
+      heifers.length,
+
+    dryCowCount:
+      dryCows.length,
+
+    lactatingCowCount:
+      lactatingCows.length,
+
+    closeUpCount:
+      closeUpAnimals.length,
+
+    minimumAgeMonths,
+    maximumAgeMonths,
+    ageGapMonths,
+
+    hasYoungHeifers,
+    hasOlderHeifers,
+    hasCloseUpAnimals,
+    hasMixedPhysiologicalStages,
+
+    warnings:
+      Array.from(
+        new Set(warnings)
+      ),
+
+    recommendations:
+      Array.from(
+        new Set(
+          recommendations
+        )
+      ),
+  }
+}
+
+// ==========================================
+// توافق الحيوان مع مجموعة التحضير للولادة
+// ==========================================
+
+export function canJoinCloseUpGroup(
+  cow: Cow
+): boolean {
+  return isCloseUpAnimal(cow)
+}
+
+// ==========================================
+// توافق الحيوان مع مجموعة الأبقار الجافة
+// ==========================================
+
+export function canJoinDryCowGroup(
+  cow: Cow
+): boolean {
+  return (
+    isDryCowAnimal(cow) &&
+    !isCloseUpAnimal(cow)
+  )
+}
+
+// ==========================================
+// توافق الحيوان مع مجموعة عجلات النمو
+// ==========================================
+
+export function canJoinGrowingHeiferGroup(
+  cow: Cow
+): boolean {
+  return (
+    isHeiferAnimal(cow) &&
+    !isCloseUpAnimal(cow)
+  )
+}
+
+// ==========================================
+// الزيادة اليومية المستهدفة للعجلة
+// ==========================================
+
+function getHeiferTargetDailyGain(
+  cow: Cow
+): number {
+  const enteredDailyGain =
+    getSafeNonNegativeNumber(
+      cow.targetDailyGain
+    )
+
+  if (
+    enteredDailyGain > 0
+  ) {
+    return enteredDailyGain
+  }
+
+  const ageInMonths =
+    calculateCowAgeInMonths(
+      cow.birthDate
+    ) ?? 0
+
+  if (ageInMonths < 6) {
+    return getSafeNonNegativeNumber(
+      INRA_STANDARDS
+        .ENERGY_GROWTH
+        .TARGET_DAILY_GAIN[
+          "0-6"
+        ]
+    )
+  }
+
+  if (
+    ageInMonths < 12
+  ) {
+    return getSafeNonNegativeNumber(
+      INRA_STANDARDS
+        .ENERGY_GROWTH
+        .TARGET_DAILY_GAIN[
+          "6-12"
+        ]
+    )
+  }
+
+  return getSafeNonNegativeNumber(
+    INRA_STANDARDS
+      .ENERGY_GROWTH
+      .TARGET_DAILY_GAIN[
+        "12-24"
+      ]
+  )
+}
+
+// ==========================================
 // احتياجات الطاقة UFL/يوم
 // ==========================================
 
@@ -368,16 +1020,22 @@ export function calculateEnergyNeeds(
   const isLactating =
     isLactatingCowAnimal(cow)
 
+  const isCloseUp =
+    isCloseUpAnimal(cow)
+
   const weight =
     getSafeWeight(cow)
 
   const effectiveDaysPregnant =
-    getEffectiveDaysPregnant(cow)
+    getEffectiveDaysPregnant(
+      cow
+    )
 
   const maintenance =
     getSafeNonNegativeNumber(
       INRA_STANDARDS
-        .ENERGY_MAINTENANCE.BASE
+        .ENERGY_MAINTENANCE
+        .BASE
     ) +
     getSafeNonNegativeNumber(
       INRA_STANDARDS
@@ -394,7 +1052,9 @@ export function calculateEnergyNeeds(
     !isDryCow
   ) {
     const milkProduction =
-      getSafeMilkProduction(cow)
+      getSafeMilkProduction(
+        cow
+      )
 
     const milkFat =
       getSafeNonNegativeNumber(
@@ -435,6 +1095,24 @@ export function calculateEnergyNeeds(
     effectiveDaysPregnant !==
       undefined &&
     effectiveDaysPregnant > 190
+  ) {
+    pregnancy =
+      getSafeNonNegativeNumber(
+        INRA_STANDARDS
+          .ENERGY_PREGNANCY
+          .LAST_2_MONTHS
+      )
+  }
+
+  /*
+   * في مرحلة التحضير للولادة نحافظ على
+   * احتياج الحمل المسجل في المعايير.
+   * لا تتم إضافة معامل اصطناعي جديد حتى
+   * لا تُضاعف الاحتياجات بلا مرجع.
+   */
+  if (
+    isCloseUp &&
+    pregnancy <= 0
   ) {
     pregnancy =
       getSafeNonNegativeNumber(
@@ -487,11 +1165,16 @@ export function calculateProteinNeeds(
   const isLactating =
     isLactatingCowAnimal(cow)
 
+  const isCloseUp =
+    isCloseUpAnimal(cow)
+
   const weight =
     getSafeWeight(cow)
 
   const effectiveDaysPregnant =
-    getEffectiveDaysPregnant(cow)
+    getEffectiveDaysPregnant(
+      cow
+    )
 
   const maintenanceFactor =
     getSafeNonNegativeNumber(
@@ -545,6 +1228,18 @@ export function calculateProteinNeeds(
       )
   }
 
+  if (
+    isCloseUp &&
+    pregnancy <= 0
+  ) {
+    pregnancy =
+      getSafeNonNegativeNumber(
+        INRA_STANDARDS
+          .PROTEIN_PREGNANCY
+          .LAST_2_MONTHS
+      )
+  }
+
   const growth =
     isHeifer
       ? getSafeNonNegativeNumber(
@@ -571,9 +1266,8 @@ export function calculateProteinNeeds(
     total,
   }
 }
-
 // ==========================================
-// سعة استهلاك المادة الجافة كغ/يوم
+// سعة استهلاك المادة الجافة
 // ==========================================
 
 export function calculateIntakeCapacity(
@@ -616,6 +1310,8 @@ export function calculateIntakeCapacity(
 
   // ========================================
   // 1. العجلات
+  // تشمل العجلة العشار والمقربة
+  // دون تصنيفها كبقرة جافة
   // ========================================
 
   if (isHeiferAnimal(cow)) {
@@ -624,13 +1320,20 @@ export function calculateIntakeCapacity(
         standard.HEIFER_FACTOR
       )
 
-    const heiferIntake =
+    const baseHeiferIntake =
       weight *
       heiferFactor
 
-    return Math.max(
+    /*
+     * لا نضيف معاملًا غذائيًا اصطناعيًا
+     * للعجلة المقربة من الولادة.
+     * تبقى سعة الاستهلاك مبنية على الوزن
+     * إلى أن تتوفر قيمة مرجعية مستقلة.
+     */
+    return clampNumber(
+      baseHeiferIntake,
       0,
-      heiferIntake
+      maximumDMI
     )
   }
 
@@ -726,6 +1429,7 @@ export function calculateIntakeCapacity(
     maximumDMI
   )
 }
+
 // ==========================================
 // احتياجات المعادن
 // ==========================================
@@ -797,7 +1501,9 @@ export function calculateMineralNeeds(
   const milkProduction =
     isDryCow
       ? 0
-      : getSafeMilkProduction(cow)
+      : getSafeMilkProduction(
+          cow
+        )
 
   const calciumMaintenance =
     getSafeNonNegativeNumber(
@@ -870,11 +1576,13 @@ export function getAggregateNeeds(
 ): {
   energy: NutritionNeeds
   protein: NutritionNeeds
+
   minerals: {
     calcium: number
     phosphorus: number
     magnesium: number
   }
+
   intakeCapacity: number
 } {
   const energy: NutritionNeeds = {
@@ -915,13 +1623,19 @@ export function getAggregateNeeds(
 
   cows.forEach((cow) => {
     const cowEnergy =
-      calculateEnergyNeeds(cow)
+      calculateEnergyNeeds(
+        cow
+      )
 
     const cowProtein =
-      calculateProteinNeeds(cow)
+      calculateProteinNeeds(
+        cow
+      )
 
     const cowMinerals =
-      calculateMineralNeeds(cow)
+      calculateMineralNeeds(
+        cow
+      )
 
     energy.maintenance +=
       getSafeNonNegativeNumber(
@@ -990,7 +1704,9 @@ export function getAggregateNeeds(
 
     intakeCapacity +=
       getSafeNonNegativeNumber(
-        calculateIntakeCapacity(cow)
+        calculateIntakeCapacity(
+          cow
+        )
       )
   })
 
@@ -999,6 +1715,80 @@ export function getAggregateNeeds(
     protein,
     minerals,
     intakeCapacity,
+  }
+}
+
+// ==========================================
+// ملخص مراحل حيوانات المجموعة
+// ==========================================
+
+export function getGroupStageSummary(
+  cows: Cow[]
+): {
+  total: number
+  growingHeifers: number
+  pregnantHeifers: number
+  dryCows: number
+  lactatingCows: number
+  closeUpAnimals: number
+} {
+  const safeCows =
+    Array.isArray(cows)
+      ? cows
+      : []
+
+  let growingHeifers = 0
+  let pregnantHeifers = 0
+  let dryCows = 0
+  let lactatingCows = 0
+  let closeUpAnimals = 0
+
+  safeCows.forEach((cow) => {
+    if (
+      isCloseUpAnimal(cow)
+    ) {
+      closeUpAnimals += 1
+      return
+    }
+
+    if (
+      isHeiferAnimal(cow)
+    ) {
+      if (
+        cow.pregnancyStatus ===
+        "pregnant"
+      ) {
+        pregnantHeifers += 1
+      } else {
+        growingHeifers += 1
+      }
+
+      return
+    }
+
+    if (
+      isDryCowAnimal(cow)
+    ) {
+      dryCows += 1
+      return
+    }
+
+    if (
+      isLactatingCowAnimal(cow)
+    ) {
+      lactatingCows += 1
+    }
+  })
+
+  return {
+    total:
+      safeCows.length,
+
+    growingHeifers,
+    pregnantHeifers,
+    dryCows,
+    lactatingCows,
+    closeUpAnimals,
   }
 }
 
@@ -1049,14 +1839,16 @@ export function calculateDietFillValue(
         ingredient.type ===
         "concentrate"
       ) {
-        fallbackFillValue = 0.85
+        fallbackFillValue =
+          0.85
       } else if (
         ingredient.type ===
           "mineral" ||
         ingredient.type ===
           "supplement"
       ) {
-        fallbackFillValue = 0.05
+        fallbackFillValue =
+          0.05
       }
 
       const fillValue =
@@ -1068,7 +1860,8 @@ export function calculateDietFillValue(
           )
         )
 
-      totalDryMatter += quantity
+      totalDryMatter +=
+        quantity
 
       totalFillUnits +=
         quantity *
@@ -1076,7 +1869,9 @@ export function calculateDietFillValue(
     }
   )
 
-  if (totalDryMatter <= 0) {
+  if (
+    totalDryMatter <= 0
+  ) {
     return 1
   }
 
@@ -1198,7 +1993,6 @@ export function calculateRationCost(
     0
   )
 }
-
 // ==========================================
 // التحقق من توازن العليقة
 // ==========================================
@@ -1342,6 +2136,18 @@ export function validateRation(
         100
       : 0
 
+  const energyDensity =
+    totalDM > 0
+      ? totalUFL /
+        totalDM
+      : 0
+
+  const proteinDensity =
+    totalDM > 0
+      ? totalPDI /
+        totalDM
+      : 0
+
   const {
     energy: energyNeeds,
     protein: proteinNeeds,
@@ -1361,6 +2167,66 @@ export function validateRation(
     safeComponents,
     safeFeedLibrary
   )
+
+  // ========================================
+  // تحليل إدارة المجموعة Allotement
+  // ========================================
+
+  const allotmentAnalysis =
+    analyzeGroupAllotment(
+      safeTargetCows
+    )
+
+  /*
+   * نعرض تحذيرات Allotement فقط
+   * عند تحليل مجموعة حقيقية.
+   * الحيوان الفردي لا يحتاج تنبيه
+   * بخصوص تجانس المجموعة.
+   */
+  if (
+    safeTargetCows.length > 1
+  ) {
+    warnings.push(
+      ...allotmentAnalysis.warnings
+    )
+
+    recommendations.push(
+      ...allotmentAnalysis
+        .recommendations
+    )
+  }
+
+  const closeUpAnimals =
+    safeTargetCows.filter(
+      isCloseUpAnimal
+    )
+
+  const nonCloseUpAnimals =
+    safeTargetCows.filter(
+      (cow) =>
+        !isCloseUpAnimal(cow)
+    )
+
+  const hasMixedCloseUpGroup =
+    closeUpAnimals.length > 0 &&
+    nonCloseUpAnimals.length > 0
+
+  if (
+    safeTargetCows.length > 1 &&
+    hasMixedCloseUpGroup
+  ) {
+    warnings.push(
+      "⚠️ المجموعة تجمع حيوانات في مرحلة التحضير للولادة مع حيوانات خارج المرحلة الانتقالية"
+    )
+
+    recommendations.push(
+      "خصص مجموعة تحضير للولادة / Préparation au vêlage للأبقار الجافة المتأخرة والعجلات العشار في آخر 30 يومًا"
+    )
+  }
+
+  // ========================================
+  // التحقق من بيانات الهدف والعليقة
+  // ========================================
 
   if (
     safeTargetCows.length === 0
@@ -1394,7 +2260,8 @@ export function validateRation(
   ) {
     if (
       totalDM >
-      actualIntakeCapacity * 1.1
+      actualIntakeCapacity *
+        1.1
     ) {
       const excessPercent =
         (
@@ -1421,7 +2288,8 @@ export function validateRation(
       )
     } else if (
       totalDM <
-      actualIntakeCapacity * 0.85
+      actualIntakeCapacity *
+        0.85
     ) {
       const unusedCapacity =
         actualIntakeCapacity -
@@ -1638,8 +2506,7 @@ export function validateRation(
       )
     }
   }
-
-  // ========================================
+// ========================================
   // الكالسيوم والفوسفور
   // ========================================
 
@@ -1689,7 +2556,15 @@ export function validateRation(
     warnings.push(
       `⚠️ فائض في الكالسيوم ${calciumBalance.toFixed(
         1
-      )}%`
+      )}% (${totalCalcium.toFixed(
+        1
+      )} مقابل ${mineralNeeds.calcium.toFixed(
+        1
+      )} g)`
+    )
+
+    recommendations.push(
+      "راجع مصادر الكالسيوم المرتفعة قبل إضافة مكمل معدني جديد"
     )
   }
 
@@ -1715,7 +2590,15 @@ export function validateRation(
     warnings.push(
       `⚠️ فائض في الفوسفور ${phosphorusBalance.toFixed(
         1
-      )}%`
+      )}% (${totalPhosphorus.toFixed(
+        1
+      )} مقابل ${mineralNeeds.phosphorus.toFixed(
+        1
+      )} g)`
+    )
+
+    recommendations.push(
+      "راجع مصادر الفوسفور المرتفعة لتجنب التكلفة والإفراز المعدني الزائد"
     )
   }
 
@@ -1768,8 +2651,35 @@ export function validateRation(
       )} مقابل المثلى ${optimalCaToP})`
     )
 
+    if (
+      calciumToPhosphorus <
+      minimumCaToP
+    ) {
+      recommendations.push(
+        "ارفع الكالسيوم أو خفّض مصادر الفوسفور للوصول إلى نسبة Ca:P متوازنة"
+      )
+    } else {
+      recommendations.push(
+        "راجع مصادر الكالسيوم المرتفعة أو مقدار الفوسفور قبل تعديل المكمل المعدني"
+      )
+    }
+  }
+
+  // ========================================
+  // تنبيه خاص بمجموعة التحضير للولادة
+  // ========================================
+
+  const targetContainsOnlyCloseUpAnimals =
+    safeTargetCows.length > 0 &&
+    safeTargetCows.every(
+      isCloseUpAnimal
+    )
+
+  if (
+    targetContainsOnlyCloseUpAnimals
+  ) {
     recommendations.push(
-      "اضبط مصادر الكالسيوم والفوسفور للوصول إلى نسبة متوازنة"
+      "هذه مجموعة تحضير للولادة / Préparation au vêlage: استخدم عليقة انتقالية مناسبة وراجع توازن المعادن بعناية"
     )
   }
 
@@ -1780,9 +2690,11 @@ export function validateRation(
   const intakeIsBalanced =
     actualIntakeCapacity > 0 &&
     totalDM >=
-      actualIntakeCapacity * 0.85 &&
+      actualIntakeCapacity *
+        0.85 &&
     totalDM <=
-      actualIntakeCapacity * 1.1
+      actualIntakeCapacity *
+        1.1
 
   const energyIsBalanced =
     energyNeeds.total > 0 &&
@@ -1796,8 +2708,10 @@ export function validateRation(
 
   const fiberIsBalanced =
     totalDM > 0 &&
-    ndfPercent >= minimumNDF &&
-    ndfPercent <= maximumNDF &&
+    ndfPercent >=
+      minimumNDF &&
+    ndfPercent <=
+      maximumNDF &&
     foragePercent >=
       minimumForage
 
@@ -1806,6 +2720,11 @@ export function validateRation(
     phosphorusBalance >= -10 &&
     !hasInvalidMineralRatio
 
+  const allotmentIsAcceptable =
+    safeTargetCows.length <= 1 ||
+    !allotmentAnalysis
+      .hasMixedPhysiologicalStages
+
   const isBalanced =
     safeTargetCows.length > 0 &&
     totalDM > 0 &&
@@ -1813,16 +2732,73 @@ export function validateRation(
     energyIsBalanced &&
     proteinIsBalanced &&
     fiberIsBalanced &&
-    mineralsAreBalanced
+    mineralsAreBalanced &&
+    allotmentIsAcceptable
+
+  // ========================================
+  // متوسط الرأس الواحد
+  // ========================================
+
+  const headCount =
+    safeTargetCows.length
+
+  const safeHeadCount =
+    Math.max(
+      1,
+      headCount
+    )
+
+  const averagePerHead = {
+    dryMatter:
+      totalDM /
+      safeHeadCount,
+
+    energy:
+      totalUFL /
+      safeHeadCount,
+
+    protein:
+      totalPDI /
+      safeHeadCount,
+
+    calcium:
+      totalCalcium /
+      safeHeadCount,
+
+    phosphorus:
+      totalPhosphorus /
+      safeHeadCount,
+
+    intakeCapacity:
+      actualIntakeCapacity /
+      safeHeadCount,
+
+    rationCost:
+      calculateRationCost(
+        safeComponents,
+        safeFeedLibrary
+      ) /
+      safeHeadCount,
+  }
+
+  // ========================================
+  // نتيجة التحليل
+  // ========================================
 
   return {
     totalDM,
     totalUFL,
     totalPDI,
-    totalNDF: ndfPercent,
+
+    totalNDF:
+      ndfPercent,
+
     totalCalcium,
     totalPhosphorus,
     foragePercent,
+
+    energyDensity,
+    proteinDensity,
 
     energyNeeds,
     proteinNeeds,
@@ -1841,6 +2817,13 @@ export function validateRation(
     phosphorusBalance,
     calciumToPhosphorus,
 
+    headCount,
+    averagePerHead,
+
+    allotmentAnalysis,
+
+    targetContainsOnlyCloseUpAnimals,
+
     rationCost:
       calculateRationCost(
         safeComponents,
@@ -1851,7 +2834,9 @@ export function validateRation(
 
     warnings:
       Array.from(
-        new Set(warnings)
+        new Set(
+          warnings
+        )
       ),
 
     recommendations:
@@ -1862,6 +2847,7 @@ export function validateRation(
       ),
   }
 }
+
 // ==========================================
 // تحسين العليقة حسب نوع الحيوان
 // ==========================================
@@ -1937,6 +2923,31 @@ export function optimizeRation(
       isLactatingCowAnimal
     )
 
+  const allCloseUpAnimals =
+    safeTargetCows.every(
+      isCloseUpAnimal
+    )
+
+  const groupHasMixedStages =
+    analyzeGroupAllotment(
+      safeTargetCows
+    ).hasMixedPhysiologicalStages
+
+  /*
+   * لا ننشئ عليقة تلقائية واحدة لمجموعة
+   * تحتوي مراحل فسيولوجية مختلفة.
+   * مجموعة التحضير للولادة مستثناة لأن
+   * الأبقار الجافة المتأخرة والعجلات
+   * العشار المقربة تشترك في المرحلة.
+   */
+  if (
+    safeTargetCows.length > 1 &&
+    groupHasMixedStages &&
+    !allCloseUpAnimals
+  ) {
+    return []
+  }
+
   const optimized:
     RationComponent[] = []
 
@@ -1949,7 +2960,8 @@ export function optimizeRation(
   ): FeedIngredient | undefined =>
     availableFeeds.find(
       (feed) =>
-        feed.id === ingredientId
+        feed.id ===
+        ingredientId
     )
 
   const getUsedQuantity = (
@@ -1962,7 +2974,10 @@ export function optimizeRation(
           ingredientId
       )
       .reduce(
-        (total, component) =>
+        (
+          total,
+          component
+        ) =>
           total +
           getSafeNonNegativeNumber(
             component.quantity
@@ -2003,7 +3018,9 @@ export function optimizeRation(
       )
 
     if (
-      !Number.isFinite(quantity) ||
+      !Number.isFinite(
+        quantity
+      ) ||
       quantity <= 0
     ) {
       return 0
@@ -2023,6 +3040,7 @@ export function optimizeRation(
       optimized.push({
         ingredientId:
           ingredient.id,
+
         quantity,
       })
     }
@@ -2030,79 +3048,81 @@ export function optimizeRation(
     return quantity
   }
 
-  const calculateTotals = () =>
-    optimized.reduce(
-      (
-        totals,
-        component
-      ) => {
-        const ingredient =
-          getIngredient(
-            component.ingredientId
-          )
+  const calculateTotals =
+    () =>
+      optimized.reduce(
+        (
+          totals,
+          component
+        ) => {
+          const ingredient =
+            getIngredient(
+              component.ingredientId
+            )
 
-        if (!ingredient) {
+          if (!ingredient) {
+            return totals
+          }
+
+          const quantity =
+            getSafeNonNegativeNumber(
+              component.quantity
+            )
+
+          totals.dryMatter +=
+            quantity
+
+          totals.energy +=
+            quantity *
+            getSafeNonNegativeNumber(
+              ingredient.ufl
+            )
+
+          totals.protein +=
+            quantity *
+            getSafeNonNegativeNumber(
+              ingredient
+                .digestibleProtein
+            )
+
+          totals.calcium +=
+            quantity *
+            getSafeNonNegativeNumber(
+              ingredient.calcium
+            )
+
+          totals.phosphorus +=
+            quantity *
+            getSafeNonNegativeNumber(
+              ingredient.phosphorus
+            )
+
+          totals.magnesium +=
+            quantity *
+            getSafeNonNegativeNumber(
+              ingredient.magnesium
+            )
+
+          if (
+            ingredient.type ===
+            "forage"
+          ) {
+            totals.forage +=
+              quantity
+          }
+
           return totals
+        },
+        {
+          dryMatter: 0,
+          energy: 0,
+          protein: 0,
+          calcium: 0,
+          phosphorus: 0,
+          magnesium: 0,
+          forage: 0,
         }
-
-        const quantity =
-          getSafeNonNegativeNumber(
-            component.quantity
-          )
-
-        totals.dryMatter +=
-          quantity
-
-        totals.energy +=
-          quantity *
-          getSafeNonNegativeNumber(
-            ingredient.ufl
-          )
-
-        totals.protein +=
-          quantity *
-          getSafeNonNegativeNumber(
-            ingredient
-              .digestibleProtein
-          )
-
-        totals.calcium +=
-          quantity *
-          getSafeNonNegativeNumber(
-            ingredient.calcium
-          )
-
-        totals.phosphorus +=
-          quantity *
-          getSafeNonNegativeNumber(
-            ingredient.phosphorus
-          )
-
-        totals.magnesium +=
-          quantity *
-          getSafeNonNegativeNumber(
-            ingredient.magnesium
-          )
-
-        if (
-          ingredient.type ===
-          "forage"
-        ) {
-          totals.forage += quantity
-        }
-
-        return totals
-      },
-      {
-        dryMatter: 0,
-        energy: 0,
-        protein: 0,
-        calcium: 0,
-        phosphorus: 0,
-        magnesium: 0,
-        forage: 0,
-      }
-    )
+      )
 
   const getPriceDenominator = (
     feed: FeedIngredient
@@ -2119,7 +3139,8 @@ export function optimizeRation(
     feed: FeedIngredient
   ): number => {
     const fallback =
-      feed.type === "forage"
+      feed.type ===
+      "forage"
         ? 1
         : feed.type ===
             "concentrate"
@@ -2134,8 +3155,7 @@ export function optimizeRation(
       )
     )
   }
-
-  // ========================================
+// ========================================
   // تحديد نسب العليقة حسب نوع الهدف
   // ========================================
 
@@ -2143,7 +3163,17 @@ export function optimizeRation(
   let proteinShareLimit = 0.2
   let energyShareLimit = 0.15
 
-  if (allHeifers) {
+  if (allCloseUpAnimals) {
+    /*
+     * مجموعة التحضير للولادة قد تضم
+     * أبقارًا جافة متأخرة وعجلات عشار.
+     * هذه القيم حدود برمجية محافظة
+     * وليست بديلًا عن مراجعة المختص.
+     */
+    forageShare = 0.7
+    proteinShareLimit = 0.17
+    energyShareLimit = 0.13
+  } else if (allHeifers) {
     forageShare = 0.7
     proteinShareLimit = 0.2
     energyShareLimit = 0.1
@@ -2159,9 +3189,6 @@ export function optimizeRation(
     energyShareLimit = 0.2
   }
 
-  // المجموعة المختلطة تستخدم
-  // النسب الافتراضية الآمنة
-
   // ========================================
   // اختيار العلف الخشن الأساسي
   // ========================================
@@ -2170,13 +3197,17 @@ export function optimizeRation(
     availableFeeds
       .filter(
         (feed) =>
-          feed.type === "forage" &&
+          feed.type ===
+            "forage" &&
           getSafeNonNegativeNumber(
             feed.ufl
           ) > 0
       )
       .sort(
-        (first, second) => {
+        (
+          first,
+          second
+        ) => {
           const firstScore =
             (
               getSafeNonNegativeNumber(
@@ -2185,7 +3216,9 @@ export function optimizeRation(
               100
             ) /
             (
-              getFillValue(first) *
+              getFillValue(
+                first
+              ) *
               getPriceDenominator(
                 first
               )
@@ -2199,7 +3232,9 @@ export function optimizeRation(
               100
             ) /
             (
-              getFillValue(second) *
+              getFillValue(
+                second
+              ) *
               getPriceDenominator(
                 second
               )
@@ -2282,7 +3317,10 @@ export function optimizeRation(
             ) > 0
         )
         .sort(
-          (first, second) => {
+          (
+            first,
+            second
+          ) => {
             const firstScore =
               getSafeNonNegativeNumber(
                 first.digestibleProtein
@@ -2374,7 +3412,10 @@ export function optimizeRation(
             ) > 0
         )
         .sort(
-          (first, second) => {
+          (
+            first,
+            second
+          ) => {
             const firstScore =
               getSafeNonNegativeNumber(
                 first.ufl
@@ -2402,7 +3443,7 @@ export function optimizeRation(
       energySources[0]
 
     if (energySource) {
-      const energyDensity =
+      const sourceEnergyDensity =
         getSafeNonNegativeNumber(
           energySource.ufl
         )
@@ -2415,9 +3456,9 @@ export function optimizeRation(
         )
 
       const requiredQuantity =
-        energyDensity > 0
+        sourceEnergyDensity > 0
           ? energyDeficit /
-            energyDensity
+            sourceEnergyDensity
           : 0
 
       const maximumQuantity =
@@ -2466,7 +3507,8 @@ export function optimizeRation(
   const mineralFeeds =
     availableFeeds.filter(
       (feed) =>
-        feed.type === "mineral"
+        feed.type ===
+        "mineral"
     )
 
   if (
@@ -2518,13 +3560,18 @@ export function optimizeRation(
         phosphorusContribution +
         magnesiumContribution
       ) /
-      getPriceDenominator(feed)
+      getPriceDenominator(
+        feed
+      )
     }
 
     const selectedMineral =
       [...mineralFeeds]
         .sort(
-          (first, second) =>
+          (
+            first,
+            second
+          ) =>
             getMineralScore(
               second
             ) -
@@ -2534,37 +3581,40 @@ export function optimizeRation(
         )[0]
 
     if (selectedMineral) {
-      const calciumQuantity =
-        calciumDeficit > 0 &&
+      const selectedCalcium =
         getSafeNonNegativeNumber(
           selectedMineral.calcium
-        ) > 0
+        )
+
+      const selectedPhosphorus =
+        getSafeNonNegativeNumber(
+          selectedMineral.phosphorus
+        )
+
+      const selectedMagnesium =
+        getSafeNonNegativeNumber(
+          selectedMineral.magnesium
+        )
+
+      const calciumQuantity =
+        calciumDeficit > 0 &&
+        selectedCalcium > 0
           ? calciumDeficit /
-            getSafeNonNegativeNumber(
-              selectedMineral.calcium
-            )
+            selectedCalcium
           : 0
 
       const phosphorusQuantity =
         phosphorusDeficit > 0 &&
-        getSafeNonNegativeNumber(
-          selectedMineral.phosphorus
-        ) > 0
+        selectedPhosphorus > 0
           ? phosphorusDeficit /
-            getSafeNonNegativeNumber(
-              selectedMineral.phosphorus
-            )
+            selectedPhosphorus
           : 0
 
       const magnesiumQuantity =
         magnesiumDeficit > 0 &&
-        getSafeNonNegativeNumber(
-          selectedMineral.magnesium
-        ) > 0
+        selectedMagnesium > 0
           ? magnesiumDeficit /
-            getSafeNonNegativeNumber(
-              selectedMineral.magnesium
-            )
+            selectedMagnesium
           : 0
 
       const requiredMineralQuantity =
@@ -2633,7 +3683,10 @@ export function optimizeRation(
 
   const safeMaximumCost =
     Number.isFinite(maxCost)
-      ? Math.max(0, maxCost)
+      ? Math.max(
+          0,
+          maxCost
+        )
       : Infinity
 
   if (
@@ -2676,7 +3729,10 @@ export function optimizeRation(
     }
   }
 
-  // الاحتفاظ بالمكونات الصحيحة فقط
+  // ========================================
+  // الاحتفاظ بالمكونات الصحيحة
+  // ========================================
+
   return optimized
     .filter(
       (component) =>
@@ -2688,6 +3744,7 @@ export function optimizeRation(
     .map(
       (component) => ({
         ...component,
+
         quantity:
           Math.round(
             component.quantity *
@@ -2737,7 +3794,9 @@ export function predictMilkProduction(
   rationQuality: number
 ): number {
   if (
-    !isLactatingCowAnimal(cow)
+    !isLactatingCowAnimal(
+      cow
+    )
   ) {
     return 0
   }
@@ -2751,9 +3810,14 @@ export function predictMilkProduction(
       )
     )
 
-  const curveCoefficientA = 15
-  const curveCoefficientB = 0.2
-  const curveCoefficientC = 0.004
+  const curveCoefficientA =
+    15
+
+  const curveCoefficientB =
+    0.2
+
+  const curveCoefficientC =
+    0.004
 
   const woodCurve =
     curveCoefficientA *
@@ -2835,7 +3899,9 @@ export function predictMilkProduction(
     lactationCorrection
 
   if (
-    !Number.isFinite(prediction)
+    !Number.isFinite(
+      prediction
+    )
   ) {
     return 0
   }
@@ -2853,7 +3919,9 @@ export function calculateCalfAgeInDays(
   birthDate: string
 ): number {
   const birth =
-    parseLocalDate(birthDate)
+    parseLocalDate(
+      birthDate
+    )
 
   if (!birth) {
     return 0
@@ -2945,7 +4013,9 @@ export function getTargetWeightByBreed(
 
   const breedFactor =
     getSafeNonNegativeNumber(
-      breedFactors[breed],
+      breedFactors[
+        breed
+      ],
       1
     )
 
@@ -3020,6 +4090,7 @@ export function calculateCalfEnergyNeeds(
   return {
     maintenance,
     growth,
+
     total:
       maintenance +
       growth,
@@ -3083,6 +4154,7 @@ export function calculateCalfProteinNeeds(
   return {
     maintenance,
     growth,
+
     total:
       maintenance +
       growth,
@@ -3101,11 +4173,13 @@ export function calculateCalfMineralNeeds(
     phosphorus: number
     magnesium: number
   }
+
   growth: {
     calcium: number
     phosphorus: number
     magnesium: number
   }
+
   total: {
     calcium: number
     phosphorus: number
@@ -3162,7 +4236,8 @@ export function calculateCalfMineralNeeds(
       ? 0
       : getSafeNonNegativeNumber(
           standard.MINERALS
-            .CALCIUM.GROWTH
+            .CALCIUM
+            .GROWTH
         ) *
         targetDailyGain
 
@@ -3177,20 +4252,23 @@ export function calculateCalfMineralNeeds(
   const growthPhosphorus =
     getSafeNonNegativeNumber(
       standard.MINERALS
-        .PHOSPHORUS.GROWTH
+        .PHOSPHORUS
+        .GROWTH
     ) *
     targetDailyGain
 
   const maintenanceMagnesium =
     getSafeNonNegativeNumber(
       standard.MINERALS
-        .MAGNESIUM.BASE
+        .MAGNESIUM
+        .BASE
     )
 
   const growthMagnesium =
     getSafeNonNegativeNumber(
       standard.MINERALS
-        .MAGNESIUM.GROWTH
+        .MAGNESIUM
+        .GROWTH
     ) *
     targetDailyGain
 
@@ -3256,7 +4334,8 @@ export function calculateCalfIntakeCapacity(
 
   const dryMatterFactor =
     getSafeNonNegativeNumber(
-      standard.INTAKE.DM_FACTOR
+      standard.INTAKE
+        .DM_FACTOR
     )
 
   const estimatedIntake =
@@ -3285,7 +4364,10 @@ export function calculateCurrentADG(
   calf: Calf
 ): number {
   const validHistory =
-    (calf.weightHistory ?? [])
+    (
+      calf.weightHistory ??
+      []
+    )
       .filter((record) => {
         const recordDate =
           parseLocalDate(
@@ -3301,7 +4383,10 @@ export function calculateCurrentADG(
         )
       })
       .sort(
-        (first, second) => {
+        (
+          first,
+          second
+        ) => {
           const firstDate =
             parseLocalDate(
               first.date
@@ -3337,7 +4422,8 @@ export function calculateCurrentADG(
 
   const lastRecord =
     validHistory[
-      validHistory.length - 1
+      validHistory.length -
+        1
     ]
 
   const firstDate =
@@ -3384,7 +4470,6 @@ export function calculateCurrentADG(
     ? averageDailyGain
     : 0
 }
-
 // ==========================================
 // تحليل نمو العجل
 // ==========================================
@@ -3418,7 +4503,9 @@ export function analyzeCalfGrowth(
     )
 
   const currentADG =
-    calculateCurrentADG(calf)
+    calculateCurrentADG(
+      calf
+    )
 
   const targetADG =
     getSafeNonNegativeNumber(
@@ -3470,6 +4557,7 @@ export function analyzeCalfGrowth(
     alerts.push({
       type: "critical",
       category: "growth",
+
       message:
         `Perte de poids détectée: ${currentADG.toFixed(
           2
@@ -3483,11 +4571,13 @@ export function analyzeCalfGrowth(
     currentADG > 0 &&
     targetADG > 0 &&
     currentADG <
-      targetADG * 0.8
+      targetADG *
+        0.8
   ) {
     alerts.push({
       type: "warning",
       category: "growth",
+
       message:
         `Taux de croissance faible: ${currentADG.toFixed(
           2
@@ -3504,11 +4594,13 @@ export function analyzeCalfGrowth(
   if (
     expectedWeight > 0 &&
     currentWeight <
-      expectedWeight * 0.95
+      expectedWeight *
+        0.95
   ) {
     alerts.push({
       type: "warning",
       category: "weight",
+
       message:
         `Poids inférieur à l'attendu: ${currentWeight.toFixed(
           1
@@ -3523,7 +4615,10 @@ export function analyzeCalfGrowth(
   }
 
   const validWeightHistory =
-    (calf.weightHistory ?? [])
+    (
+      calf.weightHistory ??
+      []
+    )
       .filter((record) => {
         const recordDate =
           parseLocalDate(
@@ -3539,7 +4634,10 @@ export function analyzeCalfGrowth(
         )
       })
       .sort(
-        (first, second) => {
+        (
+          first,
+          second
+        ) => {
           const firstDate =
             parseLocalDate(
               first.date
@@ -3590,6 +4688,7 @@ export function analyzeCalfGrowth(
     alerts.push({
       type: "info",
       category: "weight",
+
       message:
         "Pas de pesée récente enregistrée (> 7 jours)",
     })
@@ -3637,11 +4736,13 @@ export function analyzeCalfGrowth(
 
       calcium:
         mineralNeeds
-          .maintenance.calcium,
+          .maintenance
+          .calcium,
 
       phosphorus:
         mineralNeeds
-          .maintenance.phosphorus,
+          .maintenance
+          .phosphorus,
     },
 
     growth: {
@@ -3653,11 +4754,13 @@ export function analyzeCalfGrowth(
 
       calcium:
         mineralNeeds
-          .growth.calcium,
+          .growth
+          .calcium,
 
       phosphorus:
         mineralNeeds
-          .growth.phosphorus,
+          .growth
+          .phosphorus,
     },
 
     totals: {
@@ -3669,11 +4772,13 @@ export function analyzeCalfGrowth(
 
       calcium:
         mineralNeeds
-          .total.calcium,
+          .total
+          .calcium,
 
       phosphorus:
         mineralNeeds
-          .total.phosphorus,
+          .total
+          .phosphorus,
 
       estimatedDMI:
         intakeCapacity,
@@ -3790,7 +4895,9 @@ export function validateCalfData(
   }
 
   return Array.from(
-    new Set(errors)
+    new Set(
+      errors
+    )
   )
 }
 
@@ -3802,16 +4909,21 @@ export function getNutritionStandardLabel(
   standard: NutritionStandard
 ): string {
   if (
-    standard === "INRA2018"
+    standard ===
+    "INRA2018"
   ) {
     return "INRA 2018"
   }
 
   if (
-    standard === "NRC2001"
+    standard ===
+    "NRC2001"
   ) {
     return "NRC 2001"
   }
 
-  return String(standard)
+  return String(
+    standard
+  )
 }
+
