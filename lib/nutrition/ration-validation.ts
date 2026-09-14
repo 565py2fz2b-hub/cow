@@ -1,1 +1,865 @@
-export { validateRation } from "./_calculations"
+import type { Cow, FeedIngredient, RationComponent } from "@/types"
+
+import { INRA_STANDARDS } from "@/data/nutrition"
+
+import { getSafeNumber, getSafeNonNegativeNumber, clampNumber } from "./numeric"
+import { isCloseUpAnimal } from "./animal-classification"
+import { getAggregateNeeds } from "./aggregate-needs"
+import { analyzeGroupAllotment } from "./group-allotment"
+import { calculateActualIntakeCapacity, calculateRationCost } from "./ration-totals"
+import type { RationValidationResult } from "./types"
+
+// ==========================================
+// التحقق من توازن العليقة
+// ==========================================
+
+export function validateRation(
+  targetCows: Cow[],
+  components: RationComponent[],
+  feedLibrary: FeedIngredient[]
+): RationValidationResult {
+  const warnings: string[] = []
+  const recommendations: string[] = []
+
+  const safeTargetCows =
+    Array.isArray(targetCows)
+      ? targetCows
+      : []
+
+  const safeComponents =
+    Array.isArray(components)
+      ? components
+      : []
+
+  const safeFeedLibrary =
+    Array.isArray(feedLibrary)
+      ? feedLibrary
+      : []
+
+  let totalDM = 0
+  let totalUFL = 0
+  let totalPDI = 0
+  let totalNDFKg = 0
+  let totalCalcium = 0
+  let totalPhosphorus = 0
+  let forageDryMatter = 0
+
+  safeComponents.forEach(
+    (component) => {
+      const ingredient =
+        safeFeedLibrary.find(
+          (feed) =>
+            feed.id ===
+            component.ingredientId
+        )
+
+      if (!ingredient) {
+        warnings.push(
+          `⚠️ مكوّن غير موجود في مكتبة الأعلاف: ${component.ingredientId}`
+        )
+
+        return
+      }
+
+      const quantity =
+        getSafeNonNegativeNumber(
+          component.quantity
+        )
+
+      if (quantity <= 0) {
+        return
+      }
+
+      const ufl =
+        getSafeNonNegativeNumber(
+          ingredient.ufl
+        )
+
+      const digestibleProtein =
+        getSafeNonNegativeNumber(
+          ingredient.digestibleProtein
+        )
+
+      const ndfPercent =
+        clampNumber(
+          getSafeNonNegativeNumber(
+            ingredient.ndf
+          ),
+          0,
+          100
+        )
+
+      const calcium =
+        getSafeNonNegativeNumber(
+          ingredient.calcium
+        )
+
+      const phosphorus =
+        getSafeNonNegativeNumber(
+          ingredient.phosphorus
+        )
+
+      totalDM += quantity
+
+      totalUFL +=
+        quantity *
+        ufl
+
+      totalPDI +=
+        quantity *
+        digestibleProtein
+
+      totalNDFKg +=
+        quantity *
+        (
+          ndfPercent /
+          100
+        )
+
+      totalCalcium +=
+        quantity *
+        calcium
+
+      totalPhosphorus +=
+        quantity *
+        phosphorus
+
+      if (
+        ingredient.type ===
+        "forage"
+      ) {
+        forageDryMatter +=
+          quantity
+      }
+    }
+  )
+
+  const foragePercent =
+    totalDM > 0
+      ? (
+          forageDryMatter /
+          totalDM
+        ) *
+        100
+      : 0
+
+  const ndfPercent =
+    totalDM > 0
+      ? (
+          totalNDFKg /
+          totalDM
+        ) *
+        100
+      : 0
+
+  const energyDensity =
+    totalDM > 0
+      ? totalUFL /
+        totalDM
+      : 0
+
+  const proteinDensity =
+    totalDM > 0
+      ? totalPDI /
+        totalDM
+      : 0
+
+  const {
+    energy: energyNeeds,
+    protein: proteinNeeds,
+    minerals: mineralNeeds,
+    intakeCapacity:
+      theoreticalIntakeCapacity,
+  } = getAggregateNeeds(
+    safeTargetCows
+  )
+
+  const {
+    actualCapacityKg:
+      actualIntakeCapacity,
+    dietFillValue,
+  } = calculateActualIntakeCapacity(
+    theoreticalIntakeCapacity,
+    safeComponents,
+    safeFeedLibrary
+  )
+
+  // ========================================
+  // تحليل إدارة المجموعة Allotement
+  // ========================================
+
+  const allotmentAnalysis =
+    analyzeGroupAllotment(
+      safeTargetCows
+    )
+
+  /*
+   * نعرض تحذيرات Allotement فقط
+   * عند تحليل مجموعة حقيقية.
+   * الحيوان الفردي لا يحتاج تنبيه
+   * بخصوص تجانس المجموعة.
+   */
+  if (
+    safeTargetCows.length > 1
+  ) {
+    warnings.push(
+      ...allotmentAnalysis.warnings
+    )
+
+    recommendations.push(
+      ...allotmentAnalysis
+        .recommendations
+    )
+  }
+
+  const closeUpAnimals =
+    safeTargetCows.filter(
+      isCloseUpAnimal
+    )
+
+  const nonCloseUpAnimals =
+    safeTargetCows.filter(
+      (cow) =>
+        !isCloseUpAnimal(cow)
+    )
+
+  const hasMixedCloseUpGroup =
+    closeUpAnimals.length > 0 &&
+    nonCloseUpAnimals.length > 0
+
+  if (
+    safeTargetCows.length > 1 &&
+    hasMixedCloseUpGroup
+  ) {
+    warnings.push(
+      "⚠️ المجموعة تجمع حيوانات في مرحلة التحضير للولادة مع حيوانات خارج المرحلة الانتقالية"
+    )
+
+    recommendations.push(
+      "خصص مجموعة تحضير للولادة / Préparation au vêlage للأبقار الجافة المتأخرة والعجلات العشار في آخر 30 يومًا"
+    )
+  }
+
+  // ========================================
+  // التحقق من بيانات الهدف والعليقة
+  // ========================================
+
+  if (
+    safeTargetCows.length === 0
+  ) {
+    warnings.push(
+      "⚠️ لم يتم اختيار أي حيوان أو مجموعة"
+    )
+
+    recommendations.push(
+      "اختر حيوانًا أو مجموعة قبل تحليل العليقة"
+    )
+  }
+
+  if (totalDM <= 0) {
+    warnings.push(
+      "⚠️ العليقة فارغة أو جميع الكميات تساوي صفرًا"
+    )
+
+    recommendations.push(
+      "أضف مكونات بكميات مادة جافة أكبر من صفر"
+    )
+  }
+
+  // ========================================
+  // فحص سعة الاستهلاك
+  // ========================================
+
+  if (
+    totalDM > 0 &&
+    actualIntakeCapacity > 0
+  ) {
+    if (
+      totalDM >
+      actualIntakeCapacity *
+        1.1
+    ) {
+      const excessPercent =
+        (
+          (
+            totalDM -
+            actualIntakeCapacity
+          ) /
+          actualIntakeCapacity
+        ) *
+        100
+
+      warnings.push(
+        `⚠️ العليقة تتجاوز سعة الاستهلاك بنسبة ${excessPercent.toFixed(
+          1
+        )}% (${totalDM.toFixed(
+          1
+        )} مقابل ${actualIntakeCapacity.toFixed(
+          1
+        )} كغ MS)`
+      )
+
+      recommendations.push(
+        "قلل الأعلاف مرتفعة الإشغال أو ارفع الكثافة الغذائية تدريجيًا"
+      )
+    } else if (
+      totalDM <
+      actualIntakeCapacity *
+        0.85
+    ) {
+      const unusedCapacity =
+        actualIntakeCapacity -
+        totalDM
+
+      warnings.push(
+        `⚠️ سعة استهلاك غير مستغلة: ${unusedCapacity.toFixed(
+          1
+        )} كغ MS تقريبًا`
+      )
+
+      recommendations.push(
+        "راجع كميات العليقة لاستغلال سعة الاستهلاك دون تجاوز الاحتياجات"
+      )
+    }
+  }
+
+  if (
+    dietFillValue > 1.15
+  ) {
+    warnings.push(
+      `⚠️ قيمة إشغال العليقة مرتفعة: ${dietFillValue.toFixed(
+        2
+      )} UEL/kg MS`
+    )
+
+    recommendations.push(
+      "قلل الأعلاف منخفضة الهضم أو استبدل جزءًا منها بعلف أفضل جودة"
+    )
+  }
+
+  if (
+    totalDM > 0 &&
+    dietFillValue < 0.65
+  ) {
+    warnings.push(
+      `⚠️ قيمة إشغال العليقة منخفضة جدًا: ${dietFillValue.toFixed(
+        2
+      )} UEL/kg MS`
+    )
+
+    recommendations.push(
+      "تحقق من نسبة المركزات وحافظ على كمية كافية من الأعلاف الخشنة"
+    )
+  }
+
+  // ========================================
+  // توازن الطاقة
+  // ========================================
+
+  const energyBalance =
+    energyNeeds.total > 0
+      ? (
+          (
+            totalUFL -
+            energyNeeds.total
+          ) /
+          energyNeeds.total
+        ) *
+        100
+      : 0
+
+  if (
+    energyNeeds.total > 0 &&
+    energyBalance < -5
+  ) {
+    warnings.push(
+      `⚠️ نقص في الطاقة ${Math.abs(
+        energyBalance
+      ).toFixed(
+        1
+      )}% (${totalUFL.toFixed(
+        1
+      )} مقابل ${energyNeeds.total.toFixed(
+        1
+      )} UFL)`
+    )
+
+    recommendations.push(
+      "زد مصادر الطاقة تدريجيًا مع الحفاظ على مستوى الألياف"
+    )
+  } else if (
+    energyNeeds.total > 0 &&
+    energyBalance > 10
+  ) {
+    warnings.push(
+      `⚠️ فائض في الطاقة ${energyBalance.toFixed(
+        1
+      )}%`
+    )
+
+    recommendations.push(
+      "قلل مصادر الطاقة الزائدة أو أعد توزيع مكونات العليقة"
+    )
+  }
+
+  // ========================================
+  // توازن البروتين
+  // ========================================
+
+  const proteinBalance =
+    proteinNeeds.total > 0
+      ? (
+          (
+            totalPDI -
+            proteinNeeds.total
+          ) /
+          proteinNeeds.total
+        ) *
+        100
+      : 0
+
+  if (
+    proteinNeeds.total > 0 &&
+    proteinBalance < -5
+  ) {
+    warnings.push(
+      `⚠️ نقص في البروتين ${Math.abs(
+        proteinBalance
+      ).toFixed(
+        1
+      )}% (${totalPDI.toFixed(
+        0
+      )} مقابل ${proteinNeeds.total.toFixed(
+        0
+      )} g PDI)`
+    )
+
+    recommendations.push(
+      "أضف مصدرًا بروتينيًا مناسبًا حسب مقدار العجز"
+    )
+  } else if (
+    proteinNeeds.total > 0 &&
+    proteinBalance > 15
+  ) {
+    warnings.push(
+      `⚠️ فائض في البروتين ${proteinBalance.toFixed(
+        1
+      )}%`
+    )
+
+    recommendations.push(
+      "قلل مصادر البروتين الزائدة لخفض التكلفة"
+    )
+  }
+
+  // ========================================
+  // الألياف ونسبة الأعلاف الخشنة
+  // ========================================
+
+  const minimumNDF =
+    getSafeNonNegativeNumber(
+      INRA_STANDARDS
+        .FIBER.NDF_MIN
+    )
+
+  const maximumNDF =
+    Math.max(
+      minimumNDF,
+      getSafeNonNegativeNumber(
+        INRA_STANDARDS
+          .FIBER.NDF_MAX,
+        minimumNDF
+      )
+    )
+
+  const minimumForage =
+    getSafeNonNegativeNumber(
+      INRA_STANDARDS
+        .FIBER.FORAGE_MIN
+    )
+
+  if (totalDM > 0) {
+    if (
+      ndfPercent <
+      minimumNDF
+    ) {
+      warnings.push(
+        `⚠️ NDF منخفض: ${ndfPercent.toFixed(
+          1
+        )}% مقابل الحد الأدنى ${minimumNDF}%`
+      )
+
+      recommendations.push(
+        "زد الأعلاف الخشنة الليفية تدريجيًا"
+      )
+    } else if (
+      ndfPercent >
+      maximumNDF
+    ) {
+      warnings.push(
+        `⚠️ NDF مرتفع: ${ndfPercent.toFixed(
+          1
+        )}% مقابل الحد الأعلى ${maximumNDF}%`
+      )
+
+      recommendations.push(
+        "استبدل جزءًا من العلف شديد الألياف بمكونات أعلى هضمًا"
+      )
+    }
+
+    if (
+      foragePercent <
+      minimumForage
+    ) {
+      warnings.push(
+        `⚠️ نسبة الأعلاف الخشنة منخفضة: ${foragePercent.toFixed(
+          1
+        )}% مقابل الحد الأدنى ${minimumForage}%`
+      )
+
+      recommendations.push(
+        "زد نسبة الأعلاف الخشنة في المادة الجافة للعليقة"
+      )
+    }
+  }
+// ========================================
+  // الكالسيوم والفوسفور
+  // ========================================
+
+  const calciumBalance =
+    mineralNeeds.calcium > 0
+      ? (
+          (
+            totalCalcium -
+            mineralNeeds.calcium
+          ) /
+          mineralNeeds.calcium
+        ) *
+        100
+      : 0
+
+  const phosphorusBalance =
+    mineralNeeds.phosphorus > 0
+      ? (
+          (
+            totalPhosphorus -
+            mineralNeeds.phosphorus
+          ) /
+          mineralNeeds.phosphorus
+        ) *
+        100
+      : 0
+
+  if (
+    mineralNeeds.calcium > 0 &&
+    calciumBalance < -10
+  ) {
+    warnings.push(
+      `⚠️ نقص في الكالسيوم (${totalCalcium.toFixed(
+        1
+      )} مقابل ${mineralNeeds.calcium.toFixed(
+        1
+      )} g)`
+    )
+
+    recommendations.push(
+      "اختر مكملًا معدنيًا يوفر الكالسيوم حسب مقدار العجز"
+    )
+  } else if (
+    mineralNeeds.calcium > 0 &&
+    calciumBalance > 30
+  ) {
+    warnings.push(
+      `⚠️ فائض في الكالسيوم ${calciumBalance.toFixed(
+        1
+      )}% (${totalCalcium.toFixed(
+        1
+      )} مقابل ${mineralNeeds.calcium.toFixed(
+        1
+      )} g)`
+    )
+
+    recommendations.push(
+      "راجع مصادر الكالسيوم المرتفعة قبل إضافة مكمل معدني جديد"
+    )
+  }
+
+  if (
+    mineralNeeds.phosphorus > 0 &&
+    phosphorusBalance < -10
+  ) {
+    warnings.push(
+      `⚠️ نقص في الفوسفور (${totalPhosphorus.toFixed(
+        1
+      )} مقابل ${mineralNeeds.phosphorus.toFixed(
+        1
+      )} g)`
+    )
+
+    recommendations.push(
+      "اختر مكملًا معدنيًا يوفر الفوسفور حسب مقدار العجز"
+    )
+  } else if (
+    mineralNeeds.phosphorus > 0 &&
+    phosphorusBalance > 30
+  ) {
+    warnings.push(
+      `⚠️ فائض في الفوسفور ${phosphorusBalance.toFixed(
+        1
+      )}% (${totalPhosphorus.toFixed(
+        1
+      )} مقابل ${mineralNeeds.phosphorus.toFixed(
+        1
+      )} g)`
+    )
+
+    recommendations.push(
+      "راجع مصادر الفوسفور المرتفعة لتجنب التكلفة والإفراز المعدني الزائد"
+    )
+  }
+
+  const calciumToPhosphorus =
+    totalPhosphorus > 0
+      ? totalCalcium /
+        totalPhosphorus
+      : 0
+
+  const minimumCaToP =
+    getSafeNonNegativeNumber(
+      INRA_STANDARDS
+        .MINERALS.RATIOS
+        .CA_TO_P_MIN
+    )
+
+  const maximumCaToP =
+    Math.max(
+      minimumCaToP,
+      getSafeNonNegativeNumber(
+        INRA_STANDARDS
+          .MINERALS.RATIOS
+          .CA_TO_P_MAX,
+        minimumCaToP
+      )
+    )
+
+  const optimalCaToP =
+    getSafeNonNegativeNumber(
+      INRA_STANDARDS
+        .MINERALS.RATIOS
+        .CA_TO_P_OPTIMAL
+    )
+
+  const hasInvalidMineralRatio =
+    totalPhosphorus > 0 &&
+    (
+      calciumToPhosphorus <
+        minimumCaToP ||
+      calciumToPhosphorus >
+        maximumCaToP
+    )
+
+  if (
+    hasInvalidMineralRatio
+  ) {
+    warnings.push(
+      `⚠️ نسبة Ca:P غير متوازنة (${calciumToPhosphorus.toFixed(
+        2
+      )} مقابل المثلى ${optimalCaToP})`
+    )
+
+    if (
+      calciumToPhosphorus <
+      minimumCaToP
+    ) {
+      recommendations.push(
+        "ارفع الكالسيوم أو خفّض مصادر الفوسفور للوصول إلى نسبة Ca:P متوازنة"
+      )
+    } else {
+      recommendations.push(
+        "راجع مصادر الكالسيوم المرتفعة أو مقدار الفوسفور قبل تعديل المكمل المعدني"
+      )
+    }
+  }
+
+  // ========================================
+  // تنبيه خاص بمجموعة التحضير للولادة
+  // ========================================
+
+  const targetContainsOnlyCloseUpAnimals =
+    safeTargetCows.length > 0 &&
+    safeTargetCows.every(
+      isCloseUpAnimal
+    )
+
+  if (
+    targetContainsOnlyCloseUpAnimals
+  ) {
+    recommendations.push(
+      "هذه مجموعة تحضير للولادة / Préparation au vêlage: استخدم عليقة انتقالية مناسبة وراجع توازن المعادن بعناية"
+    )
+  }
+
+  // ========================================
+  // حالة التوازن النهائية
+  // ========================================
+
+  const intakeIsBalanced =
+    actualIntakeCapacity > 0 &&
+    totalDM >=
+      actualIntakeCapacity *
+        0.85 &&
+    totalDM <=
+      actualIntakeCapacity *
+        1.1
+
+  const energyIsBalanced =
+    energyNeeds.total > 0 &&
+    energyBalance >= -5 &&
+    energyBalance <= 10
+
+  const proteinIsBalanced =
+    proteinNeeds.total > 0 &&
+    proteinBalance >= -5 &&
+    proteinBalance <= 15
+
+  const fiberIsBalanced =
+    totalDM > 0 &&
+    ndfPercent >=
+      minimumNDF &&
+    ndfPercent <=
+      maximumNDF &&
+    foragePercent >=
+      minimumForage
+
+  const mineralsAreBalanced =
+    calciumBalance >= -10 &&
+    phosphorusBalance >= -10 &&
+    !hasInvalidMineralRatio
+
+  const allotmentIsAcceptable =
+    safeTargetCows.length <= 1 ||
+    !allotmentAnalysis
+      .hasMixedPhysiologicalStages
+
+  const isBalanced =
+    safeTargetCows.length > 0 &&
+    totalDM > 0 &&
+    intakeIsBalanced &&
+    energyIsBalanced &&
+    proteinIsBalanced &&
+    fiberIsBalanced &&
+    mineralsAreBalanced &&
+    allotmentIsAcceptable
+
+  // ========================================
+  // متوسط الرأس الواحد
+  // ========================================
+
+  const headCount =
+    safeTargetCows.length
+
+  const safeHeadCount =
+    Math.max(
+      1,
+      headCount
+    )
+
+  const averagePerHead = {
+    dryMatter:
+      totalDM /
+      safeHeadCount,
+
+    energy:
+      totalUFL /
+      safeHeadCount,
+
+    protein:
+      totalPDI /
+      safeHeadCount,
+
+    calcium:
+      totalCalcium /
+      safeHeadCount,
+
+    phosphorus:
+      totalPhosphorus /
+      safeHeadCount,
+
+    intakeCapacity:
+      actualIntakeCapacity /
+      safeHeadCount,
+
+    rationCost:
+      calculateRationCost(
+        safeComponents,
+        safeFeedLibrary
+      ) /
+      safeHeadCount,
+  }
+
+  // ========================================
+  // نتيجة التحليل
+  // ========================================
+
+  return {
+    totalDM,
+    totalUFL,
+    totalPDI,
+
+    totalNDF:
+      ndfPercent,
+
+    totalCalcium,
+    totalPhosphorus,
+    foragePercent,
+
+    energyDensity,
+    proteinDensity,
+
+    energyNeeds,
+    proteinNeeds,
+    mineralNeeds,
+
+    intakeCapacity:
+      actualIntakeCapacity,
+
+    intakeCapacityUEL:
+      theoreticalIntakeCapacity,
+
+    dietFillValue,
+    energyBalance,
+    proteinBalance,
+    calciumBalance,
+    phosphorusBalance,
+    calciumToPhosphorus,
+
+    headCount,
+    averagePerHead,
+
+    allotmentAnalysis,
+
+    targetContainsOnlyCloseUpAnimals,
+
+    rationCost:
+      calculateRationCost(
+        safeComponents,
+        safeFeedLibrary
+      ),
+
+    isBalanced,
+
+    warnings:
+      Array.from(
+        new Set(
+          warnings
+        )
+      ),
+
+    recommendations:
+      Array.from(
+        new Set(
+          recommendations
+        )
+      ),
+  }
+}

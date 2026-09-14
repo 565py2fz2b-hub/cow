@@ -42,5 +42,3 @@ export function clampNumber(
     )
   )
 }
-
-export { calculateDietFillValue, calculateActualIntakeCapacity, calculateFeedEfficiency } from "./_calculations"
