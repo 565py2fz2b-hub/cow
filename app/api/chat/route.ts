@@ -1,7 +1,11 @@
-import { google } from "@ai-sdk/google"
+import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import { convertToModelMessages, streamText } from "ai"
 
 export const runtime = "nodejs"
+
+const google = createGoogleGenerativeAI({
+  apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
+})
 
 const SYSTEM_PROMPT = `أنت اختصاصي تغذية أبقار وطبيب بيطري خبير بمعايير INRA 2018.
 حلّل بيانات المزرعة المرفقة قبل الإجابة، وكن دقيقًا ولا تخترع قيمًا غير موجودة.
