@@ -1,0 +1,651 @@
+{
+  "fixedDate": "2025-01-15T12:00:00.000Z",
+  "animals": {
+    "lactating": {
+      "id": "cow-lactating",
+      "category": null,
+      "isHeifer": false,
+      "isDryCow": false,
+      "isLactating": true,
+      "isCloseUp": false,
+      "stage": "بقرة حلوب / Vache laitière",
+      "energy": {
+        "maintenance": 5.12,
+        "production": 12.6896,
+        "pregnancy": 0,
+        "growth": 0,
+        "total": 17.8096
+      },
+      "protein": {
+        "maintenance": 403.810054338246,
+        "production": 1344,
+        "pregnancy": 0,
+        "growth": 0,
+        "total": 1747.810054338246
+      },
+      "minerals": {
+        "calcium": 94.8,
+        "phosphorus": 60.6,
+        "magnesium": 31.2
+      },
+      "intakeCapacity": 24.2,
+      "aggregateNeeds": {
+        "energy": {
+          "maintenance": 5.12,
+          "production": 12.6896,
+          "pregnancy": 0,
+          "growth": 0,
+          "total": 17.8096
+        },
+        "protein": {
+          "maintenance": 403.810054338246,
+          "production": 1344,
+          "pregnancy": 0,
+          "growth": 0,
+          "total": 1747.810054338246
+        },
+        "minerals": {
+          "calcium": 94.8,
+          "phosphorus": 60.6,
+          "magnesium": 31.2
+        },
+        "intakeCapacity": 24.2
+      }
+    },
+    "dry": {
+      "id": "cow-dry",
+      "category": null,
+      "isHeifer": false,
+      "isDryCow": true,
+      "isLactating": false,
+      "isCloseUp": false,
+      "stage": "بقرة جافة / Vache tarie",
+      "energy": {
+        "maintenance": 5.48,
+        "production": 0,
+        "pregnancy": 0,
+        "growth": 0,
+        "total": 5.48
+      },
+      "protein": {
+        "maintenance": 432.777870392505,
+        "production": 0,
+        "pregnancy": 0,
+        "growth": 0,
+        "total": 432.777870392505
+      },
+      "minerals": {
+        "calcium": 27.2,
+        "phosphorus": 20.4,
+        "magnesium": 20
+      },
+      "intakeCapacity": 13.6,
+      "aggregateNeeds": {
+        "energy": {
+          "maintenance": 5.48,
+          "production": 0,
+          "pregnancy": 0,
+          "growth": 0,
+          "total": 5.48
+        },
+        "protein": {
+          "maintenance": 432.777870392505,
+          "production": 0,
+          "pregnancy": 0,
+          "growth": 0,
+          "total": 432.777870392505
+        },
+        "minerals": {
+          "calcium": 27.2,
+          "phosphorus": 20.4,
+          "magnesium": 20
+        },
+        "intakeCapacity": 13.6
+      }
+    },
+    "growingHeifer": {
+      "id": "heifer-growing",
+      "category": "heifer",
+      "isHeifer": true,
+      "isDryCow": false,
+      "isLactating": false,
+      "isCloseUp": false,
+      "stage": "عجلة نامية / Génisse en croissance",
+      "energy": {
+        "maintenance": 3.44,
+        "production": 0,
+        "pregnancy": 0,
+        "growth": 3.45,
+        "total": 6.89
+      },
+      "protein": {
+        "maintenance": 257.331261343246,
+        "production": 0,
+        "pregnancy": 0,
+        "growth": 202.5,
+        "total": 459.831261343246
+      },
+      "minerals": {
+        "calcium": 27.2,
+        "phosphorus": 20.4,
+        "magnesium": 6.8
+      },
+      "intakeCapacity": 8.5,
+      "aggregateNeeds": {
+        "energy": {
+          "maintenance": 3.44,
+          "production": 0,
+          "pregnancy": 0,
+          "growth": 3.45,
+          "total": 6.89
+        },
+        "protein": {
+          "maintenance": 257.331261343246,
+          "production": 0,
+          "pregnancy": 0,
+          "growth": 202.5,
+          "total": 459.831261343246
+        },
+        "minerals": {
+          "calcium": 27.2,
+          "phosphorus": 20.4,
+          "magnesium": 6.8
+        },
+        "intakeCapacity": 8.5
+      }
+    },
+    "closeUpHeifer": {
+      "id": "heifer-close-up",
+      "category": "heifer",
+      "isHeifer": true,
+      "isDryCow": false,
+      "isLactating": false,
+      "isCloseUp": true,
+      "stage": "تحضير للولادة / Préparation au vêlage",
+      "energy": {
+        "maintenance": 4.52,
+        "production": 0,
+        "pregnancy": 1.7,
+        "growth": 2.07,
+        "total": 8.29
+      },
+      "protein": {
+        "maintenance": 353.904323860475,
+        "production": 0,
+        "pregnancy": 150,
+        "growth": 121.5,
+        "total": 625.404323860475
+      },
+      "minerals": {
+        "calcium": 41.6,
+        "phosphorus": 31.2,
+        "magnesium": 10.4
+      },
+      "intakeCapacity": 13,
+      "aggregateNeeds": {
+        "energy": {
+          "maintenance": 4.52,
+          "production": 0,
+          "pregnancy": 1.7,
+          "growth": 2.07,
+          "total": 8.29
+        },
+        "protein": {
+          "maintenance": 353.904323860475,
+          "production": 0,
+          "pregnancy": 150,
+          "growth": 121.5,
+          "total": 625.404323860475
+        },
+        "minerals": {
+          "calcium": 41.6,
+          "phosphorus": 31.2,
+          "magnesium": 10.4
+        },
+        "intakeCapacity": 13
+      }
+    }
+  },
+  "groups": {
+    "lactating": {
+      "count": 2,
+      "aggregateNeeds": {
+        "energy": {
+          "maintenance": 10.24,
+          "production": 23.5664,
+          "pregnancy": 0,
+          "growth": 0,
+          "total": 33.8064
+        },
+        "protein": {
+          "maintenance": 807.620108676493,
+          "production": 2496,
+          "pregnancy": 0,
+          "growth": 0,
+          "total": 3303.620108676493
+        },
+        "minerals": {
+          "calcium": 179.6,
+          "phosphorus": 115.2,
+          "magnesium": 60.8
+        },
+        "intakeCapacity": 47.6
+      },
+      "analysis": {
+        "shouldWarn": false,
+        "animalCount": 2,
+        "heiferCount": 0,
+        "dryCowCount": 0,
+        "lactatingCowCount": 2,
+        "closeUpCount": 0,
+        "ageGapMonths": 0,
+        "hasYoungHeifers": false,
+        "hasOlderHeifers": false,
+        "hasCloseUpAnimals": false,
+        "hasMixedPhysiologicalStages": false,
+        "warnings": [],
+        "recommendations": []
+      },
+      "classifications": [
+        {
+          "id": "cow-lactating",
+          "isCloseUp": false,
+          "stage": "بقرة حلوب / Vache laitière"
+        },
+        {
+          "id": "cow-lactating-2",
+          "isCloseUp": false,
+          "stage": "بقرة حلوب / Vache laitière"
+        }
+      ]
+    },
+    "closeUp": {
+      "count": 2,
+      "aggregateNeeds": {
+        "energy": {
+          "maintenance": 11.2,
+          "production": 0,
+          "pregnancy": 3.4,
+          "growth": 0,
+          "total": 14.6
+        },
+        "protein": {
+          "maintenance": 884.579533025354,
+          "production": 0,
+          "pregnancy": 300,
+          "growth": 0,
+          "total": 1184.579533025354
+        },
+        "minerals": {
+          "calcium": 56,
+          "phosphorus": 42,
+          "magnesium": 40
+        },
+        "intakeCapacity": 42
+      },
+      "analysis": {
+        "shouldWarn": false,
+        "animalCount": 2,
+        "heiferCount": 0,
+        "dryCowCount": 0,
+        "lactatingCowCount": 2,
+        "closeUpCount": 0,
+        "ageGapMonths": 0,
+        "hasYoungHeifers": false,
+        "hasOlderHeifers": false,
+        "hasCloseUpAnimals": false,
+        "hasMixedPhysiologicalStages": false,
+        "warnings": [],
+        "recommendations": []
+      },
+      "classifications": [
+        {
+          "id": "cow-close-up",
+          "isCloseUp": false,
+          "stage": "بقرة حلوب / Vache laitière"
+        },
+        {
+          "id": "cow-close-up-2",
+          "isCloseUp": false,
+          "stage": "بقرة حلوب / Vache laitière"
+        }
+      ]
+    }
+  },
+  "rations": {
+    "empty": {
+      "totalDM": 0,
+      "totalUFL": 0,
+      "totalPDI": 0,
+      "totalNDF": 0,
+      "totalCalcium": 0,
+      "totalPhosphorus": 0,
+      "foragePercent": 0,
+      "energyDensity": 0,
+      "proteinDensity": 0,
+      "energyNeeds": {
+        "maintenance": 5.12,
+        "production": 12.6896,
+        "pregnancy": 0,
+        "growth": 0,
+        "total": 17.8096
+      },
+      "proteinNeeds": {
+        "maintenance": 403.810054338246,
+        "production": 1344,
+        "pregnancy": 0,
+        "growth": 0,
+        "total": 1747.810054338246
+      },
+      "mineralNeeds": {
+        "calcium": 94.8,
+        "phosphorus": 60.6,
+        "magnesium": 31.2
+      },
+      "intakeCapacity": 24.2,
+      "intakeCapacityUEL": 24.2,
+      "dietFillValue": 1,
+      "energyBalance": -100,
+      "proteinBalance": -100,
+      "calciumBalance": -100,
+      "phosphorusBalance": -100,
+      "calciumToPhosphorus": 0,
+      "headCount": 1,
+      "averagePerHead": {
+        "dryMatter": 0,
+        "energy": 0,
+        "protein": 0,
+        "calcium": 0,
+        "phosphorus": 0,
+        "intakeCapacity": 24.2,
+        "rationCost": 0
+      },
+      "allotmentAnalysis": {
+        "shouldWarn": false,
+        "animalCount": 1,
+        "heiferCount": 0,
+        "dryCowCount": 0,
+        "lactatingCowCount": 1,
+        "closeUpCount": 0,
+        "ageGapMonths": 0,
+        "hasYoungHeifers": false,
+        "hasOlderHeifers": false,
+        "hasCloseUpAnimals": false,
+        "hasMixedPhysiologicalStages": false,
+        "warnings": [],
+        "recommendations": []
+      },
+      "targetContainsOnlyCloseUpAnimals": false,
+      "rationCost": 0,
+      "isBalanced": false,
+      "warnings": [
+        "⚠️ العليقة فارغة أو جميع الكميات تساوي صفرًا",
+        "⚠️ نقص في الطاقة 100.0% (0.0 مقابل 17.8 UFL)",
+        "⚠️ نقص في البروتين 100.0% (0 مقابل 1748 g PDI)",
+        "⚠️ نقص في الكالسيوم (0.0 مقابل 94.8 g)",
+        "⚠️ نقص في الفوسفور (0.0 مقابل 60.6 g)"
+      ],
+      "recommendations": [
+        "أضف مكونات بكميات مادة جافة أكبر من صفر",
+        "زد مصادر الطاقة تدريجيًا مع الحفاظ على مستوى الألياف",
+        "أضف مصدرًا بروتينيًا مناسبًا حسب مقدار العجز",
+        "اختر مكملًا معدنيًا يوفر الكالسيوم حسب مقدار العجز",
+        "اختر مكملًا معدنيًا يوفر الفوسفور حسب مقدار العجز"
+      ]
+    },
+    "mixed": {
+      "totalDM": 14.87,
+      "totalUFL": 13.7875,
+      "totalPDI": 1293.75,
+      "totalNDF": 33.288500336247,
+      "totalCalcium": 63.1,
+      "totalPhosphorus": 48.45,
+      "foragePercent": 57.162071284465,
+      "energyDensity": 0.927202420982,
+      "proteinDensity": 87.004034969738,
+      "energyNeeds": {
+        "maintenance": 5.12,
+        "production": 12.6896,
+        "pregnancy": 0,
+        "growth": 0,
+        "total": 17.8096
+      },
+      "proteinNeeds": {
+        "maintenance": 403.810054338246,
+        "production": 1344,
+        "pregnancy": 0,
+        "growth": 0,
+        "total": 1747.810054338246
+      },
+      "mineralNeeds": {
+        "calcium": 94.8,
+        "phosphorus": 60.6,
+        "magnesium": 31.2
+      },
+      "intakeCapacity": 24.394896686371,
+      "intakeCapacityUEL": 24.2,
+      "dietFillValue": 0.992010759919,
+      "energyBalance": -22.583887341658,
+      "proteinBalance": -25.978798623524,
+      "calciumBalance": -33.438818565401,
+      "phosphorusBalance": -20.049504950495,
+      "calciumToPhosphorus": 1.302373581011,
+      "headCount": 1,
+      "averagePerHead": {
+        "dryMatter": 14.87,
+        "energy": 13.7875,
+        "protein": 1293.75,
+        "calcium": 63.1,
+        "phosphorus": 48.45,
+        "intakeCapacity": 24.394896686371,
+        "rationCost": 4.263
+      },
+      "allotmentAnalysis": {
+        "shouldWarn": false,
+        "animalCount": 1,
+        "heiferCount": 0,
+        "dryCowCount": 0,
+        "lactatingCowCount": 1,
+        "closeUpCount": 0,
+        "ageGapMonths": 0,
+        "hasYoungHeifers": false,
+        "hasOlderHeifers": false,
+        "hasCloseUpAnimals": false,
+        "hasMixedPhysiologicalStages": false,
+        "warnings": [],
+        "recommendations": []
+      },
+      "targetContainsOnlyCloseUpAnimals": false,
+      "rationCost": 4.263,
+      "isBalanced": false,
+      "warnings": [
+        "⚠️ سعة استهلاك غير مستغلة: 9.5 كغ MS تقريبًا",
+        "⚠️ نقص في الطاقة 22.6% (13.8 مقابل 17.8 UFL)",
+        "⚠️ نقص في البروتين 26.0% (1294 مقابل 1748 g PDI)",
+        "⚠️ نقص في الكالسيوم (63.1 مقابل 94.8 g)",
+        "⚠️ نقص في الفوسفور (48.5 مقابل 60.6 g)",
+        "⚠️ نسبة Ca:P غير متوازنة (1.30 مقابل المثلى 2)"
+      ],
+      "recommendations": [
+        "راجع كميات العليقة لاستغلال سعة الاستهلاك دون تجاوز الاحتياجات",
+        "زد مصادر الطاقة تدريجيًا مع الحفاظ على مستوى الألياف",
+        "أضف مصدرًا بروتينيًا مناسبًا حسب مقدار العجز",
+        "اختر مكملًا معدنيًا يوفر الكالسيوم حسب مقدار العجز",
+        "اختر مكملًا معدنيًا يوفر الفوسفور حسب مقدار العجز",
+        "ارفع الكالسيوم أو خفّض مصادر الفوسفور للوصول إلى نسبة Ca:P متوازنة"
+      ]
+    },
+    "optimized": [
+      {
+        "ingredientId": "forage-hay",
+        "quantity": 14.52
+      },
+      {
+        "ingredientId": "concentrate-grain",
+        "quantity": 5.207
+      },
+      {
+        "ingredientId": "mineral-mix",
+        "quantity": 0.15
+      }
+    ],
+    "aiOptimized": [
+      {
+        "ingredientId": "forage-hay",
+        "quantity": 13.31
+      },
+      {
+        "ingredientId": "concentrate-grain",
+        "quantity": 6.05
+      },
+      {
+        "ingredientId": "mineral-mix",
+        "quantity": 0.12
+      }
+    ]
+  },
+  "calves": {
+    "ageInDays": 0,
+    "targetDailyGain": 0.3,
+    "targetWeight": 300,
+    "energy": {
+      "maintenance": 3.861557544804,
+      "growth": 3.68,
+      "total": 7.541557544804
+    },
+    "protein": {
+      "maintenance": 159.978812570431,
+      "growth": 216,
+      "total": 375.978812570431
+    },
+    "minerals": {
+      "maintenance": {
+        "calcium": 20,
+        "phosphorus": 0.165495323349,
+        "magnesium": 0.02
+      },
+      "growth": {
+        "calcium": 0,
+        "phosphorus": 0.0144,
+        "magnesium": 0.0016
+      },
+      "total": {
+        "calcium": 20,
+        "phosphorus": 0.179895323349,
+        "magnesium": 0.0216
+      }
+    },
+    "intakeCapacity": 5.25,
+    "currentADG": 0.94262295082,
+    "growth": {
+      "calf": {
+        "id": "calf-1",
+        "name": "Test Calf",
+        "breed": "Holstein",
+        "sex": "female",
+        "birthDate": "2024-07-15",
+        "birthWeight": 42,
+        "currentWeight": 210,
+        "targetWeight": 430,
+        "targetDailyGain": 0.8,
+        "healthStatus": "healthy",
+        "nutritionStandard": "INRA2018",
+        "weightHistory": [
+          {
+            "date": "2024-09-15",
+            "weight": 95
+          },
+          {
+            "date": "2024-11-15",
+            "weight": 150
+          },
+          {
+            "date": "2025-01-15",
+            "weight": 210
+          }
+        ],
+        "createdAt": "2024-07-15T00:00:00.000Z",
+        "updatedAt": "2025-01-15T00:00:00.000Z"
+      },
+      "ageInDays": 0,
+      "currentADG": 0.94262295082,
+      "targetADG": 0.8,
+      "weightProgress": 48.837209302326,
+      "maintenance": {
+        "energy": 3.861557544804,
+        "protein": 159.978812570431,
+        "calcium": 20,
+        "phosphorus": 0.165495323349
+      },
+      "growth": {
+        "energy": 3.68,
+        "protein": 216,
+        "calcium": 0,
+        "phosphorus": 0.0144
+      },
+      "totals": {
+        "energy": 7.541557544804,
+        "protein": 375.978812570431,
+        "calcium": 20,
+        "phosphorus": 0.179895323349,
+        "estimatedDMI": 5.25
+      },
+      "alerts": [],
+      "recommendations": []
+    },
+    "validation": [
+      "La date de naissance ne peut pas être dans le futur"
+    ]
+  },
+  "groupHomogeneity": {
+    "lactating": {
+      "shouldWarn": false,
+      "animalCount": 2,
+      "heiferCount": 0,
+      "dryCowCount": 0,
+      "lactatingCowCount": 2,
+      "closeUpCount": 0,
+      "ageGapMonths": 0,
+      "hasYoungHeifers": false,
+      "hasOlderHeifers": false,
+      "hasCloseUpAnimals": false,
+      "hasMixedPhysiologicalStages": false,
+      "warnings": [],
+      "recommendations": []
+    },
+    "closeUp": {
+      "shouldWarn": false,
+      "animalCount": 2,
+      "heiferCount": 0,
+      "dryCowCount": 0,
+      "lactatingCowCount": 2,
+      "closeUpCount": 0,
+      "ageGapMonths": 0,
+      "hasYoungHeifers": false,
+      "hasOlderHeifers": false,
+      "hasCloseUpAnimals": false,
+      "hasMixedPhysiologicalStages": false,
+      "warnings": [],
+      "recommendations": []
+    },
+    "mixed": {
+      "shouldWarn": true,
+      "animalCount": 2,
+      "heiferCount": 1,
+      "dryCowCount": 0,
+      "lactatingCowCount": 1,
+      "closeUpCount": 0,
+      "ageGapMonths": 0,
+      "hasYoungHeifers": false,
+      "hasOlderHeifers": false,
+      "hasCloseUpAnimals": false,
+      "hasMixedPhysiologicalStages": true,
+      "warnings": [
+        "⚠️ المجموعة تجمع أبقارًا حلوبًا مع حيوانات غير حلوب"
+      ],
+      "recommendations": [
+        "خصص مجموعات مستقلة للحلوب والجافة والعجلات والتحضير للولادة"
+      ]
+    }
+  }
+}
