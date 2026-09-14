@@ -3,10 +3,6 @@ import { convertToModelMessages, streamText } from "ai"
 
 export const runtime = "nodejs"
 
-const google = createGoogleGenerativeAI({
-  apiKey: process.env.GOOGLE_GENERATIVE_AI_API_KEY,
-})
-
 const SYSTEM_PROMPT = `أنت اختصاصي تغذية أبقار وطبيب بيطري خبير بمعايير INRA 2018.
 حلّل بيانات المزرعة المرفقة قبل الإجابة، وكن دقيقًا ولا تخترع قيمًا غير موجودة.
 أجب بالعربية أو الفرنسية حسب لغة سؤال المزارع. قدّم نصائح عملية، واذكر بوضوح عندما تحتاج الحالة إلى طبيب بيطري أو تحليل مخبري.
@@ -17,6 +13,15 @@ export async function POST(request: Request) {
     const body = await request.json()
     const messages = Array.isArray(body.messages) ? body.messages : []
     const farmContext = typeof body.farmContext === "string" ? body.farmContext : "{}"
+    const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : ""
+    if (!apiKey) {
+      return Response.json(
+        { error: "أدخل مفتاح Gemini في الحقل المخصص أولاً." },
+        { status: 400 }
+      )
+    }
+
+    const google = createGoogleGenerativeAI({ apiKey })
     const modelMessages = await convertToModelMessages(messages)
 
     const result = streamText({

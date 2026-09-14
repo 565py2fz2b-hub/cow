@@ -33,6 +33,7 @@ interface HerdAnalysis {
 
 export function AIAssistant({ cows, rations, feedLibrary }: AIAssistantProps) {
   const [input, setInput] = useState("")
+  const [geminiApiKey, setGeminiApiKey] = useState("")
   const farmContext = useMemo(
     () => JSON.stringify({ cows, rations, feedLibrary }),
     [cows, rations, feedLibrary]
@@ -40,7 +41,7 @@ export function AIAssistant({ cows, rations, feedLibrary }: AIAssistantProps) {
   const { messages, sendMessage, status, error } = useChat({
     transport: new DefaultChatTransport({
       api: "/api/chat",
-      body: { farmContext },
+      body: { farmContext, apiKey: geminiApiKey },
     }),
   })
 
@@ -141,6 +142,27 @@ export function AIAssistant({ cows, rations, feedLibrary }: AIAssistantProps) {
           </CardContent>
         </Card>
       )}
+
+      <Card className="border-amber-200 bg-amber-50">
+        <CardContent className="space-y-2 p-4">
+          <label htmlFor="gemini-api-key" className="block text-sm font-medium text-amber-950">
+            مفتاح Gemini الخاص بك / Votre clé Gemini
+          </label>
+          <input
+            id="gemini-api-key"
+            type="password"
+            value={geminiApiKey}
+            onChange={(event) => setGeminiApiKey(event.target.value)}
+            placeholder="أدخل مفتاح Gemini قبل إرسال الرسالة"
+            autoComplete="off"
+            className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
+            aria-describedby="gemini-api-key-help"
+          />
+          <p id="gemini-api-key-help" className="text-xs text-amber-800">
+            لا يتم حفظ المفتاح في المتصفح أو قاعدة البيانات؛ يُرسل فقط مع طلب المحادثة الحالي.
+          </p>
+        </CardContent>
+      </Card>
 
       <Card className="overflow-hidden border-purple-200 shadow-sm">
         <CardHeader className="bg-gradient-to-r from-purple-50 to-indigo-50 border-b">
