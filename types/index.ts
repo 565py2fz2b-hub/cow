@@ -1,3 +1,8 @@
+export type AnimalCategory =
+  | "heifer"
+  | "lactatingCow"
+  | "dryCow"
+
 export interface Cow {
   id: string
   name: string
@@ -17,6 +22,7 @@ export interface Cow {
   lastCalvingDate?: string
   geneticIndex?: number
   notes?: string
+  animalCategory?: AnimalCategory
   isHeifer?: boolean // هل هي عجلة (أقل من سنتين)
   targetDailyGain?: number // الزيادة اليومية المستهدفة للعجلات (كغ)
   groupId?: string // مجموعة الإنتاج المنتمية لها البقرة (Groupe 1, Groupe 2...)
