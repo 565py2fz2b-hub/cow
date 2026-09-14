@@ -1,17 +1,15 @@
 "use client"
 
-import { useState } from "react"
+import { FormEvent, useMemo, useState } from "react"
+import { useChat } from "@ai-sdk/react"
+import { DefaultChatTransport } from "ai"
 import { motion } from "framer-motion"
-import { 
-  Brain, Sparkles, TrendingUp, AlertTriangle, Lightbulb, 
-  Target, Activity 
-} from "lucide-react"
+import { Activity, Brain, Loader2, Send, Sparkles, UserRound } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import type { Cow, Ration, FeedIngredient, AIRecommendation } from "@/types"
-import { calculatePreciseNeeds, getLactationStage, analyzeNutritionalGaps } from "@/lib/advanced-calculations"
-import { toast } from "@/hooks/use-toast"
+import type { Cow, FeedIngredient, Ration } from "@/types"
+import { getLactationStage } from "@/lib/advanced-calculations"
 import { INRA_STANDARDS } from "@/lib/constants"
 
 interface AIAssistantProps {
@@ -34,470 +32,191 @@ interface HerdAnalysis {
 }
 
 export function AIAssistant({ cows, rations, feedLibrary }: AIAssistantProps) {
-  const [recommendations, setRecommendations] = useState<AIRecommendation[]>([])
-  const [analyzing, setAnalyzing] = useState(false)
-  const [herdAnalysis, setHerdAnalysis] = useState<HerdAnalysis | null>(null)
+  const [input, setInput] = useState("")
+  const farmContext = useMemo(
+    () => JSON.stringify({ cows, rations, feedLibrary }),
+    [cows, rations, feedLibrary]
+  )
+  const { messages, sendMessage, status, error } = useChat({
+    transport: new DefaultChatTransport({
+      api: "/api/chat",
+      body: { farmContext },
+    }),
+  })
 
-  const generateAdvancedRecommendations = () => {
-    if (cows.length === 0) {
-      toast({
-        title: "⚠️ لا توجد أبقار / Aucune vache",
-        description: "أضف أبقار أولاً لتحليل القطيع",
-        type: "error",
-      })
-      return
+  const herdAnalysis = useMemo<HerdAnalysis>(() => {
+    const stats: HerdAnalysis = {
+      totalCows: cows.length,
+      avgMilk: 0,
+      avgBCS: 0,
+      earlyLactation: 0,
+      midLactation: 0,
+      lateLactation: 0,
+      dry: 0,
+      highProducers: 0,
+      lowProducers: 0,
+      criticalBCS: 0,
     }
 
-    setAnalyzing(true)
-    
-    setTimeout(() => {
-      try {
-        const newRecommendations: AIRecommendation[] = []
-        const herdStats: HerdAnalysis = {
-          totalCows: cows.length,
-          avgMilk: 0,
-          avgBCS: 0,
-          earlyLactation: 0,
-          midLactation: 0,
-          lateLactation: 0,
-          dry: 0,
-          highProducers: 0,
-          lowProducers: 0,
-          criticalBCS: 0,
-        }
-
-        // تحليل القطيع
-        cows.forEach((cow) => {
-          herdStats.avgMilk += cow.dailyMilkProduction
-          herdStats.avgBCS += cow.bodyConditionScore
-
-          const stage = getLactationStage(cow)
-          if (stage === "EARLY") herdStats.earlyLactation++
-          else if (stage === "MID") herdStats.midLactation++
-          else if (stage === "LATE") herdStats.lateLactation++
-          else if (stage === "DRY") herdStats.dry++
-
-          if (cow.dailyMilkProduction > 35) herdStats.highProducers++
-          if (cow.dailyMilkProduction < 20 && cow.daysInMilk < 200) herdStats.lowProducers++
-          
-          if (cow.bodyConditionScore < INRA_STANDARDS.BODY_CONDITION.CRITICAL_LOW ||
-              cow.bodyConditionScore > INRA_STANDARDS.BODY_CONDITION.CRITICAL_HIGH) {
-            herdStats.criticalBCS++
-          }
-
-          // تحليل فردي لكل بقرة
-          const needs = calculatePreciseNeeds(cow)
-          
-          // 1. تحليل حالة الجسم
-          if (cow.bodyConditionScore < INRA_STANDARDS.BODY_CONDITION.MIN_ACCEPTABLE) {
-            newRecommendations.push({
-              type: "nutrition",
-              priority: "high",
-              title: `⚠️ حالة جسم حرجة - ${cow.name}`,
-              description: `البقرة ${cow.name} (${cow.earTag}) لديها حالة جسم منخفضة جداً (${cow.bodyConditionScore}). هذا يؤثر على الخصوبة والإنتاج.`,
-              action: `زيادة الطاقة فوراً: أضف ${(needs.energy.total * 0.15).toFixed(1)} UFL إضافية (حوالي 1.5 كغ ذرة أو 0.5 كغ دهون محمية).`,
-              expectedImpact: "تحسين حالة الجسم بـ 0.5 نقطة خلال 3-4 أسابيع، تحسين معدل الحمل بنسبة 20-30%.",
-              confidence: 0.92,
-            })
-          } else if (cow.bodyConditionScore > INRA_STANDARDS.BODY_CONDITION.MAX_ACCEPTABLE) {
-            newRecommendations.push({
-              type: "nutrition",
-              priority: "medium",
-              title: `⚠️ حالة جسم عالية - ${cow.name}`,
-              description: `البقرة ${cow.name} لديها حالة جسم عالية (${cow.bodyConditionScore}). خطر مشاكل أيضية عند الولادة.`,
-              action: `تقليل الطاقة: قلل المركزات بـ 1-2 كغ، زد نسبة الأعلاف الخشنة منخفضة الطاقة.`,
-              expectedImpact: "تقليل خطر حمى الحليب والكيتوز بنسبة 40%.",
-              confidence: 0.85,
-            })
-          }
-
-          // 2. تحليل مرحلة الحلابة
-          const stage2 = getLactationStage(cow)
-          
-          if (stage2 === "EARLY" && cow.dailyMilkProduction > 30) {
-            // بداية حلابة مع إنتاج عالي - خطر كيتوز
-            const energyDeficit = needs.energy.total - needs.intakeCapacity * 0.9 * 0.9 // تقدير
-            if (energyDeficit > 2) {
-              newRecommendations.push({
-                type: "health",
-                priority: "high",
-                title: `🔴 خطر كيتوز - ${cow.name}`,
-                description: `البقرة ${cow.name} في بداية الحلابة مع إنتاج عالي (${cow.dailyMilkProduction} L/j). عجز طاقي متوقع: ${energyDeficit.toFixed(1)} UFL.`,
-                action: `• فحص الكيتونات في البول أو الحليب أسبوعياً\n• إضافة دهون محمية (300-500g/يوم)\n• إعطاء بروبيلين غليكول (250-300 ml/يوم) إذا لزم\n• مراقبة الشهية يومياً`,
-                expectedImpact: "تقليل خطر الكيتوز من 40% إلى 10%، الحفاظ على الإنتاج والخصوبة.",
-                confidence: 0.88,
-              })
-            }
-          }
-
-          if (stage2 === "EARLY" && cow.daysInMilk < 30) {
-            newRecommendations.push({
-              type: "management",
-              priority: "high",
-              title: `📊 مراقبة مكثفة - ${cow.name}`,
-              description: `البقرة ${cow.name} في أول ${cow.daysInMilk} يوم من الحلابة.`,
-              action: `• زيادة المركزات تدريجياً (0.5 كغ كل 3 أيام)\n• الهدف: ${needs.energy.total.toFixed(1)} UFL و ${needs.protein.total.toFixed(0)}g PDI\n• مراقبة درجة الحرارة والشهية يومياً\n• فحص الرحم (metritis) في اليوم 7-10`,
-              expectedImpact: "تقليل مشاكل ما بعد الولادة، تحسين الإنتاج بنسبة 15%.",
-              confidence: 0.90,
-            })
-          }
-
-          // 3. تحليل الحمل
-          if (cow.pregnancyStatus === "pregnant" && cow.daysPregnant && cow.daysPregnant > 250) {
-            newRecommendations.push({
-              type: "management",
-              priority: "high",
-              title: `🤰 تحضير للولادة - ${cow.name}`,
-              description: `البقرة ${cow.name} حامل بـ ${cow.daysPregnant} يوم.`,
-              action: `• ابدأ ration de transition (3 أسابيع قبل الولادة)\n• أضف ${needs.energy.pregnancy.toFixed(1)} UFL للحمل\n• أضف أنيونات في آخر أسبوعين (وقاية من حمى الحليب)\n• هدف BCS عند الولادة: 3.5\n• مراقبة علامات الولادة`,
-              expectedImpact: "تقليل حمى الحليب بنسبة 60%، تحسين بداية الحلابة.",
-              confidence: 0.95,
-            })
-          }
-
-          // 4. تحليل الإنتاج مقابل الإمكانيات
-          if (cow.dailyMilkProduction < 25 && cow.daysInMilk > 30 && cow.daysInMilk < 150 && !cow.isHeifer) {
-            newRecommendations.push({
-              type: "health",
-              priority: "medium",
-              title: `📉 إنتاج منخفض - ${cow.name}`,
-              description: `البقرة ${cow.name} تنتج ${cow.dailyMilkProduction} L/j في اليوم ${cow.daysInMilk} من الحلابة. أقل من المتوقع.`,
-              action: `• فحص صحي شامل (حمى، عرج، mastitis)\n• تحليل حليب (خلايا جسدية، بروتين، دهن)\n• مراجعة العليقة: التأكد من توازن الطاقة والبروتين\n• فحص الرحم (metritis مزمن)`,
-              expectedImpact: "تحديد المشكلة وزيادة الإنتاج بـ 3-7 L/j إذا كانت تغذوية أو صحية.",
-              confidence: 0.75,
-            })
-          }
-
-          // 5. تحليل الوجبة إذا كانت موجودة
-          const cowRation = rations.find(r => r.targetGroup.includes(cow.earTag))
-          if (cowRation && feedLibrary.length > 0) {
-            const gaps = analyzeNutritionalGaps(cow, cowRation.components, feedLibrary)
-            
-            if (Math.abs(gaps.gaps.energy.percentGap) > 10) {
-              newRecommendations.push({
-                type: "nutrition",
-                priority: gaps.gaps.energy.percentGap < 0 ? "medium" : "high",
-                title: `${gaps.gaps.energy.percentGap < 0 ? "⚠️ فائض" : "🔴 نقص"} طاقة - ${cow.name}`,
-                description: `الوجبة "${cowRation.name}" بها ${gaps.gaps.energy.percentGap < 0 ? "فائض" : "نقص"} طاقي ${Math.abs(gaps.gaps.energy.percentGap).toFixed(1)}%.`,
-                action: gaps.recommendations.join("\n"),
-                expectedImpact: gaps.gaps.energy.percentGap < 0 
-                  ? "تقليل التكلفة وخطر السمنة" 
-                  : "زيادة الإنتاج بـ 2-4 L/j، تحسين حالة الجسم",
-                confidence: 0.87,
-              })
-            }
-          }
-        })
-
-        // حساب متوسطات القطيع
-        if (cows.length > 0) {
-          herdStats.avgMilk /= cows.length
-          herdStats.avgBCS /= cows.length
-
-          // توصيات على مستوى القطيع
-          if (herdStats.avgMilk < 25) {
-            newRecommendations.push({
-              type: "nutrition",
-              priority: "medium",
-              title: "📊 إنتاج القطيع منخفض",
-              description: `متوسط إنتاج القطيع ${herdStats.avgMilk.toFixed(1)} L/vache/jour. يمكن تحسينه.`,
-              action: `• تحليل جودة الأعلاف الخشنة (MS, UFL, PDI)\n• التأكد من توازن الطاقة/البروتين في كل الوجبات\n• مراجعة نظام التلقيح والخصوبة\n• تحسين راحة الأبقار (فرشة، تهوية)`,
-              expectedImpact: "زيادة محتملة 3-5 L/vache/jour، تحسين الربحية بـ 15-20%.",
-              confidence: 0.70,
-            })
-          }
-
-          if (herdStats.criticalBCS > 0) {
-            newRecommendations.push({
-              type: "management",
-              priority: "high",
-              title: `⚠️ ${herdStats.criticalBCS} أبقار بحالة جسم حرجة`,
-              description: `يوجد ${herdStats.criticalBCS} بقرة بحالة جسم خارج النطاق الآمن (< 2.0 أو > 4.0).`,
-              action: `• تقييم فردي لكل بقرة\n• تعديل الوجبات حسب المرحلة الإنتاجية\n• مراقبة أسبوعية لحالة الجسم`,
-              expectedImpact: "تحسين الخصوبة بـ 20-30%، تقليل مشاكل أيضية.",
-              confidence: 0.85,
-            })
-          }
-
-          if (herdStats.highProducers > 0) {
-            newRecommendations.push({
-              type: "nutrition",
-              priority: "high",
-              title: `⭐ ${herdStats.highProducers} أبقار عالية الإنتاج`,
-              description: `لديك ${herdStats.highProducers} بقرة تنتج أكثر من 35 L/jour. تحتاج رعاية خاصة.`,
-              action: `• وجبة خاصة عالية الطاقة والبروتين\n• إضافة دهون محمية (300-500g)\n• مكملات معدنية مضاعفة\n• مراقبة يومية للصحة`,
-              expectedImpact: "الحفاظ على الإنتاج العالي، تحسين الخصوبة.",
-              confidence: 0.88,
-            })
-          }
-        }
-
-        // ترتيب حسب الأولوية
-        const priorityOrder: Record<"high" | "medium" | "low", number> = { high: 0, medium: 1, low: 2 }
-        newRecommendations.sort((a, b) => priorityOrder[a.priority] - priorityOrder[b.priority])
-
-        setRecommendations(newRecommendations)
-        setHerdAnalysis(herdStats)
-        setAnalyzing(false)
-        
-        toast({
-          title: "✅ اكتمل التحليل / Analyse terminée",
-          description: `تم إنشاء ${newRecommendations.length} توصية ذكية`,
-          type: "success",
-        })
-      } catch (error) {
-        console.error("Error generating recommendations:", error)
-        toast({
-          title: "❌ خطأ في التحليل / Erreur",
-          description: "حدث خطأ أثناء تحليل القطيع",
-          type: "error",
-        })
-        setAnalyzing(false)
+    cows.forEach((cow) => {
+      stats.avgMilk += cow.dailyMilkProduction
+      stats.avgBCS += cow.bodyConditionScore
+      const stage = getLactationStage(cow)
+      if (stage === "EARLY") stats.earlyLactation++
+      else if (stage === "MID") stats.midLactation++
+      else if (stage === "LATE") stats.lateLactation++
+      else if (stage === "DRY") stats.dry++
+      if (cow.dailyMilkProduction > 35) stats.highProducers++
+      if (cow.dailyMilkProduction < 20 && cow.daysInMilk < 200) stats.lowProducers++
+      if (
+        cow.bodyConditionScore < INRA_STANDARDS.BODY_CONDITION.CRITICAL_LOW ||
+        cow.bodyConditionScore > INRA_STANDARDS.BODY_CONDITION.CRITICAL_HIGH
+      ) {
+        stats.criticalBCS++
       }
-    }, 2500)
+    })
+
+    if (cows.length > 0) {
+      stats.avgMilk /= cows.length
+      stats.avgBCS /= cows.length
+    }
+    return stats
+  }, [cows])
+
+  const submitMessage = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault()
+    const text = input.trim()
+    if (!text || status === "submitted" || status === "streaming") return
+    setInput("")
+    await sendMessage({ text })
   }
 
-  const priorityColors: Record<"high" | "medium" | "low", string> = {
-    high: "bg-red-100 text-red-800 border-red-300",
-    medium: "bg-yellow-100 text-yellow-800 border-yellow-300",
-    low: "bg-blue-100 text-blue-800 border-blue-300",
-  }
-
-  const priorityLabels: Record<"high" | "medium" | "low", string> = {
-    high: "أولوية عالية / Haute",
-    medium: "أولوية متوسطة / Moyenne",
-    low: "أولوية منخفضة / Basse",
-  }
-
-  const typeIcons: Record<"nutrition" | "health" | "breeding" | "management", React.ComponentType<{ className?: string }>> = {
-    nutrition: Sparkles,
-    health: AlertTriangle,
-    breeding: TrendingUp,
-    management: Lightbulb,
-  }
-
-  const typeLabels: Record<"nutrition" | "health" | "breeding" | "management", string> = {
-    nutrition: "تغذية / Nutrition",
-    health: "صحة / Santé",
-    breeding: "تربية / Reproduction",
-    management: "إدارة / Gestion",
-  }
+  const getMessageText = (message: (typeof messages)[number]) =>
+    message.parts
+      .filter((part) => part.type === "text")
+      .map((part) => part.text)
+      .join("")
 
   return (
     <div className="space-y-6 pb-20">
-      {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="flex flex-col md:flex-row md:items-center md:justify-between gap-4"
+        className="flex flex-col gap-2"
       >
-        <div>
-          <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
-            <Brain className="h-8 w-8 text-purple-600" />
-            مساعد الذكاء الاصطناعي / Assistant IA
-          </h1>
-          <p className="text-gray-600">
-            تحليل متقدم وتوصيات ذكية حسب معايير INRA 2018
-          </p>
-        </div>
-        <Button
-          onClick={generateAdvancedRecommendations}
-          disabled={analyzing || cows.length === 0}
-          className="bg-gradient-to-r from-purple-500 to-indigo-600 min-w-[200px]"
-        >
-          {analyzing ? (
-            <>
-              <motion.div
-                animate={{ rotate: 360 }}
-                transition={{ duration: 1, repeat: Infinity, ease: "linear" }}
-                className="mr-2"
-              >
-                <Brain className="h-4 w-4" />
-              </motion.div>
-              جاري التحليل...
-            </>
-          ) : (
-            <>
-              <Sparkles className="h-4 w-4 mr-2" />
-              تحليل القطيع / Analyser
-            </>
-          )}
-        </Button>
+        <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+          <Brain className="h-8 w-8 text-purple-600" />
+          مساعد الذكاء الاصطناعي / Assistant IA
+        </h1>
+        <p className="text-gray-600">
+          استشارة مباشرة مع خبير تغذية الأبقار والطب البيطري وفق INRA 2018
+        </p>
       </motion.div>
 
-      {/* Herd Stats */}
-      {herdAnalysis && (
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-        >
-          <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2">
-                <Activity className="h-5 w-5 text-blue-600" />
-                إحصائيات القطيع / Statistiques du troupeau
-              </CardTitle>
-            </CardHeader>
-            <CardContent>
-              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
-                <div className="text-center p-3 bg-white rounded-lg">
-                  <p className="text-sm text-gray-600">العدد / Total</p>
-                  <p className="text-2xl font-bold text-blue-900">{herdAnalysis.totalCows}</p>
-                </div>
-                <div className="text-center p-3 bg-white rounded-lg">
-                  <p className="text-sm text-gray-600">متوسط الإنتاج</p>
-                  <p className="text-2xl font-bold text-green-900">{herdAnalysis.avgMilk.toFixed(1)} L</p>
-                </div>
-                <div className="text-center p-3 bg-white rounded-lg">
-                  <p className="text-sm text-gray-600">متوسط BCS</p>
-                  <p className="text-2xl font-bold text-purple-900">{herdAnalysis.avgBCS.toFixed(2)}</p>
-                </div>
-                <div className="text-center p-3 bg-white rounded-lg">
-                  <p className="text-sm text-gray-600">بداية حلابة</p>
-                  <p className="text-2xl font-bold text-red-900">{herdAnalysis.earlyLactation}</p>
-                </div>
-                <div className="text-center p-3 bg-white rounded-lg">
-                  <p className="text-sm text-gray-600">إنتاج عالي</p>
-                  <p className="text-2xl font-bold text-yellow-900">{herdAnalysis.highProducers}</p>
-                </div>
-                <div className="text-center p-3 bg-white rounded-lg">
-                  <p className="text-sm text-gray-600">BCS حرج</p>
-                  <p className="text-2xl font-bold text-orange-900">{herdAnalysis.criticalBCS}</p>
-                </div>
-              </div>
-            </CardContent>
-          </Card>
-        </motion.div>
-      )}
+      <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Activity className="h-5 w-5 text-blue-600" />
+            إحصائيات القطيع / Statistiques du troupeau
+          </CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 gap-4">
+            <Stat label="العدد / Total" value={herdAnalysis.totalCows} color="text-blue-900" />
+            <Stat label="متوسط الإنتاج" value={`${herdAnalysis.avgMilk.toFixed(1)} L`} color="text-green-900" />
+            <Stat label="متوسط BCS" value={herdAnalysis.avgBCS.toFixed(2)} color="text-purple-900" />
+            <Stat label="بداية حلابة" value={herdAnalysis.earlyLactation} color="text-red-900" />
+            <Stat label="إنتاج عالي" value={herdAnalysis.highProducers} color="text-yellow-900" />
+            <Stat label="BCS حرج" value={herdAnalysis.criticalBCS} color="text-orange-900" />
+          </div>
+        </CardContent>
+      </Card>
 
-      {/* Info Card */}
       {cows.length === 0 && (
         <Card className="bg-gradient-to-r from-purple-50 to-indigo-50 border-purple-200">
           <CardContent className="p-6 text-center">
             <Brain className="h-12 w-12 text-purple-600 mx-auto mb-4" />
-            <p className="text-purple-900 font-medium mb-2">
-              ابدأ بإضافة أبقار لقطيعك
-            </p>
-            <p className="text-purple-700 text-sm">
-              سيقوم الذكاء الاصطناعي بتحليل البيانات وإعطاء توصيات مخصصة لكل بقرة
-            </p>
+            <p className="text-purple-900 font-medium mb-2">ابدأ بإضافة أبقار لقطيعك</p>
+            <p className="text-purple-700 text-sm">يمكنك طرح أسئلة عامة، وستستخدم المحادثة بيانات المزرعة عند توفرها.</p>
           </CardContent>
         </Card>
       )}
 
-      {/* Recommendations */}
-      {recommendations.length > 0 && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-gray-900">
-              {recommendations.length} توصية ذكية / Recommandations
-            </h2>
-            <div className="flex gap-2">
-              <Badge variant="destructive">
-                {recommendations.filter(r => r.priority === "high").length} عالية
-              </Badge>
-              <Badge className="bg-yellow-500">
-                {recommendations.filter(r => r.priority === "medium").length} متوسطة
-              </Badge>
-              <Badge variant="secondary">
-                {recommendations.filter(r => r.priority === "low").length} منخفضة
-              </Badge>
-            </div>
-          </div>
-
-          {recommendations.map((rec, index) => {
-            const Icon = typeIcons[rec.type]
-            return (
-              <motion.div
-                key={index}
-                initial={{ opacity: 0, y: 20 }}
-                animate={{ opacity: 1, y: 0 }}
-                transition={{ delay: index * 0.05 }}
-              >
-                <Card className={`border-l-4 ${priorityColors[rec.priority]}`}>
-                  <CardHeader>
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex items-start gap-3 flex-1">
-                        <div className="mt-1">
-                          <Icon className="h-5 w-5" />
-                        </div>
-                        <div className="flex-1">
-                          <CardTitle className="text-lg mb-2">{rec.title}</CardTitle>
-                          <div className="flex gap-2 flex-wrap">
-                            <Badge className={priorityColors[rec.priority]}>
-                              {priorityLabels[rec.priority]}
-                            </Badge>
-                            <Badge variant="outline">{typeLabels[rec.type]}</Badge>
-                          </div>
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <p className="text-sm text-gray-600">الثقة / Confiance</p>
-                        <p className="text-lg font-bold text-gray-900">
-                          {(rec.confidence * 100).toFixed(0)}%
-                        </p>
-                      </div>
-                    </div>
-                  </CardHeader>
-                  <CardContent className="space-y-4">
-                    <div>
-                      <p className="text-sm font-medium text-gray-700 mb-1">الوصف / Description</p>
-                      <p className="text-gray-600 whitespace-pre-line">{rec.description}</p>
-                    </div>
-                    <div className="bg-blue-50 p-4 rounded-lg">
-                      <p className="text-sm font-medium text-blue-900 mb-2 flex items-center gap-2">
-                        <Target className="h-4 w-4" />
-                        الإجراء الموصى به / Action recommandée
-                      </p>
-                      <p className="text-blue-800 whitespace-pre-line">{rec.action}</p>
-                    </div>
-                    <div className="bg-green-50 p-4 rounded-lg">
-                      <p className="text-sm font-medium text-green-900 mb-2 flex items-center gap-2">
-                        <TrendingUp className="h-4 w-4" />
-                        الأثر المتوقع / Impact attendu
-                      </p>
-                      <p className="text-green-800">{rec.expectedImpact}</p>
-                    </div>
-                  </CardContent>
-                </Card>
-              </motion.div>
-            )
-          })}
-        </div>
-      )}
-
-      {/* How it works */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.3 }}
-      >
-        <Card className="bg-gradient-to-r from-gray-50 to-slate-50">
-          <CardHeader>
+      <Card className="overflow-hidden border-purple-200 shadow-sm">
+        <CardHeader className="bg-gradient-to-r from-purple-50 to-indigo-50 border-b">
+          <div className="flex items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2">
-              <Lightbulb className="h-5 w-5 text-yellow-500" />
-              كيف يعمل الذكاء الاصطناعي؟ / Comment ça marche?
+              <Sparkles className="h-5 w-5 text-purple-600" />
+              محادثة المزرعة / Discussion de la ferme
             </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-3 text-gray-700">
-            <p>
-              <strong>1. تحليل شامل:</strong> يفحص الذكاء الاصطناعي كل بقرة على حدة (الإنتاج، حالة الجسم، مرحلة الحلابة، الحمل)
-            </p>
-            <p>
-              <strong>2. حساب الاحتياجات الدقيقة:</strong> يستخدم معايير INRA 2018 لحساب احتياجات الطاقة والبروتين والمعادن
-            </p>
-            <p>
-              <strong>3. تحليل الفجوات:</strong> يقارن الاحتياجات مع الوجبات الحالية ويحدد النواقص والفوائض
-            </p>
-            <p>
-              <strong>4. توصيات ذكية:</strong> يولد توصيات مخصصة مع نسبة ثقة وأثر متوقع
-            </p>
-            <p>
-              <strong>5. أولويات واضحة:</strong> يرتب التوصيات حسب الأهمية (عالية، متوسطة، منخفضة)
-            </p>
-          </CardContent>
-        </Card>
-      </motion.div>
+            <Badge variant="outline">INRA 2018</Badge>
+          </div>
+        </CardHeader>
+        <CardContent className="p-0">
+          <div className="min-h-[340px] max-h-[560px] overflow-y-auto space-y-4 p-4 bg-white">
+            {messages.length === 0 && (
+              <div className="flex min-h-[280px] items-center justify-center text-center text-gray-500">
+                <div className="max-w-md space-y-2">
+                  <Brain className="h-10 w-10 mx-auto text-purple-300" />
+                  <p className="font-medium text-gray-700">كيف يمكنني مساعدتك؟</p>
+                  <p className="text-sm">اسأل عن العليقة، الطاقة، البروتين، إنتاج الحليب أو صحة أي بقرة.</p>
+                </div>
+              </div>
+            )}
+            {messages.map((message) => {
+              const text = getMessageText(message)
+              if (!text) return null
+              const isUser = message.role === "user"
+              return (
+                <div key={message.id} className={`flex gap-3 ${isUser ? "justify-end" : "justify-start"}`}>
+                  {!isUser && <Brain className="h-7 w-7 shrink-0 rounded-full bg-purple-100 p-1.5 text-purple-600" />}
+                  <div className={`max-w-[85%] rounded-2xl px-4 py-3 whitespace-pre-wrap ${isUser ? "bg-purple-600 text-white" : "bg-gray-100 text-gray-800"}`}>
+                    <div className="mb-1 flex items-center gap-2 text-xs opacity-70">
+                      {isUser ? <UserRound className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}
+                      {isUser ? "أنت" : "مساعد INRA"}
+                    </div>
+                    {text}
+                  </div>
+                </div>
+              )
+            })}
+            {status === "submitted" || status === "streaming" ? (
+              <div className="flex items-center gap-2 text-sm text-purple-600">
+                <Loader2 className="h-4 w-4 animate-spin" /> جاري إعداد الإجابة...
+              </div>
+            ) : null}
+            {error && <p className="text-sm text-red-600">تعذر إرسال الرسالة. تحقق من إعداد Gemini وحاول مجددًا.</p>}
+          </div>
+          <form onSubmit={submitMessage} className="flex gap-2 border-t bg-gray-50 p-3">
+            <textarea
+              value={input}
+              onChange={(event) => setInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault()
+                  event.currentTarget.form?.requestSubmit()
+                }
+              }}
+              placeholder="اكتب سؤالك بالعربية أو الفرنسية..."
+              className="min-h-[48px] flex-1 resize-none rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
+              aria-label="رسالة المساعد"
+            />
+            <Button type="submit" disabled={!input.trim() || status === "submitted" || status === "streaming"} className="self-end bg-purple-600 hover:bg-purple-700">
+              <Send className="h-4 w-4" />
+              <span className="sr-only">إرسال</span>
+            </Button>
+          </form>
+        </CardContent>
+      </Card>
+    </div>
+  )
+}
+
+function Stat({ label, value, color }: { label: string; value: string | number; color: string }) {
+  return (
+    <div className="text-center p-3 bg-white rounded-lg">
+      <p className="text-sm text-gray-600">{label}</p>
+      <p className={`text-2xl font-bold ${color}`}>{value}</p>
     </div>
   )
 }
