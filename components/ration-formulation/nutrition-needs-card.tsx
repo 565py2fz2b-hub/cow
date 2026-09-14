@@ -1,0 +1,233 @@
+"use client"
+
+import { AnimatePresence, motion } from "framer-motion"
+import { AlertCircle, Brain, Calculator, CheckCircle, ChevronDown, ChevronUp, Download, Info, Plus, Save, Sparkles, Trash2 } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { QuantityUnitInput } from "./quantity-unit-input"
+
+export function NutritionNeedsCard(props: any) {
+  const { targetIsMixed, aggregateNeeds, headCount, safeHeadCount } = props
+
+  return (
+    <>
+          <Card className="border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Info className="h-5 w-5 text-blue-600" />
+
+                2️⃣ الاحتياجات الغذائية / Besoins nutritionnels
+              </CardTitle>
+            </CardHeader>
+
+            <CardContent className="space-y-5">
+              {targetIsMixed && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+                  <div className="flex items-start gap-2">
+                    <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+
+                    <div>
+                      <p className="font-medium">
+                        المجموعة تحتوي أنواع حيوانات مختلفة
+                      </p>
+
+                      <p className="mt-1">
+                        افصل العجلات والأبقار الجافة والأبقار الحلوب
+                        قبل إنشاء عليقة موحدة.
+                      </p>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                <div className="rounded-lg border border-amber-200 bg-white p-3 text-center">
+                  <p className="text-xs text-gray-600">
+                    سعة الاستهلاك MS
+                  </p>
+
+                  <p className="text-2xl font-bold text-amber-900">
+                    {aggregateNeeds.intakeCapacity.toFixed(
+                      1
+                    )}
+
+                    <span className="ml-1 text-xs">
+                      kg
+                    </span>
+                  </p>
+
+                  {headCount > 1 && (
+                    <p className="mt-1 text-xs text-amber-700">
+                      {(
+                        aggregateNeeds.intakeCapacity /
+                        safeHeadCount
+                      ).toFixed(1)}{" "}
+                      kg / tête
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-lg border border-blue-200 bg-white p-3 text-center">
+                  <p className="text-xs text-gray-600">
+                    طاقة UFL
+                  </p>
+
+                  <p className="text-2xl font-bold text-blue-900">
+                    {aggregateNeeds.energy.total.toFixed(
+                      1
+                    )}
+                  </p>
+
+                  {headCount > 1 && (
+                    <p className="mt-1 text-xs text-blue-700">
+                      {(
+                        aggregateNeeds.energy.total /
+                        safeHeadCount
+                      ).toFixed(1)}{" "}
+                      UFL / tête
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-lg border border-red-200 bg-white p-3 text-center">
+                  <p className="text-xs text-gray-600">
+                    بروتين PDI
+                  </p>
+
+                  <p className="text-2xl font-bold text-red-900">
+                    {aggregateNeeds.protein.total.toFixed(
+                      0
+                    )}
+
+                    <span className="ml-1 text-xs">
+                      g
+                    </span>
+                  </p>
+
+                  {headCount > 1 && (
+                    <p className="mt-1 text-xs text-red-700">
+                      {(
+                        aggregateNeeds.protein.total /
+                        safeHeadCount
+                      ).toFixed(0)}{" "}
+                      g / tête
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-lg border border-cyan-200 bg-white p-3 text-center">
+                  <p className="text-xs text-gray-600">
+                    كالسيوم Ca
+                  </p>
+
+                  <p className="text-2xl font-bold text-cyan-900">
+                    {aggregateNeeds.minerals.calcium.toFixed(
+                      0
+                    )}
+
+                    <span className="ml-1 text-xs">
+                      g
+                    </span>
+                  </p>
+
+                  {headCount > 1 && (
+                    <p className="mt-1 text-xs text-cyan-700">
+                      {(
+                        aggregateNeeds.minerals.calcium /
+                        safeHeadCount
+                      ).toFixed(1)}{" "}
+                      g / tête
+                    </p>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
+                <div className="rounded-lg border bg-white p-3">
+                  <p className="mb-2 font-medium text-blue-900">
+                    تفاصيل الطاقة
+                  </p>
+
+                  <div className="space-y-1 text-gray-700">
+                    <p>
+                      الصيانة:{" "}
+                      {aggregateNeeds.energy.maintenance.toFixed(
+                        1
+                      )}{" "}
+                      UFL
+                    </p>
+
+                    <p>
+                      الإنتاج:{" "}
+                      {aggregateNeeds.energy.production.toFixed(
+                        1
+                      )}{" "}
+                      UFL
+                    </p>
+
+                    <p>
+                      الحمل:{" "}
+                      {aggregateNeeds.energy.pregnancy.toFixed(
+                        1
+                      )}{" "}
+                      UFL
+                    </p>
+
+                    <p>
+                      النمو:{" "}
+                      {aggregateNeeds.energy.growth.toFixed(
+                        1
+                      )}{" "}
+                      UFL
+                    </p>
+                  </div>
+                </div>
+
+                <div className="rounded-lg border bg-white p-3">
+                  <p className="mb-2 font-medium text-red-900">
+                    تفاصيل البروتين
+                  </p>
+
+                  <div className="space-y-1 text-gray-700">
+                    <p>
+                      الصيانة:{" "}
+                      {aggregateNeeds.protein.maintenance.toFixed(
+                        0
+                      )}{" "}
+                      g PDI
+                    </p>
+
+                    <p>
+                      الإنتاج:{" "}
+                      {aggregateNeeds.protein.production.toFixed(
+                        0
+                      )}{" "}
+                      g PDI
+                    </p>
+
+                    <p>
+                      الحمل:{" "}
+                      {aggregateNeeds.protein.pregnancy.toFixed(
+                        0
+                      )}{" "}
+                      g PDI
+                    </p>
+
+                    <p>
+                      النمو:{" "}
+                      {aggregateNeeds.protein.growth.toFixed(
+                        0
+                      )}{" "}
+                      g PDI
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </CardContent>
+          </Card>
+
+    </>
+  )
+}

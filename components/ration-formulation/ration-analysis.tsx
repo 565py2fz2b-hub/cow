@@ -1,0 +1,448 @@
+"use client"
+
+import { AnimatePresence, motion } from "framer-motion"
+import { AlertCircle, Brain, Calculator, CheckCircle, ChevronDown, ChevronUp, Download, Info, Plus, Save, Sparkles, Trash2 } from "lucide-react"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
+import { Button } from "@/components/ui/button"
+import { Badge } from "@/components/ui/badge"
+import { Input } from "@/components/ui/input"
+import { QuantityUnitInput } from "./quantity-unit-input"
+
+export function RationAnalysis(props: any) {
+  const { analysisResult, aggregateNeeds, headCount, averageSummary, intakeUtilization, forageLevel, calciumRatio, calciumToPhosphorusRatio } = props
+
+  return (
+    <>
+          {analysisResult && (
+            <Card
+              className={
+                analysisResult.isBalanced
+                  ? "border-green-300"
+                  : "border-orange-300"
+              }
+            >
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  {analysisResult.isBalanced ? (
+                    <>
+                      <CheckCircle className="h-5 w-5 text-green-600" />
+
+                      عليقة متوازنة
+                    </>
+                  ) : (
+                    <>
+                      <AlertCircle className="h-5 w-5 text-orange-600" />
+
+                      العليقة تحتاج إلى تحسين
+                    </>
+                  )}
+                </CardTitle>
+              </CardHeader>
+
+              <CardContent className="space-y-4">
+                {/* الإجماليات */}
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+                  <div className="rounded bg-blue-50 p-3 text-center">
+                    <p className="text-xs text-gray-600">
+                      المادة الجافة MS
+                    </p>
+
+                    <p className="text-xl font-bold">
+                      {analysisResult.totalDM.toFixed(
+                        1
+                      )}
+                    </p>
+
+                    <p className="text-xs text-gray-600">
+                      السعة:{" "}
+                      {analysisResult.intakeCapacity.toFixed(
+                        1
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded bg-green-50 p-3 text-center">
+                    <p className="text-xs text-gray-600">
+                      الطاقة UFL
+                    </p>
+
+                    <p className="text-xl font-bold">
+                      {analysisResult.totalUFL.toFixed(
+                        1
+                      )}
+                    </p>
+
+                    <p className="text-xs text-gray-600">
+                      الاحتياج:{" "}
+                      {aggregateNeeds.energy.total.toFixed(
+                        1
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded bg-purple-50 p-3 text-center">
+                    <p className="text-xs text-gray-600">
+                      البروتين PDI
+                    </p>
+
+                    <p className="text-xl font-bold">
+                      {analysisResult.totalPDI.toFixed(
+                        0
+                      )}
+                    </p>
+
+                    <p className="text-xs text-gray-600">
+                      الاحتياج:{" "}
+                      {aggregateNeeds.protein.total.toFixed(
+                        0
+                      )}
+                    </p>
+                  </div>
+
+                  <div className="rounded bg-yellow-50 p-3 text-center">
+                    <p className="text-xs text-gray-600">
+                      الألياف NDF
+                    </p>
+
+                    <p className="text-xl font-bold">
+                      {analysisResult.totalNDF.toFixed(
+                        1
+                      )}
+                      %
+                    </p>
+
+                    <p className="text-xs text-gray-600">
+                      أعلاف خشنة:{" "}
+                      {analysisResult.foragePercent.toFixed(
+                        1
+                      )}
+                      %
+                    </p>
+                  </div>
+                </div>
+
+                {/* مؤشرات التوازن */}
+                <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
+                  <div className="rounded-lg border p-3">
+                    <p className="text-gray-600">
+                      توازن الطاقة
+                    </p>
+
+                    <p
+                      className={`text-lg font-bold ${
+                        analysisResult.energyBalance <
+                        -5
+                          ? "text-red-600"
+                          : analysisResult.energyBalance >
+                              10
+                            ? "text-orange-600"
+                            : "text-green-600"
+                      }`}
+                    >
+                      {analysisResult.energyBalance.toFixed(
+                        1
+                      )}
+                      %
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border p-3">
+                    <p className="text-gray-600">
+                      توازن البروتين
+                    </p>
+
+                    <p
+                      className={`text-lg font-bold ${
+                        analysisResult.proteinBalance <
+                        -5
+                          ? "text-red-600"
+                          : analysisResult.proteinBalance >
+                              15
+                            ? "text-orange-600"
+                            : "text-green-600"
+                      }`}
+                    >
+                      {analysisResult.proteinBalance.toFixed(
+                        1
+                      )}
+                      %
+                    </p>
+                  </div>
+
+                  <div className="rounded-lg border p-3">
+                    <p className="text-gray-600">
+                      قيمة الإشغال
+                    </p>
+
+                    <p className="text-lg font-bold">
+                      {(
+                        analysisResult.dietFillValue ??
+                        0
+                      ).toFixed(2)}
+                    </p>
+                  </div>
+                </div>
+
+                {/* متوسط الرأس الواحد */}
+                <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-4">
+                  <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                    <div>
+                      <h4 className="font-bold text-cyan-950">
+                        📊 متوسط الرأس الواحد
+                      </h4>
+
+                      <p className="text-xs text-cyan-800">
+                        Moyenne par tête
+                      </p>
+                    </div>
+
+                    <Badge className="w-fit bg-cyan-100 text-cyan-900 hover:bg-cyan-100">
+                      {headCount}{" "}
+                      {headCount > 1
+                        ? "رؤوس"
+                        : "رأس"}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        MS / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-cyan-950">
+                        {averageSummary.dryMatter.toFixed(
+                          2
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        kg MS
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-green-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        UFL / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-green-700">
+                        {averageSummary.ufl.toFixed(
+                          2
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        UFL
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-purple-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        PDI / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-purple-700">
+                        {averageSummary.pdi.toFixed(
+                          0
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        g PDI
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-orange-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        سعة الاستهلاك / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-orange-700">
+                        {averageSummary.intake.toFixed(
+                          2
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        kg MS
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-blue-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        Ca / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-blue-700">
+                        {averageSummary.calcium.toFixed(
+                          1
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        g
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-indigo-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        P / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-indigo-700">
+                        {averageSummary.phosphorus.toFixed(
+                          1
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        g
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* كثافة العليقة */}
+                  <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+                      <p className="text-xs text-blue-700">
+                        الكثافة الطاقية
+                      </p>
+
+                      <p className="mt-1 text-2xl font-bold text-blue-950">
+                        {averageSummary.density.toFixed(
+                          2
+                        )}
+                      </p>
+
+                      <p className="text-sm text-blue-800">
+                        UFL/kg MS
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-purple-200 bg-purple-50 p-4">
+                      <p className="text-xs text-purple-700">
+                        الكثافة البروتينية
+                      </p>
+
+                      <p className="mt-1 text-2xl font-bold text-purple-950">
+                        {averageSummary.proteinDensity.toFixed(
+                          0
+                        )}
+                      </p>
+
+                      <p className="text-sm text-purple-800">
+                        g PDI/kg MS
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* مؤشرات إضافية */}
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+                    <div className="rounded-lg bg-white p-3">
+                      <p className="text-xs text-gray-500">
+                        استغلال السعة
+                      </p>
+
+                      <p className="font-bold text-gray-900">
+                        {intakeUtilization.toFixed(
+                          1
+                        )}
+                        %
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg bg-white p-3">
+                      <p className="text-xs text-gray-500">
+                        أعلاف خشنة
+                      </p>
+
+                      <p className="font-bold text-gray-900">
+                        {forageLevel.toFixed(
+                          1
+                        )}
+                        %
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg bg-white p-3">
+                      <p className="text-xs text-gray-500">
+                        تغطية Ca
+                      </p>
+
+                      <p className="font-bold text-gray-900">
+                        {calciumRatio.toFixed(
+                          1
+                        )}
+                        %
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg bg-white p-3">
+                      <p className="text-xs text-gray-500">
+                        Ca:P
+                      </p>
+
+                      <p className="font-bold text-gray-900">
+                        {calciumToPhosphorusRatio.toFixed(
+                          2
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* التنبيهات */}
+                {analysisResult.warnings.length >
+                  0 && (
+                  <div className="space-y-2">
+                    <p className="font-medium text-orange-900">
+                      التنبيهات
+                    </p>
+
+                    {analysisResult.warnings.map(
+                      (
+                        warning: string,
+                        index: number
+                      ) => (
+                        <p
+                          key={`warning-${index}`}
+                          className="rounded bg-orange-50 p-2 text-sm text-orange-800"
+                        >
+                          {warning}
+                        </p>
+                      )
+                    )}
+                  </div>
+                )}
+
+                {/* التوصيات */}
+                {analysisResult.recommendations.length >
+                  0 && (
+                  <div className="space-y-2">
+                    <p className="font-medium text-blue-900">
+                      التوصيات
+                    </p>
+
+                    {analysisResult.recommendations.map(
+                      (
+                        recommendation: string,
+                        index: number
+                      ) => (
+                        <p
+                          key={`recommendation-${index}`}
+                          className="rounded bg-blue-50 p-2 text-sm text-blue-800"
+                        >
+                          {recommendation}
+                        </p>
+                      )
+                    )}
+                  </div>
+                )}
+              </CardContent>
+            </Card>
+          )}
+
+    </>
+  )
+}
