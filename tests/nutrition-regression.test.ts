@@ -2,7 +2,7 @@ import assert from "node:assert/strict"
 import { readFileSync, writeFileSync } from "node:fs"
 import { test } from "node:test"
 import * as nutrition from "@/lib/nutrition"
-import * as advanced from "@/lib/nutrition/_advanced-calculations"
+import * as advanced from "@/lib/nutrition"
 
 const SNAPSHOT_PATH = new URL("./nutrition-regression.snapshot.json", import.meta.url)
 
