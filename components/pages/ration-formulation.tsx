@@ -141,7 +141,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
   }, [selectedCow, currentRation, feedLibrary, groupHeadCount])
 
   // Initialize quantities when dialog opens
-  // الأعلاف المعدنية والمكملات (CMV) تُضاف عادةً بالغرام وليس بالكيلوغرام
   useEffect(() => {
     if (showAddIngredient) {
       const initialQuantities: Record<string, number> = {}
@@ -149,21 +148,19 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
       feedLibrary.forEach(feed => {
         const isSmallDose = feed.type === "mineral" || feed.type === "supplement"
         initialUnits[feed.id] = isSmallDose ? "g" : "kg"
-        initialQuantities[feed.id] = isSmallDose ? 0.05 : 1 // 0.05 كغ = 50 غ
+        initialQuantities[feed.id] = isSmallDose ? 0.05 : 1 
       })
       setIngredientQuantities(initialQuantities)
       setIngredientUnits(initialUnits)
     }
   }, [showAddIngredient, feedLibrary])
 
-  // وحدة عرض/تعديل الكمية لمكون موجود في العليقة الحالية
   const getComponentUnit = (ingredientId: string, quantity: number, type: string): "kg" | "g" => {
     if (componentUnits[ingredientId]) return componentUnits[ingredientId]
     if (type === "mineral" || type === "supplement") return "g"
     return quantity < 1 ? "g" : "kg"
   }
 
-  // تحديث الكمية الإجمالية الافتراضية عند تغيير القالب المختار
   useEffect(() => {
     const template = formulaTemplates.find(t => t.id === selectedTemplateId)
     if (template) {
@@ -171,7 +168,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     }
   }, [selectedTemplateId])
 
-  // إنشاء عليقة تلقائياً بالذكاء الاصطناعي
   const handleAutoGenerate = () => {
     if (!selectedCow) {
       toast({
@@ -226,7 +222,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     }, 1500)
   }
 
-  // تطبيق قالب جاهز (فورمولة محددة مسبقاً) على العليقة الحالية
   const handleApplyTemplate = () => {
     const template = formulaTemplates.find(t => t.id === selectedTemplateId)
     if (!template) return
@@ -299,7 +294,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
       type: createdCount > 0 ? "info" : "success",
     })
 
-    // تنبيه منفصل بالأعلاف اللي قيمها تقريبية أو تحتاج مراجعة يدوية (منتجات تجارية أو مصادر غير موحدة)
     if (itemNotes.length > 0) {
       toast({
         title: "⚠️ راجع هذي القيم يدوياً / À vérifier",
@@ -309,14 +303,11 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     }
   }
 
-  // تنسيق الكمية للعرض: غرام إذا كانت أقل من 1 كغ (مناسب لـ CMV والمعادن)
   const formatQuantity = (kg: number): string => {
     if (kg < 1) return `${Math.round(kg * 1000)} غ / g`
     return `${kg.toFixed(2)} كغ / kg`
   }
 
-  // تحويل الكمية من مادة جافة (MS) إلى الوزن الطازج (as-fed) - هذا اللي فعلياً يوزنه المزارع بالخلاط
-  // مثال: 8 كغ MS من سيلاج ذرة (32% مادة جافة) = 8 ÷ 0.32 = 25 كغ طازج
   const getFreshWeight = (quantityMS: number, dryMatterPercent: number): number => {
     if (!dryMatterPercent || dryMatterPercent <= 0) return quantityMS
     return quantityMS / (dryMatterPercent / 100)
@@ -326,7 +317,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     return formatQuantity(getFreshWeight(quantityMS, dryMatterPercent))
   }
 
-  // استخراج تفاصيل تركيبة (formule) وجبة محفوظة - كل مكوّن مع كميته ونسبته من الإجمالي
   const getRationFormulaRows = (ration: Ration) => {
     return ration.components
       .map((comp) => {
@@ -338,7 +328,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
       .filter((row): row is NonNullable<typeof row> => row !== null)
   }
 
-  // تشغيل طباعة/تصدير PDF لوجبة محفوظة معينة (يستخدم نافذة الطباعة المدمجة بالمتصفح - تدعم العربي بدون مشاكل خطوط)
   useEffect(() => {
     if (printRationId) {
       const timer = setTimeout(() => window.print(), 150)
@@ -352,8 +341,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     return () => window.removeEventListener("afterprint", handleAfterPrint)
   }, [])
 
-  // تحويل مجموعة إنتاج إلى "بقرة افتراضية" تمثّل متوسط المجموعة
-  // بهذي الطريقة نقدر نستخدم كل دوال حساب الاحتياجات الموجودة (INRA) بدون أي تكرار للمنطق
   const isGroupSelection = (cow: Cow | null): boolean => !!cow?.id.startsWith("group-")
 
   const groupToVirtualCow = (group: ProductionGroup, allCows: Cow[]): Cow => {
@@ -386,7 +373,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     }
   }
 
-  // إضافة مكون يدوياً (quantity دائماً بالكيلوغرام - التحويل من غرام يتم قبل الاستدعاء)
   const handleAddIngredient = (ingredient: FeedIngredient, quantity: number) => {
     const existing = currentRation.find(c => c.ingredientId === ingredient.id)
     if (existing) {
@@ -414,12 +400,10 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     setSearchQuery("")
   }
 
-  // حذف مكون
   const handleRemoveIngredient = (ingredientId: string) => {
     setCurrentRation(currentRation.filter(c => c.ingredientId !== ingredientId))
   }
 
-  // تعديل كمية
   const handleUpdateQuantity = (ingredientId: string, quantity: number) => {
     if (quantity <= 0) {
       handleRemoveIngredient(ingredientId)
@@ -432,7 +416,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     }
   }
 
-  // حفظ العليقة
   const handleSaveRation = () => {
     if (!selectedCow) {
       toast({
@@ -500,14 +483,12 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
       type: "success",
     })
 
-    // إعادة تعيين
     setCurrentRation([])
     setRationName("")
     setSelectedCow(null)
     setGroupHeadCount(1)
   }
 
-  // الأعلاف المفلترة حسب البحث
   const filteredFeeds = feedLibrary.filter(feed => 
     feed.name.toLowerCase().includes(searchQuery.toLowerCase()) ||
     feed.nameAr?.includes(searchQuery) ||
@@ -516,7 +497,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
 
   return (
     <div className="space-y-6 pb-20">
-      {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -531,7 +511,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
         </p>
       </motion.div>
 
-      {/* Cow / Group Selector */}
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center justify-between">
@@ -709,7 +688,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
         </CardContent>
       </Card>
 
-      {/* Cow Nutritional Needs */}
       {selectedCow && (
         <>
           <Card className="bg-gradient-to-r from-blue-50 to-indigo-50 border-blue-200">
@@ -720,7 +698,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
               </CardTitle>
             </CardHeader>
             <CardContent className="space-y-6">
-              {/* Energy Needs */}
               <div className="space-y-3">
                 <h4 className="font-bold text-blue-900 flex items-center gap-2">
                   <Zap className="h-4 w-4" />
@@ -771,7 +748,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                 </div>
               </div>
 
-              {/* Protein Needs */}
               <div className="space-y-3">
                 <h4 className="font-bold text-red-900 flex items-center gap-2">
                   <Beef className="h-4 w-4" />
@@ -822,7 +798,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                 </div>
               </div>
 
-              {/* Intake Capacity & Minerals */}
               <div className="grid md:grid-cols-2 gap-4">
                 <div className="bg-white p-4 rounded-lg border border-amber-200">
                   <h4 className="font-bold text-amber-900 flex items-center gap-2 mb-3">
@@ -871,7 +846,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                 </div>
               </div>
 
-              {/* Formula Reference */}
               <div className="bg-blue-100 border-l-4 border-blue-600 p-3 rounded">
                 <p className="text-xs text-blue-900 flex items-center gap-2">
                   <Info className="h-3 w-3" />
@@ -882,7 +856,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
             </CardContent>
           </Card>
 
-          {/* احتياجات المجموعة الإجمالية - تظهر فقط عند تكوين وجبة لمجموعة (أكثر من رأس واحد) */}
           {groupHeadCount > 1 && (
             <Card className="bg-gradient-to-r from-teal-50 to-cyan-50 border-teal-300">
               <CardHeader>
@@ -946,7 +919,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
             </Card>
           )}
 
-          {/* AI Generation & Manual Addition */}
           <div className="grid md:grid-cols-2 gap-4">
             <Card className="bg-gradient-to-r from-purple-50 to-indigo-50 border-purple-200">
               <CardHeader>
@@ -956,7 +928,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                {/* Mode toggle: AI dynamique vs Formule prédéfinie */}
                 <div className="flex gap-2 mb-4 bg-white/60 p-1 rounded-lg border border-purple-200">
                   <button
                     type="button"
@@ -1032,7 +1003,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                         ))}
                       </select>
 
-                      {/* معاينة مكونات القالب المختار */}
                       {(() => {
                         const template = formulaTemplates.find(t => t.id === selectedTemplateId)
                         if (!template) return null
@@ -1115,7 +1085,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
             </Card>
           </div>
 
-          {/* Current Ration */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center justify-between">
@@ -1194,7 +1163,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                       )
                     })}
                   </AnimatePresence>
-                  {/* إجمالي الوزن الطازج (as-fed) - الوزن الفعلي اللي يُحمّل بالخلاط */}
                   <div className="flex justify-between items-center p-3 bg-blue-50 rounded-lg border border-blue-200 mt-2">
                     <span className="text-sm font-medium text-blue-900">
                       ⚖️ إجمالي الوزن الطازج المطلوب (as-fed):
@@ -1213,7 +1181,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
             </CardContent>
           </Card>
 
-          {/* Analysis Results */}
           {analysisResult && (
             <Card className={analysisResult.isBalanced ? "border-green-300" : "border-orange-300"}>
               <CardHeader>
@@ -1232,7 +1199,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                 </CardTitle>
               </CardHeader>
               <CardContent className="space-y-6">
-                {/* Summary Stats */}
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
                   <div className="text-center p-4 bg-blue-50 rounded-lg">
                     <p className="text-sm text-gray-600">المادة الجافة / MS</p>
@@ -1271,7 +1237,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                   </div>
                 </div>
 
-                {/* قيمة الإشغال (UEL) - نظام INRA لسعة الاستهلاك الفعلية */}
                 {analysisResult.dietFillValue !== undefined && (
                   <div className="flex items-center justify-between p-3 bg-indigo-50 rounded-lg border border-indigo-200 text-sm">
                     <div>
@@ -1284,7 +1249,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                   </div>
                 )}
 
-                {/* Balance Indicators */}
                 <div className="space-y-3">
                   <div>
                     <div className="flex justify-between text-sm mb-1">
@@ -1339,7 +1303,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                   </div>
                 </div>
 
-                {/* Warnings */}
                 {analysisResult.warnings.length > 0 && (
                   <div className="space-y-2">
                     <h4 className="font-medium text-orange-900 flex items-center gap-2">
@@ -1356,7 +1319,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                   </div>
                 )}
 
-                {/* Recommendations */}
                 {analysisResult.recommendations.length > 0 && (
                   <div className="space-y-2">
                     <h4 className="font-medium text-blue-900 flex items-center gap-2">
@@ -1376,7 +1338,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
             </Card>
           )}
 
-          {/* Save Ration */}
           {currentRation.length > 0 && (
             <Card className="bg-gradient-to-r from-green-50 to-emerald-50 border-green-200">
               <CardHeader>
@@ -1410,7 +1371,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
             </Card>
           )}
 
-          {/* Saved Rations */}
           {rations.length > 0 && (
             <Card>
               <CardHeader>
@@ -1494,7 +1454,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                             </div>
                           )}
 
-                          {/* أزرار: عرض التركيبة (formule) + تحميل PDF */}
                           <div className="flex gap-2 mt-3 pt-3 border-t">
                             <Button
                               variant="outline"
@@ -1571,17 +1530,20 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
         </>
       )}
 
-      {/* Add Ingredient Dialog */}
       <Dialog open={showAddIngredient} onOpenChange={setShowAddIngredient}>
         <DialogContent className="max-w-4xl max-h-[80vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>إضافة علف من المكتبة / Ajouter un aliment</DialogTitle>
             <DialogDescription>
-              اختر العلف وحدد الكمية بالكيلوغرام أو الغرام (مادة جافة) — يُفضل استخدام الغرام لإضافات CMV والمعادن
+              <span className="block mb-2">اختر العلف وحدد الكمية بالكيلوغرام أو الغرام (مادة جافة) — يُفضل استخدام الغرام لإضافات CMV والمعادن.</span>
+              {groupHeadCount > 1 && (
+                <span className="block mt-2 p-2 bg-teal-50 text-teal-800 rounded border border-teal-200 text-sm">
+                  💡 <strong>تنبيه:</strong> أنت تقوم بإعداد وجبة لمجموعة ({groupHeadCount} رأس). يرجى إدخال <strong>الكمية الإجمالية للمجموعة بالكامل</strong> في الخلاط، وليس كمية الرأس الواحد.
+                </span>
+              )}
             </DialogDescription>
           </DialogHeader>
 
-          {/* Search */}
           <div className="relative">
             <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-gray-400" />
             <Input
@@ -1592,7 +1554,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
             />
           </div>
 
-          {/* Feed List */}
           <div className="space-y-2 max-h-96 overflow-y-auto">
             {filteredFeeds.length === 0 ? (
               <p className="text-center py-8 text-gray-500">
@@ -1660,7 +1621,6 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
         </DialogContent>
       </Dialog>
 
-      {/* منطقة الطباعة/تصدير PDF - تظهر فقط أثناء الطباعة (window.print) */}
       <style>{`
         @media print {
           body * { visibility: hidden; }
