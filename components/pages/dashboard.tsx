@@ -5,6 +5,7 @@ import { Users, Droplet, TrendingUp, AlertCircle, Calendar } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import type { Cow, Ration, HealthRecord } from "@/types"
+import { calculateIntakeCapacity } from "@/lib/calculations" 
 
 interface DashboardProps {
   cows: Cow[]
@@ -13,13 +14,18 @@ interface DashboardProps {
 }
 
 export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
-  // Calculate statistics
   const totalCows = cows.length
   const lactatingCows = cows.filter(c => c.pregnancyStatus !== "dry").length
-  const avgMilkProduction = cows.length > 0
-    ? cows.reduce((sum, c) => sum + c.dailyMilkProduction, 0) / cows.length
+  const avgMilkProduction = lactatingCows > 0
+    ? cows.reduce((sum, c) => sum + c.dailyMilkProduction, 0) / lactatingCows
     : 0
   const totalMilkProduction = cows.reduce((sum, c) => sum + c.dailyMilkProduction, 0)
+  
+  const totalLactatingDMI = cows
+    .filter(c => c.pregnancyStatus !== "dry")
+    .reduce((sum, c) => sum + calculateIntakeCapacity(c), 0);
+  
+  const avgFCE = totalLactatingDMI > 0 ? totalMilkProduction / totalLactatingDMI : 0;
   
   const upcomingCalvings = cows.filter(c => 
     c.pregnancyStatus === "pregnant" && c.daysPregnant && c.daysPregnant > 250
@@ -45,7 +51,7 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
       value: `${totalMilkProduction.toFixed(1)} L`,
       icon: Droplet,
       color: "from-green-500 to-emerald-600",
-      subtitle: `${avgMilkProduction.toFixed(1)} L/vache/jour`
+      subtitle: `FCE: ${avgFCE.toFixed(2)} L/kg MS`
     },
     {
       title: "Vêlages Prochains",
@@ -63,19 +69,17 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
     }
   ]
 
-  // Get cows needing attention
   const cowsNeedingAttention = cows.filter(c => {
     return (
       c.bodyConditionScore < 2.5 ||
       c.bodyConditionScore > 4 ||
       (c.pregnancyStatus === "pregnant" && c.daysPregnant && c.daysPregnant > 270) ||
-      c.dailyMilkProduction < 10
+      (c.dailyMilkProduction < 10 && c.pregnancyStatus !== "dry")
     )
   }).slice(0, 5)
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -85,7 +89,6 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
         <p className="text-gray-600">Vue d'ensemble de votre exploitation laitière</p>
       </motion.div>
 
-      {/* Stats Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         {stats.map((stat, index) => {
           const Icon = stat.icon
@@ -102,7 +105,7 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
                     <div className="space-y-2">
                       <p className="text-sm font-medium text-gray-600">{stat.title}</p>
                       <p className="text-3xl font-bold text-gray-900">{stat.value}</p>
-                      <p className="text-xs text-gray-500">{stat.subtitle}</p>
+                      <p className="text-xs text-gray-500 font-semibold">{stat.subtitle}</p>
                     </div>
                     <div className={`h-12 w-12 rounded-lg bg-gradient-to-br ${stat.color} flex items-center justify-center`}>
                       <Icon className="h-6 w-6 text-white" />
@@ -115,7 +118,6 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
         })}
       </div>
 
-      {/* Attention Required */}
       {cowsNeedingAttention.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -150,7 +152,7 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
                       {cow.pregnancyStatus === "pregnant" && cow.daysPregnant && cow.daysPregnant > 270 && (
                         <Badge className="bg-purple-500">Vêlage Imminent</Badge>
                       )}
-                      {cow.dailyMilkProduction < 10 && (
+                      {cow.dailyMilkProduction < 10 && cow.pregnancyStatus !== "dry" && (
                         <Badge variant="secondary">Faible Production</Badge>
                       )}
                     </div>
@@ -162,7 +164,6 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
         </motion.div>
       )}
 
-      {/* Recent Activity */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -247,7 +248,6 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
         </motion.div>
       </div>
 
-      {/* Quick Tips */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -259,8 +259,7 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
           </CardHeader>
           <CardContent>
             <p className="text-green-800">
-              La note d'état corporel (NEC) optimale pour une vache laitière en production est de 2,5 à 3,5. 
-              Surveillez régulièrement vos vaches pour ajuster l'alimentation et maintenir une production optimale.
+              L'efficacité de conversion alimentaire (FCE) mesure combien de litres de lait sont produits par kg de matière sèche consommée. Un bon FCE est généralement supérieur à 1.3 L/kg MS.
             </p>
           </CardContent>
         </Card>
