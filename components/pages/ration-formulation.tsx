@@ -21,7 +21,6 @@ import {
   Brain,
   Save,
   Info,
-  Users,
   ChevronDown,
   ChevronUp,
   Download,
@@ -77,11 +76,13 @@ import {
 
 interface RationFormulationProps {
   rations: Ration[]
+
   setRations: (
     rations: Ration[]
   ) => void
 
   feedLibrary: FeedIngredient[]
+
   setFeedLibrary: (
     feedLibrary: FeedIngredient[]
   ) => void
@@ -120,7 +121,7 @@ interface AnalysisResult {
 }
 
 // ==========================================
-// إدخال الكمية مع وحدة كغ أو غ
+// إدخال كمية بكيلوغرام أو غرام
 // ==========================================
 
 function QuantityUnitInput({
@@ -131,9 +132,11 @@ function QuantityUnitInput({
 }: {
   quantityKg: number
   unit: "kg" | "g"
+
   onUnitChange: (
     unit: "kg" | "g"
   ) => void
+
   onQuantityChangeKg: (
     quantityKg: number
   ) => void
@@ -429,9 +432,7 @@ export function RationFormulation({
           "cow" &&
         selectedCow
       ) {
-        return [
-          selectedCow,
-        ]
+        return [selectedCow]
       }
 
       return []
@@ -444,6 +445,12 @@ export function RationFormulation({
 
   const headCount =
     activeCows.length
+
+  const safeHeadCount =
+    Math.max(
+      1,
+      headCount
+    )
 
   const aggregateNeeds =
     useMemo(
@@ -479,6 +486,60 @@ export function RationFormulation({
     !targetIsLactating
 
   // ========================================
+  // متوسط الرأس الواحد وكثافة العليقة
+  // ========================================
+
+  const averageDryMatter =
+    analysisResult
+      ? analysisResult.totalDM /
+        safeHeadCount
+      : 0
+
+  const averageUFL =
+    analysisResult
+      ? analysisResult.totalUFL /
+        safeHeadCount
+      : 0
+
+  const averagePDI =
+    analysisResult
+      ? analysisResult.totalPDI /
+        safeHeadCount
+      : 0
+
+  const averageCalcium =
+    analysisResult
+      ? analysisResult.totalCalcium /
+        safeHeadCount
+      : 0
+
+  const averagePhosphorus =
+    analysisResult
+      ? analysisResult.totalPhosphorus /
+        safeHeadCount
+      : 0
+
+  const averageIntakeCapacity =
+    analysisResult
+      ? analysisResult.intakeCapacity /
+        safeHeadCount
+      : 0
+
+  const energyDensity =
+    analysisResult &&
+    analysisResult.totalDM > 0
+      ? analysisResult.totalUFL /
+        analysisResult.totalDM
+      : 0
+
+  const proteinDensity =
+    analysisResult &&
+    analysisResult.totalDM > 0
+      ? analysisResult.totalPDI /
+        analysisResult.totalDM
+      : 0
+
+  // ========================================
   // تحديث التحليل تلقائيًا
   // ========================================
 
@@ -508,7 +569,7 @@ export function RationFormulation({
   ])
 
   // ========================================
-  // تهيئة كميات ووحدات الإضافة
+  // تهيئة الكميات والوحدات
   // ========================================
 
   useEffect(() => {
@@ -528,10 +589,8 @@ export function RationFormulation({
     feedLibrary.forEach(
       (feed) => {
         const isSmallDose =
-          feed.type ===
-            "mineral" ||
-          feed.type ===
-            "supplement"
+          feed.type === "mineral" ||
+          feed.type === "supplement"
 
         initialUnits[feed.id] =
           isSmallDose
@@ -559,7 +618,7 @@ export function RationFormulation({
   ])
 
   // ========================================
-  // تحديد وحدة عرض المكون
+  // وحدة عرض المكون
   // ========================================
 
   const getComponentUnit = (
@@ -673,7 +732,7 @@ export function RationFormulation({
     )
 
   // ========================================
-  // تفاصيل تركيبة وجبة محفوظة (formule) - لعرضها وللطباعة/PDF
+  // تفاصيل تركيبة الوجبة المحفوظة
   // ========================================
 
   const getRationFormulaRows = (
@@ -703,10 +762,11 @@ export function RationFormulation({
             : 0
 
         const percent =
-          ration.totalDryMatter >
-          0
-            ? (quantity /
-                ration.totalDryMatter) *
+          ration.totalDryMatter > 0
+            ? (
+                quantity /
+                ration.totalDryMatter
+              ) *
               100
             : 0
 
@@ -715,6 +775,7 @@ export function RationFormulation({
           type: ingredient.type,
           quantity,
           percent,
+
           dryMatter:
             ingredient.dryMatter,
         }
@@ -729,7 +790,7 @@ export function RationFormulation({
   }
 
   // ========================================
-  // طباعة/تصدير PDF لوجبة محفوظة (نافذة الطباعة المدمجة بالمتصفح - تدعم العربي)
+  // طباعة الوجبة
   // ========================================
 
   useEffect(() => {
@@ -737,12 +798,18 @@ export function RationFormulation({
       return
     }
 
-    const timer = window.setTimeout(() => {
-      window.print()
-    }, 150)
+    const timer =
+      window.setTimeout(
+        () => {
+          window.print()
+        },
+        150
+      )
 
     return () =>
-      window.clearTimeout(timer)
+      window.clearTimeout(
+        timer
+      )
   }, [printRationId])
 
   useEffect(() => {
@@ -762,7 +829,6 @@ export function RationFormulation({
       )
   }, [])
 
-
   // ========================================
   // إنشاء عليقة تلقائيًا
   // ========================================
@@ -770,8 +836,7 @@ export function RationFormulation({
   const handleAutoGenerate =
     () => {
       if (
-        activeCows.length ===
-        0
+        activeCows.length === 0
       ) {
         toast({
           title:
@@ -783,8 +848,7 @@ export function RationFormulation({
       }
 
       if (
-        feedLibrary.length ===
-        0
+        feedLibrary.length === 0
       ) {
         toast({
           title:
@@ -819,8 +883,7 @@ export function RationFormulation({
               )
 
             if (
-              optimized.length ===
-              0
+              optimized.length === 0
             ) {
               toast({
                 title:
@@ -855,17 +918,17 @@ export function RationFormulation({
             toast({
               title:
                 "✨ تم إنشاء العليقة / Ration générée",
+
               description:
                 targetIsHeifer
                   ? "عليقة مخصصة للعجلات"
                   : targetIsDryCow
                     ? "عليقة مخصصة للأبقار الجافة"
                     : "عليقة مخصصة للأبقار الحلوب",
+
               type: "success",
             })
-          } catch (
-            error
-          ) {
+          } catch (error) {
             console.error(
               "Ration generation error:",
               error
@@ -905,8 +968,10 @@ export function RationFormulation({
         toast({
           title:
             "لا يمكن تطبيق قالب على مجموعة مختلطة",
+
           description:
             "افصل العجلات والجافة والحلوب في مجموعات مستقلة",
+
           type: "error",
         })
 
@@ -917,10 +982,12 @@ export function RationFormulation({
         toast({
           title:
             "القوالب الجاهزة مخصصة للأبقار الحلوب",
+
           description:
             targetIsHeifer
-              ? "استخدم الإنشاء التلقائي لإعداد عليقة مناسبة للعجلات"
-              : "استخدم الإنشاء التلقائي لإعداد عليقة مناسبة للأبقار الجافة",
+              ? "استخدم الإنشاء التلقائي للعجلات"
+              : "استخدم الإنشاء التلقائي للجافة",
+
           type: "error",
         })
 
@@ -937,22 +1004,8 @@ export function RationFormulation({
       if (!selectedTemplate) {
         toast({
           title:
-            "القالب غير موجود / Formule introuvable",
-          type: "error",
-        })
+            "القالب غير موجود",
 
-        return
-      }
-
-      if (
-        !Number.isFinite(
-          templateTotalKg
-        ) ||
-        templateTotalKg <= 0
-      ) {
-        toast({
-          title:
-            "الكمية الإجمالية غير صحيحة",
           type: "error",
         })
 
@@ -969,9 +1022,6 @@ export function RationFormulation({
       const newComponents:
         RationComponent[] = []
 
-      let createdCount = 0
-      let skippedCount = 0
-
       selectedTemplate.items.forEach(
         (item) => {
           const normalizedItemName =
@@ -981,31 +1031,21 @@ export function RationFormulation({
 
           let feed =
             updatedFeedLibrary.find(
-              (currentFeed) =>
+              (
+                currentFeed
+              ) =>
                 normalizeFeedName(
                   currentFeed.name
                 ) ===
-                  normalizedItemName ||
-                (
-                  currentFeed.nameFr &&
-                  normalizeFeedName(
-                    currentFeed.nameFr
-                  ) ===
-                    normalizedItemName
-                ) ||
-                (
-                  currentFeed.nameAr &&
-                  normalizeFeedName(
-                    currentFeed.nameAr
-                  ) ===
-                    normalizedItemName
-                )
+                normalizedItemName
             )
 
           if (!feed) {
             feed = {
               id: generateId(),
+
               name: item.name,
+
               type: item.type,
 
               dryMatter:
@@ -1069,67 +1109,39 @@ export function RationFormulation({
             updatedFeedLibrary.push(
               feed
             )
-
-            createdCount++
           }
-
-          const itemPercentage =
-            Number.isFinite(
-              item.percentage
-            )
-              ? Math.max(
-                  0,
-                  item.percentage
-                )
-              : 0
 
           const quantity =
-            (
-              itemPercentage /
-              100
-            ) *
+            (item.percentage /
+              100) *
             templateTotalKg
-
-          if (
-            quantity <= 0 ||
-            !Number.isFinite(
-              quantity
-            )
-          ) {
-            skippedCount++
-            return
-          }
 
           newComponents.push({
             ingredientId:
               feed.id,
 
-            quantity:
-              Math.round(
-                quantity * 1000
-              ) /
-              1000,
+            quantity,
           })
         }
       )
 
       if (
-        newComponents.length === 0
+        newComponents.length ===
+        0
       ) {
         toast({
           title:
             "القالب لا يحتوي مكونات صالحة",
+
           type: "error",
         })
 
         return
       }
 
-      if (createdCount > 0) {
-        setFeedLibrary(
-          updatedFeedLibrary
-        )
-      }
+      setFeedLibrary(
+        updatedFeedLibrary
+      )
 
       setCurrentRation(
         newComponents
@@ -1148,216 +1160,192 @@ export function RationFormulation({
 
       toast({
         title:
-          "✅ تم تطبيق القالب / Formule appliquée",
-
-        description:
-          createdCount > 0
-            ? `تم إنشاء ${createdCount} مكونات جديدة في مكتبة الأعلاف`
-            : skippedCount > 0
-              ? `تم تجاهل ${skippedCount} مكونات بكميات غير صالحة`
-              : "تم تطبيق جميع مكونات القالب",
+          "✅ تم تطبيق القالب",
 
         type: "success",
       })
     }
 
   // ========================================
-  // إضافة مكون إلى العليقة
+  // إضافة مكون للعليقة
   // ========================================
 
-  const handleAddIngredient = (
-    ingredient: FeedIngredient,
-    quantity: number
-  ) => {
-    const safeQuantity =
-      Number.isFinite(quantity)
-        ? Math.max(
-            0,
-            quantity
-          )
-        : 0
-
-    if (safeQuantity <= 0) {
-      toast({
-        title:
-          "أدخل كمية أكبر من صفر",
-        type: "error",
-      })
-
-      return
-    }
-
-    const availableQuantity =
-      Number.isFinite(
-        ingredient.availability
-      )
-        ? Math.max(
-            0,
-            ingredient.availability
-          )
-        : 0
-
-    if (
-      availableQuantity > 0 &&
-      safeQuantity >
-        availableQuantity
-    ) {
-      toast({
-        title:
-          "الكمية المطلوبة أكبر من المتوفر",
-        description:
-          `المتوفر من ${ingredient.name}: ${formatQuantity(
-            availableQuantity
-          )}`,
-        type: "error",
-      })
-
-      return
-    }
-
-    setCurrentRation(
-      (
-        previousRation
-      ) => {
-        const existingComponent =
-          previousRation.find(
-            (component) =>
-              component.ingredientId ===
-              ingredient.id
-          )
-
-        if (existingComponent) {
-          return previousRation.map(
-            (component) =>
-              component.ingredientId ===
-              ingredient.id
-                ? {
-                    ...component,
-
-                    quantity:
-                      Math.round(
-                        (
-                          component.quantity +
-                          safeQuantity
-                        ) *
-                          1000
-                      ) /
-                      1000,
-                  }
-                : component
-          )
-        }
-
-        return [
-          ...previousRation,
-          {
-            ingredientId:
-              ingredient.id,
-
-            quantity:
-              Math.round(
-                safeQuantity *
-                  1000
-              ) /
-              1000,
-          },
-        ]
-      }
-    )
-
-    setShowAddIngredient(false)
-    setSearchQuery("")
-
-    toast({
-      title:
-        "✅ تمت إضافة العلف / Aliment ajouté",
-      description:
-        ingredient.name,
-      type: "success",
-    })
-  }
-
-  // ========================================
-  // حذف مكون من العليقة
-  // ========================================
-
-  const handleRemoveIngredient = (
-    ingredientId: string
-  ) => {
-    setCurrentRation(
-      (
-        previousRation
-      ) =>
-        previousRation.filter(
-          (component) =>
-            component.ingredientId !==
-            ingredientId
+  const handleAddIngredient =
+    (
+      ingredient: FeedIngredient,
+      quantity: number
+    ) => {
+      const safeQuantity =
+        Number.isFinite(
+          quantity
         )
-    )
+          ? Math.max(
+              0,
+              quantity
+            )
+          : 0
 
-    setComponentUnits(
-      (
-        previousUnits
-      ) => {
-        const updatedUnits = {
-          ...previousUnits,
-        }
+      if (
+        safeQuantity <= 0
+      ) {
+        toast({
+          title:
+            "أدخل كمية أكبر من صفر",
 
-        delete updatedUnits[
-          ingredientId
-        ]
+          type: "error",
+        })
 
-        return updatedUnits
+        return
       }
-    )
-  }
+
+      setCurrentRation(
+        (
+          previousRation
+        ) => {
+          const existing =
+            previousRation.find(
+              (
+                component
+              ) =>
+                component.ingredientId ===
+                ingredient.id
+            )
+
+          if (existing) {
+            return previousRation.map(
+              (
+                component
+              ) =>
+                component.ingredientId ===
+                ingredient.id
+                  ? {
+                      ...component,
+
+                      quantity:
+                        component.quantity +
+                        safeQuantity,
+                    }
+                  : component
+            )
+          }
+
+          return [
+            ...previousRation,
+
+            {
+              ingredientId:
+                ingredient.id,
+
+              quantity:
+                safeQuantity,
+            },
+          ]
+        }
+      )
+
+      setShowAddIngredient(
+        false
+      )
+
+      setSearchQuery("")
+
+      toast({
+        title:
+          "✅ تمت إضافة العلف",
+
+        description:
+          ingredient.name,
+
+        type: "success",
+      })
+    }
+const handleRemoveIngredient =
+    (
+      ingredientId: string
+    ) => {
+      setCurrentRation(
+        (
+          previousRation
+        ) =>
+          previousRation.filter(
+            (
+              component
+            ) =>
+              component.ingredientId !==
+              ingredientId
+          )
+      )
+
+      setComponentUnits(
+        (
+          previousUnits
+        ) => {
+          const updatedUnits =
+            {
+              ...previousUnits,
+            }
+
+          delete updatedUnits[
+            ingredientId
+          ]
+
+          return updatedUnits
+        }
+      )
+    }
 
   // ========================================
   // تحديث كمية مكون
   // ========================================
 
-  const handleUpdateQuantity = (
-    ingredientId: string,
-    quantity: number
-  ) => {
-    const safeQuantity =
-      Number.isFinite(quantity)
-        ? Math.max(
-            0,
-            quantity
-          )
-        : 0
-
-    if (safeQuantity <= 0) {
-      handleRemoveIngredient(
-        ingredientId
-      )
-
-      return
-    }
-
-    setCurrentRation(
-      (
-        previousRation
-      ) =>
-        previousRation.map(
-          (component) =>
-            component.ingredientId ===
-            ingredientId
-              ? {
-                  ...component,
-
-                  quantity:
-                    Math.round(
-                      safeQuantity *
-                        1000
-                    ) /
-                    1000,
-                }
-              : component
+  const handleUpdateQuantity =
+    (
+      ingredientId: string,
+      quantity: number
+    ) => {
+      const safeQuantity =
+        Number.isFinite(
+          quantity
         )
-    )
-  }
+          ? Math.max(
+              0,
+              quantity
+            )
+          : 0
+
+      if (
+        safeQuantity <= 0
+      ) {
+        handleRemoveIngredient(
+          ingredientId
+        )
+
+        return
+      }
+
+      setCurrentRation(
+        (
+          previousRation
+        ) =>
+          previousRation.map(
+            (
+              component
+            ) =>
+              component.ingredientId ===
+              ingredientId
+                ? {
+                    ...component,
+
+                    quantity:
+                      Math.round(
+                        safeQuantity *
+                          1000
+                      ) / 1000,
+                  }
+                : component
+          )
+      )
+    }
 
   // ========================================
   // تغيير الهدف
@@ -1366,11 +1354,22 @@ export function RationFormulation({
   const handleChangeTarget =
     () => {
       setSelectedCow(null)
-      setSelectedGroup(null)
+
+      setSelectedGroup(
+        null
+      )
+
       setCurrentRation([])
-      setAnalysisResult(null)
+
+      setAnalysisResult(
+        null
+      )
+
       setRationName("")
-      setComponentUnits({})
+
+      setComponentUnits(
+        {}
+      )
     }
 
   // ========================================
@@ -1385,6 +1384,7 @@ export function RationFormulation({
         toast({
           title:
             "اختر حيوانًا أو مجموعة أولًا",
+
           type: "error",
         })
 
@@ -1398,6 +1398,7 @@ export function RationFormulation({
         toast({
           title:
             "أضف مكونات إلى العليقة",
+
           type: "error",
         })
 
@@ -1407,90 +1408,13 @@ export function RationFormulation({
       const safeRationName =
         rationName.trim()
 
-      if (!safeRationName) {
+      if (
+        !safeRationName
+      ) {
         toast({
           title:
             "أدخل اسم العليقة",
-          type: "error",
-        })
 
-        return
-      }
-
-      if (
-        selectionMode ===
-          "group" &&
-        !selectedGroup
-      ) {
-        toast({
-          title:
-            "المجموعة المختارة غير موجودة",
-          type: "error",
-        })
-
-        return
-      }
-
-      if (
-        selectionMode ===
-          "cow" &&
-        !selectedCow
-      ) {
-        toast({
-          title:
-            "الحيوان المختار غير موجود",
-          type: "error",
-        })
-
-        return
-      }
-
-      if (targetIsMixed) {
-        toast({
-          title:
-            "لا يمكن حفظ عليقة لمجموعة مختلطة",
-          description:
-            "افصل العجلات والجافة والحلوب في مجموعات مستقلة",
-          type: "error",
-        })
-
-        return
-      }
-
-      const validComponents =
-        currentRation
-          .filter(
-            (component) =>
-              Number.isFinite(
-                component.quantity
-              ) &&
-              component.quantity > 0 &&
-              feedLibrary.some(
-                (feed) =>
-                  feed.id ===
-                  component.ingredientId
-              )
-          )
-          .map(
-            (component) => ({
-              ...component,
-
-              quantity:
-                Math.round(
-                  component.quantity *
-                    1000
-                ) /
-                1000,
-            })
-          )
-
-      if (
-        validComponents.length ===
-        0
-      ) {
-        toast({
-          title:
-            "لا توجد مكونات صالحة للحفظ",
           type: "error",
         })
 
@@ -1500,7 +1424,7 @@ export function RationFormulation({
       const validation =
         validateRation(
           activeCows,
-          validComponents,
+          currentRation,
           feedLibrary
         )
 
@@ -1509,98 +1433,98 @@ export function RationFormulation({
 
       const targetGroup =
         selectionMode ===
-          "group"
-          ? selectedGroup!.name
-          : `${selectedCow!.name} (${selectedCow!.earTag})`
+        "group"
+          ? selectedGroup?.name ??
+            ""
+          : `${selectedCow?.name} (${selectedCow?.earTag})`
 
       const costPerDay =
-        validComponents.reduce(
+        currentRation.reduce(
           (
             totalCost,
             component
           ) => {
             const ingredient =
               feedLibrary.find(
-                (feed) =>
+                (
+                  feed
+                ) =>
                   feed.id ===
                   component.ingredientId
               )
 
-            const ingredientPrice =
-              ingredient &&
-              Number.isFinite(
-                ingredient.price
-              )
-                ? Math.max(
-                    0,
-                    ingredient.price
-                  )
-                : 0
+            if (
+              !ingredient
+            ) {
+              return totalCost
+            }
 
             return (
               totalCost +
-              ingredientPrice *
+              ingredient.price *
                 component.quantity
             )
           },
           0
         )
 
-      const newRation: Ration = {
-        id: generateId(),
+      const newRation: Ration =
+        {
+          id: generateId(),
 
-        name:
-          safeRationName,
+          name:
+            safeRationName,
 
-        targetGroup,
+          targetGroup,
 
-        components:
-          validComponents,
+          components:
+            currentRation,
 
-        headCount,
+          headCount,
 
-        totalDryMatter:
-          validation.totalDM,
+          totalDryMatter:
+            validation.totalDM,
 
-        totalUFL:
-          validation.totalUFL,
+          totalUFL:
+            validation.totalUFL,
 
-        totalPDI:
-          validation.totalPDI,
+          totalPDI:
+            validation.totalPDI,
 
-        totalNDF:
-          validation.totalNDF,
+          totalNDF:
+            validation.totalNDF,
 
-        totalCalcium:
-          validation.totalCalcium,
+          totalCalcium:
+            validation.totalCalcium,
 
-        totalPhosphorus:
-          validation.totalPhosphorus,
+          totalPhosphorus:
+            validation.totalPhosphorus,
 
-        energyNeeds: {
-          ...aggregateNeeds.energy,
-        },
+          energyNeeds: {
+            ...aggregateNeeds.energy,
+          },
 
-        proteinNeeds: {
-          ...aggregateNeeds.protein,
-        },
+          proteinNeeds: {
+            ...aggregateNeeds.protein,
+          },
 
-        isBalanced:
-          validation.isBalanced,
+          isBalanced:
+            validation.isBalanced,
 
-        warnings: [
-          ...validation.warnings,
-        ],
+          warnings: [
+            ...validation.warnings,
+          ],
 
-        recommendations: [
-          ...validation.recommendations,
-        ],
+          recommendations: [
+            ...validation.recommendations,
+          ],
 
-        costPerDay,
+          costPerDay,
 
-        createdAt: now,
-        updatedAt: now,
-      }
+          createdAt: now,
+
+          updatedAt: now,
+        }
 
       setRations([
         ...rations,
@@ -1609,16 +1533,25 @@ export function RationFormulation({
 
       toast({
         title:
-          "✅ تم حفظ العليقة / Ration sauvegardée",
+          "✅ تم حفظ العليقة",
+
         description:
           safeRationName,
+
         type: "success",
       })
 
       setCurrentRation([])
-      setAnalysisResult(null)
+
+      setAnalysisResult(
+        null
+      )
+
       setRationName("")
-      setComponentUnits({})
+
+      setComponentUnits(
+        {}
+      )
     }
 
   // ========================================
@@ -1644,14 +1577,9 @@ export function RationFormulation({
           feed.nameAr,
           feed.nameFr,
         ]
-          .filter(
-            (
-              name
-            ): name is string =>
-              Boolean(name)
-          )
+          .filter(Boolean)
           .map((name) =>
-            name.toLowerCase()
+            name!.toLowerCase()
           )
 
         return names.some(
@@ -1662,8 +1590,7 @@ export function RationFormulation({
         )
       }
     )
-
-  // ========================================
+// ========================================
   // تسمية الهدف المختار
   // ========================================
 
@@ -1687,8 +1614,95 @@ export function RationFormulation({
           )
         : ""
 
+  // ========================================
+  // مؤشرات التغذية
+  // ========================================
+
+  const calciumRatio =
+    aggregateNeeds
+      .minerals.calcium > 0
+      ? (
+          (analysisResult
+            ?.totalCalcium ??
+            0) /
+          aggregateNeeds
+            .minerals.calcium
+        ) *
+        100
+      : 0
+
+  const phosphorusRatio =
+    aggregateNeeds
+      .minerals.phosphorus > 0
+      ? (
+          (analysisResult
+            ?.totalPhosphorus ??
+            0) /
+          aggregateNeeds
+            .minerals.phosphorus
+        ) *
+        100
+      : 0
+
+  const calciumToPhosphorusRatio =
+    analysisResult &&
+    analysisResult
+      .totalPhosphorus > 0
+      ? analysisResult.totalCalcium /
+        analysisResult.totalPhosphorus
+      : 0
+
+  const forageLevel =
+    analysisResult
+      ?.foragePercent ?? 0
+
+  const intakeUtilization =
+    analysisResult &&
+    analysisResult
+      .intakeCapacity > 0
+      ? (
+          analysisResult.totalDM /
+          analysisResult.intakeCapacity
+        ) *
+        100
+      : 0
+
+  // ========================================
+  // معلومات متوسط الرأس
+  // ========================================
+
+  const averageSummary = {
+    dryMatter:
+      averageDryMatter,
+
+    ufl:
+      averageUFL,
+
+    pdi:
+      averagePDI,
+
+    calcium:
+      averageCalcium,
+
+    phosphorus:
+      averagePhosphorus,
+
+    intake:
+      averageIntakeCapacity,
+
+    density:
+      energyDensity,
+
+    proteinDensity:
+      proteinDensity,
+  }
+
+  // ========================================
+  // بداية الواجهة
+  // ========================================
+
   return (
-    <div className="space-y-6 pb-20">
+<div className="space-y-6 pb-20">
       {/* عنوان الصفحة */}
       <motion.div
         initial={{
@@ -1720,11 +1734,9 @@ export function RationFormulation({
               1️⃣ اختر الهدف / Sélectionner la cible
             </span>
 
-            {activeCows.length >
-              0 && (
+            {activeCows.length > 0 && (
               <Badge className="bg-green-100 text-green-800">
-                {selectionMode ===
-                "group"
+                {selectionMode === "group"
                   ? `👥 مجموعة (${headCount} رأس)`
                   : `🐄 ${selectedCow?.name}`}
               </Badge>
@@ -1733,23 +1745,16 @@ export function RationFormulation({
         </CardHeader>
 
         <CardContent>
-          {activeCows.length ===
-            0 && (
+          {activeCows.length === 0 && (
             <div className="mb-4 flex w-fit gap-2 rounded-lg bg-gray-100 p-1">
               <button
                 type="button"
                 onClick={() => {
-                  setSelectionMode(
-                    "cow"
-                  )
-
-                  setSelectedGroup(
-                    null
-                  )
+                  setSelectionMode("cow")
+                  setSelectedGroup(null)
                 }}
                 className={`rounded-md px-4 py-1.5 text-sm font-medium ${
-                  selectionMode ===
-                  "cow"
+                  selectionMode === "cow"
                     ? "bg-white text-blue-700 shadow"
                     : "text-gray-600"
                 }`}
@@ -1760,17 +1765,11 @@ export function RationFormulation({
               <button
                 type="button"
                 onClick={() => {
-                  setSelectionMode(
-                    "group"
-                  )
-
-                  setSelectedCow(
-                    null
-                  )
+                  setSelectionMode("group")
+                  setSelectedCow(null)
                 }}
                 className={`rounded-md px-4 py-1.5 text-sm font-medium ${
-                  selectionMode ===
-                  "group"
+                  selectionMode === "group"
                     ? "bg-white text-blue-700 shadow"
                     : "text-gray-600"
                 }`}
@@ -1780,56 +1779,44 @@ export function RationFormulation({
             </div>
           )}
 
-          {activeCows.length ===
-          0 ? (
-            selectionMode ===
-            "cow" ? (
+          {activeCows.length === 0 ? (
+            selectionMode === "cow" ? (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {cows.map(
-                  (cow) => (
-                    <Card
-                      key={cow.id}
-                      className="cursor-pointer transition-colors hover:border-blue-500"
-                      onClick={() =>
-                        setSelectedCow(
-                          cow
-                        )
-                      }
-                    >
-                      <CardContent className="p-4">
-                        <h3 className="text-lg font-bold">
-                          {cow.name}{" "}
-                          <span className="text-sm font-normal text-gray-600">
-                            {
-                              cow.earTag
-                            }
-                          </span>
-                        </h3>
+                {cows.map((cow) => (
+                  <Card
+                    key={cow.id}
+                    className="cursor-pointer transition-colors hover:border-blue-500"
+                    onClick={() =>
+                      setSelectedCow(cow)
+                    }
+                  >
+                    <CardContent className="p-4">
+                      <h3 className="text-lg font-bold">
+                        {cow.name}{" "}
 
-                        <p className="mt-1 text-sm text-gray-600">
-                          {getAnimalCategoryLabel(
-                            cow
-                          )}
+                        <span className="text-sm font-normal text-gray-600">
+                          {cow.earTag}
+                        </span>
+                      </h3>
+
+                      <p className="mt-1 text-sm text-gray-600">
+                        {getAnimalCategoryLabel(cow)}
+                      </p>
+
+                      {isLactatingCowAnimal(cow) && (
+                        <p className="mt-1 text-sm text-blue-700">
+                          {Math.max(
+                            0,
+                            cow.dailyMilkProduction
+                          )}{" "}
+                          L/j
                         </p>
+                      )}
+                    </CardContent>
+                  </Card>
+                ))}
 
-                        {isLactatingCowAnimal(
-                          cow
-                        ) && (
-                          <p className="mt-1 text-sm text-blue-700">
-                            {Math.max(
-                              0,
-                              cow.dailyMilkProduction
-                            )}{" "}
-                            L/j
-                          </p>
-                        )}
-                      </CardContent>
-                    </Card>
-                  )
-                )}
-
-                {cows.length ===
-                  0 && (
+                {cows.length === 0 && (
                   <div className="col-span-full rounded-lg border border-dashed p-8 text-center text-gray-500">
                     لا توجد حيوانات مسجلة
                   </div>
@@ -1837,76 +1824,65 @@ export function RationFormulation({
               </div>
             ) : (
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {groups.map(
-                  (group) => {
-                    const groupCows =
-                      cows.filter(
-                        (cow) =>
-                          cow.groupId ===
-                          group.id
-                      )
-
-                    return (
-                      <Card
-                        key={
-                          group.id
-                        }
-                        className="cursor-pointer transition-colors hover:border-blue-500"
-                        style={{
-                          borderTopWidth:
-                            "4px",
-
-                          borderTopColor:
-                            group.color,
-                        }}
-                        onClick={() => {
-                          if (
-                            groupCows.length ===
-                            0
-                          ) {
-                            toast({
-                              title:
-                                "هذه المجموعة فارغة",
-                              description:
-                                "أضف حيوانات إلى المجموعة أولًا",
-                              type: "error",
-                            })
-
-                            return
-                          }
-
-                          setSelectedGroup(
-                            group
-                          )
-                        }}
-                      >
-                        <CardContent className="p-4">
-                          <h3 className="text-lg font-bold">
-                            {
-                              group.name
-                            }
-                          </h3>
-
-                          <p className="mt-1 text-sm text-gray-600">
-                            {
-                              groupCows.length
-                            }{" "}
-                            حيوان
-                          </p>
-
-                          <p className="mt-1 text-xs text-blue-700">
-                            {getGroupCategoryLabel(
-                              groupCows
-                            )}
-                          </p>
-                        </CardContent>
-                      </Card>
+                {groups.map((group) => {
+                  const groupCows =
+                    cows.filter(
+                      (cow) =>
+                        cow.groupId ===
+                        group.id
                     )
-                  }
-                )}
 
-                {groups.length ===
-                  0 && (
+                  return (
+                    <Card
+                      key={group.id}
+                      className="cursor-pointer transition-colors hover:border-blue-500"
+                      style={{
+                        borderTopWidth: "4px",
+                        borderTopColor:
+                          group.color,
+                      }}
+                      onClick={() => {
+                        if (
+                          groupCows.length ===
+                          0
+                        ) {
+                          toast({
+                            title:
+                              "هذه المجموعة فارغة",
+                            description:
+                              "أضف حيوانات إلى المجموعة أولًا",
+                            type: "error",
+                          })
+
+                          return
+                        }
+
+                        setSelectedGroup(
+                          group
+                        )
+                      }}
+                    >
+                      <CardContent className="p-4">
+                        <h3 className="text-lg font-bold">
+                          {group.name}
+                        </h3>
+
+                        <p className="mt-1 text-sm text-gray-600">
+                          {groupCows.length}{" "}
+                          حيوان
+                        </p>
+
+                        <p className="mt-1 text-xs text-blue-700">
+                          {getGroupCategoryLabel(
+                            groupCows
+                          )}
+                        </p>
+                      </CardContent>
+                    </Card>
+                  )
+                })}
+
+                {groups.length === 0 && (
                   <div className="col-span-full rounded-lg border border-dashed p-8 text-center text-gray-500">
                     لا توجد مجموعات إنتاج
                   </div>
@@ -1917,16 +1893,12 @@ export function RationFormulation({
             <div className="flex flex-col justify-between gap-4 rounded-lg bg-blue-50 p-4 md:flex-row md:items-center">
               <div className="space-y-2">
                 <h3 className="text-lg font-bold">
-                  {
-                    selectedTargetLabel
-                  }
+                  {selectedTargetLabel}
                 </h3>
 
                 <div className="flex flex-wrap gap-2">
                   <Badge className="bg-teal-100 text-teal-800">
-                    {
-                      selectedTargetType
-                    }
+                    {selectedTargetType}
                   </Badge>
 
                   <Badge variant="outline">
@@ -1950,7 +1922,8 @@ export function RationFormulation({
           )}
         </CardContent>
       </Card>
-{activeCows.length > 0 && (
+
+      {activeCows.length > 0 && (
         <>
           {/* الاحتياجات الغذائية */}
           <Card className="border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50">
@@ -1997,6 +1970,16 @@ export function RationFormulation({
                       kg
                     </span>
                   </p>
+
+                  {headCount > 1 && (
+                    <p className="mt-1 text-xs text-amber-700">
+                      {(
+                        aggregateNeeds.intakeCapacity /
+                        safeHeadCount
+                      ).toFixed(1)}{" "}
+                      kg / tête
+                    </p>
+                  )}
                 </div>
 
                 <div className="rounded-lg border border-blue-200 bg-white p-3 text-center">
@@ -2009,6 +1992,16 @@ export function RationFormulation({
                       1
                     )}
                   </p>
+
+                  {headCount > 1 && (
+                    <p className="mt-1 text-xs text-blue-700">
+                      {(
+                        aggregateNeeds.energy.total /
+                        safeHeadCount
+                      ).toFixed(1)}{" "}
+                      UFL / tête
+                    </p>
+                  )}
                 </div>
 
                 <div className="rounded-lg border border-red-200 bg-white p-3 text-center">
@@ -2025,6 +2018,16 @@ export function RationFormulation({
                       g
                     </span>
                   </p>
+
+                  {headCount > 1 && (
+                    <p className="mt-1 text-xs text-red-700">
+                      {(
+                        aggregateNeeds.protein.total /
+                        safeHeadCount
+                      ).toFixed(0)}{" "}
+                      g / tête
+                    </p>
+                  )}
                 </div>
 
                 <div className="rounded-lg border border-cyan-200 bg-white p-3 text-center">
@@ -2041,6 +2044,16 @@ export function RationFormulation({
                       g
                     </span>
                   </p>
+
+                  {headCount > 1 && (
+                    <p className="mt-1 text-xs text-cyan-700">
+                      {(
+                        aggregateNeeds.minerals.calcium /
+                        safeHeadCount
+                      ).toFixed(1)}{" "}
+                      g / tête
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -2229,9 +2242,7 @@ export function RationFormulation({
                             }
                           >
                             {template.code} -{" "}
-                            {
-                              template.nameAr
-                            }
+                            {template.nameAr}
                           </option>
                         )
                       )}
@@ -2331,8 +2342,7 @@ export function RationFormulation({
               </CardContent>
             </Card>
           </div>
-
-          {/* العليقة الحالية */}
+{/* العليقة الحالية */}
           <Card>
             <CardHeader>
               <CardTitle className="flex items-center justify-between gap-3">
@@ -2340,21 +2350,16 @@ export function RationFormulation({
                   3️⃣ العليقة الحالية / Ration actuelle
                 </span>
 
-                {currentRation.length >
-                  0 && (
+                {currentRation.length > 0 && (
                   <Badge variant="outline">
-                    {
-                      currentRation.length
-                    }{" "}
-                    مكونات
+                    {currentRation.length} مكونات
                   </Badge>
                 )}
               </CardTitle>
             </CardHeader>
 
             <CardContent>
-              {currentRation.length ===
-              0 ? (
+              {currentRation.length === 0 ? (
                 <div className="py-12 text-center text-gray-500">
                   <Calculator className="mx-auto mb-4 h-16 w-16 text-gray-300" />
 
@@ -2399,9 +2404,7 @@ export function RationFormulation({
                           >
                             <div className="flex-1">
                               <h4 className="font-medium">
-                                {
-                                  ingredient.name
-                                }
+                                {ingredient.name}
                               </h4>
 
                               <p className="mt-1 text-xs text-gray-600">
@@ -2496,11 +2499,13 @@ export function RationFormulation({
                   {analysisResult.isBalanced ? (
                     <>
                       <CheckCircle className="h-5 w-5 text-green-600" />
+
                       عليقة متوازنة
                     </>
                   ) : (
                     <>
                       <AlertCircle className="h-5 w-5 text-orange-600" />
+
                       العليقة تحتاج إلى تحسين
                     </>
                   )}
@@ -2508,6 +2513,7 @@ export function RationFormulation({
               </CardHeader>
 
               <CardContent className="space-y-4">
+                {/* الإجماليات */}
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                   <div className="rounded bg-blue-50 p-3 text-center">
                     <p className="text-xs text-gray-600">
@@ -2588,6 +2594,7 @@ export function RationFormulation({
                   </div>
                 </div>
 
+                {/* مؤشرات التوازن */}
                 <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
                   <div className="rounded-lg border p-3">
                     <p className="text-gray-600">
@@ -2649,6 +2656,216 @@ export function RationFormulation({
                   </div>
                 </div>
 
+                {/* متوسط الرأس الواحد */}
+                <div className="rounded-xl border border-cyan-200 bg-cyan-50 p-4">
+                  <div className="mb-4 flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                    <div>
+                      <h4 className="font-bold text-cyan-950">
+                        📊 متوسط الرأس الواحد
+                      </h4>
+
+                      <p className="text-xs text-cyan-800">
+                        Moyenne par tête
+                      </p>
+                    </div>
+
+                    <Badge className="w-fit bg-cyan-100 text-cyan-900 hover:bg-cyan-100">
+                      {headCount}{" "}
+                      {headCount > 1
+                        ? "رؤوس"
+                        : "رأس"}
+                    </Badge>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
+                    <div className="rounded-lg border border-cyan-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        MS / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-cyan-950">
+                        {averageSummary.dryMatter.toFixed(
+                          2
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        kg MS
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-green-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        UFL / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-green-700">
+                        {averageSummary.ufl.toFixed(
+                          2
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        UFL
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-purple-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        PDI / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-purple-700">
+                        {averageSummary.pdi.toFixed(
+                          0
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        g PDI
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-orange-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        سعة الاستهلاك / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-orange-700">
+                        {averageSummary.intake.toFixed(
+                          2
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        kg MS
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-blue-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        Ca / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-blue-700">
+                        {averageSummary.calcium.toFixed(
+                          1
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        g
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-indigo-100 bg-white p-3 text-center">
+                      <p className="text-xs text-gray-600">
+                        P / tête
+                      </p>
+
+                      <p className="mt-1 text-lg font-bold text-indigo-700">
+                        {averageSummary.phosphorus.toFixed(
+                          1
+                        )}
+                      </p>
+
+                      <p className="text-xs text-gray-500">
+                        g
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* كثافة العليقة */}
+                  <div className="mt-4 grid grid-cols-1 gap-3 md:grid-cols-2">
+                    <div className="rounded-lg border border-blue-200 bg-blue-50 p-4">
+                      <p className="text-xs text-blue-700">
+                        الكثافة الطاقية
+                      </p>
+
+                      <p className="mt-1 text-2xl font-bold text-blue-950">
+                        {averageSummary.density.toFixed(
+                          2
+                        )}
+                      </p>
+
+                      <p className="text-sm text-blue-800">
+                        UFL/kg MS
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg border border-purple-200 bg-purple-50 p-4">
+                      <p className="text-xs text-purple-700">
+                        الكثافة البروتينية
+                      </p>
+
+                      <p className="mt-1 text-2xl font-bold text-purple-950">
+                        {averageSummary.proteinDensity.toFixed(
+                          0
+                        )}
+                      </p>
+
+                      <p className="text-sm text-purple-800">
+                        g PDI/kg MS
+                      </p>
+                    </div>
+                  </div>
+
+                  {/* مؤشرات إضافية */}
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+                    <div className="rounded-lg bg-white p-3">
+                      <p className="text-xs text-gray-500">
+                        استغلال السعة
+                      </p>
+
+                      <p className="font-bold text-gray-900">
+                        {intakeUtilization.toFixed(
+                          1
+                        )}
+                        %
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg bg-white p-3">
+                      <p className="text-xs text-gray-500">
+                        أعلاف خشنة
+                      </p>
+
+                      <p className="font-bold text-gray-900">
+                        {forageLevel.toFixed(
+                          1
+                        )}
+                        %
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg bg-white p-3">
+                      <p className="text-xs text-gray-500">
+                        تغطية Ca
+                      </p>
+
+                      <p className="font-bold text-gray-900">
+                        {calciumRatio.toFixed(
+                          1
+                        )}
+                        %
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg bg-white p-3">
+                      <p className="text-xs text-gray-500">
+                        Ca:P
+                      </p>
+
+                      <p className="font-bold text-gray-900">
+                        {calciumToPhosphorusRatio.toFixed(
+                          2
+                        )}
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* التنبيهات */}
                 {analysisResult.warnings.length >
                   0 && (
                   <div className="space-y-2">
@@ -2672,6 +2889,7 @@ export function RationFormulation({
                   </div>
                 )}
 
+                {/* التوصيات */}
                 {analysisResult.recommendations.length >
                   0 && (
                   <div className="space-y-2">
@@ -2688,9 +2906,7 @@ export function RationFormulation({
                           key={`recommendation-${index}`}
                           className="rounded bg-blue-50 p-2 text-sm text-blue-800"
                         >
-                          {
-                            recommendation
-                          }
+                          {recommendation}
                         </p>
                       )
                     )}
@@ -2699,16 +2915,12 @@ export function RationFormulation({
               </CardContent>
             </Card>
           )}
-
-          {/* حفظ العليقة */}
-          {currentRation.length >
-            0 && (
+{/* حفظ العليقة */}
+          {currentRation.length > 0 && (
             <Card className="border-green-200 bg-green-50">
               <CardContent className="flex flex-col gap-4 p-4 md:flex-row">
                 <Input
-                  value={
-                    rationName
-                  }
+                  value={rationName}
                   onChange={(event) =>
                     setRationName(
                       event.target.value
@@ -2753,245 +2965,444 @@ export function RationFormulation({
 
               <CardContent>
                 <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-                  {rations.map((ration) => {
-                    const isExpanded =
-                      expandedRationId === ration.id
+                  {rations.map(
+                    (ration) => {
+                      const isExpanded =
+                        expandedRationId ===
+                        ration.id
 
-                    const formulaRows =
-                      getRationFormulaRows(ration)
+                      const formulaRows =
+                        getRationFormulaRows(
+                          ration
+                        )
 
-                    const savedHeadCount =
-                      Number.isFinite(ration.headCount) &&
-                      (ration.headCount ?? 0) > 1
-                        ? (ration.headCount as number)
-                        : 1
+                      const savedHeadCount =
+                        Number.isFinite(
+                          ration.headCount
+                        ) &&
+                        (
+                          ration.headCount ??
+                          0
+                        ) > 1
+                          ? (ration.headCount as number)
+                          : 1
 
-                    return (
-                      <motion.div
-                        key={ration.id}
-                        initial={{ opacity: 0, scale: 0.97 }}
-                        animate={{ opacity: 1, scale: 1 }}
-                      >
-                        <Card
-                          className={
-                            ration.isBalanced
-                              ? "border-green-300"
-                              : "border-orange-300"
+                      const savedEnergyDensity =
+                        ration.totalDryMatter >
+                        0
+                          ? ration.totalUFL /
+                            ration.totalDryMatter
+                          : 0
+
+                      const savedProteinDensity =
+                        ration.totalDryMatter >
+                        0
+                          ? ration.totalPDI /
+                            ration.totalDryMatter
+                          : 0
+
+                      return (
+                        <motion.div
+                          key={
+                            ration.id
                           }
+                          initial={{
+                            opacity: 0,
+                            scale: 0.97,
+                          }}
+                          animate={{
+                            opacity: 1,
+                            scale: 1,
+                          }}
                         >
-                          <CardContent className="p-4">
-                            <div className="mb-3 flex items-start justify-between">
-                              <div>
-                                <h4 className="font-bold">
-                                  {ration.name}
-                                </h4>
+                          <Card
+                            className={
+                              ration.isBalanced
+                                ? "border-green-300"
+                                : "border-orange-300"
+                            }
+                          >
+                            <CardContent className="p-4">
+                              <div className="mb-3 flex items-start justify-between gap-3">
+                                <div>
+                                  <h4 className="font-bold">
+                                    {
+                                      ration.name
+                                    }
+                                  </h4>
 
-                                <p className="text-sm text-gray-600">
-                                  {ration.targetGroup}
-                                </p>
+                                  <p className="text-sm text-gray-600">
+                                    {
+                                      ration.targetGroup
+                                    }
+                                  </p>
+                                </div>
+
+                                {ration.isBalanced ? (
+                                  <Badge className="bg-green-100 text-green-800">
+                                    <CheckCircle className="mr-1 h-3 w-3" />
+
+                                    متوازنة
+                                  </Badge>
+                                ) : (
+                                  <Badge className="bg-orange-100 text-orange-800">
+                                    <AlertCircle className="mr-1 h-3 w-3" />
+
+                                    تحتاج تحسين
+                                  </Badge>
+                                )}
                               </div>
 
-                              {ration.isBalanced ? (
-                                <Badge className="bg-green-100 text-green-800">
-                                  <CheckCircle className="mr-1 h-3 w-3" />
-                                  متوازنة
-                                </Badge>
-                              ) : (
-                                <Badge className="bg-orange-100 text-orange-800">
-                                  <AlertCircle className="mr-1 h-3 w-3" />
-                                  تحتاج تحسين
-                                </Badge>
-                              )}
-                            </div>
+                              {/* إجماليات الوجبة المحفوظة */}
+                              <div className="grid grid-cols-3 gap-2 text-xs">
+                                <div>
+                                  <span className="text-gray-600">
+                                    MS{" "}
+                                    {savedHeadCount >
+                                    1
+                                      ? "إجمالي"
+                                      : ""}
+                                    :
+                                  </span>
 
-                            <div className="grid grid-cols-3 gap-2 text-xs">
-                              <div>
-                                <span className="text-gray-600">
-                                  MS{" "}
-                                  {savedHeadCount > 1
-                                    ? "إجمالي"
-                                    : ""}
-                                  :
-                                </span>
-                                <p className="font-medium">
-                                  {ration.totalDryMatter.toFixed(1)} kg
-                                </p>
+                                  <p className="font-medium">
+                                    {ration.totalDryMatter.toFixed(
+                                      1
+                                    )}{" "}
+                                    kg
+                                  </p>
+                                </div>
+
+                                <div>
+                                  <span className="text-gray-600">
+                                    UFL:
+                                  </span>
+
+                                  <p className="font-medium">
+                                    {ration.totalUFL.toFixed(
+                                      1
+                                    )}
+                                  </p>
+                                </div>
+
+                                <div>
+                                  <span className="text-gray-600">
+                                    Coût/يوم:
+                                  </span>
+
+                                  <p className="font-medium">
+                                    {ration.costPerDay.toFixed(
+                                      2
+                                    )}
+                                    €
+                                  </p>
+                                </div>
                               </div>
 
-                              <div>
-                                <span className="text-gray-600">
-                                  UFL:
-                                </span>
-                                <p className="font-medium">
-                                  {ration.totalUFL.toFixed(1)}
-                                </p>
-                              </div>
+                              {/* متوسط الرأس للوجبة المحفوظة */}
+                              <div className="mt-3 rounded-lg border border-cyan-200 bg-cyan-50 p-3">
+                                <div className="mb-2 flex items-center justify-between gap-2">
+                                  <p className="text-xs font-semibold text-cyan-900">
+                                    📊 متوسط الرأس الواحد
+                                  </p>
 
-                              <div>
-                                <span className="text-gray-600">
-                                  Coût/يوم:
-                                </span>
-                                <p className="font-medium">
-                                  {ration.costPerDay.toFixed(2)}€
-                                </p>
-                              </div>
-                            </div>
+                                  <span className="text-xs text-cyan-700">
+                                    Moyenne par tête
+                                  </span>
+                                </div>
 
-                            {savedHeadCount > 1 && (
-                              <div className="mt-3 border-t border-dashed pt-3">
-                                <p className="mb-1 text-xs font-medium text-teal-800">
-                                  🐄 لكل رأس (÷{savedHeadCount}):
-                                </p>
-
-                                <div className="grid grid-cols-3 gap-2 text-xs">
-                                  <div>
+                                <div className="grid grid-cols-2 gap-2 text-xs sm:grid-cols-3">
+                                  <div className="rounded bg-white p-2">
                                     <span className="text-gray-600">
                                       MS/رأس:
                                     </span>
-                                    <p className="font-medium text-teal-900">
+
+                                    <p className="font-medium text-cyan-900">
                                       {(
                                         ration.totalDryMatter /
                                         savedHeadCount
-                                      ).toFixed(1)} kg
+                                      ).toFixed(
+                                        2
+                                      )}{" "}
+                                      kg
                                     </p>
                                   </div>
 
-                                  <div>
+                                  <div className="rounded bg-white p-2">
                                     <span className="text-gray-600">
                                       UFL/رأس:
                                     </span>
-                                    <p className="font-medium text-teal-900">
+
+                                    <p className="font-medium text-green-800">
                                       {(
                                         ration.totalUFL /
                                         savedHeadCount
-                                      ).toFixed(1)}
+                                      ).toFixed(
+                                        2
+                                      )}
                                     </p>
                                   </div>
 
-                                  <div>
+                                  <div className="rounded bg-white p-2">
+                                    <span className="text-gray-600">
+                                      PDI/رأس:
+                                    </span>
+
+                                    <p className="font-medium text-purple-800">
+                                      {(
+                                        ration.totalPDI /
+                                        savedHeadCount
+                                      ).toFixed(
+                                        0
+                                      )}{" "}
+                                      g
+                                    </p>
+                                  </div>
+
+                                  <div className="rounded bg-white p-2">
+                                    <span className="text-gray-600">
+                                      Ca/رأس:
+                                    </span>
+
+                                    <p className="font-medium text-blue-800">
+                                      {(
+                                        ration.totalCalcium /
+                                        savedHeadCount
+                                      ).toFixed(
+                                        1
+                                      )}{" "}
+                                      g
+                                    </p>
+                                  </div>
+
+                                  <div className="rounded bg-white p-2">
+                                    <span className="text-gray-600">
+                                      P/رأس:
+                                    </span>
+
+                                    <p className="font-medium text-indigo-800">
+                                      {(
+                                        ration.totalPhosphorus /
+                                        savedHeadCount
+                                      ).toFixed(
+                                        1
+                                      )}{" "}
+                                      g
+                                    </p>
+                                  </div>
+
+                                  <div className="rounded bg-white p-2">
                                     <span className="text-gray-600">
                                       تكلفة/رأس:
                                     </span>
-                                    <p className="font-medium text-teal-900">
+
+                                    <p className="font-medium text-emerald-800">
                                       {(
                                         ration.costPerDay /
                                         savedHeadCount
-                                      ).toFixed(2)}€
+                                      ).toFixed(
+                                        2
+                                      )}
+                                      €
+                                    </p>
+                                  </div>
+                                </div>
+
+                                <div className="mt-2 grid grid-cols-2 gap-2 text-xs">
+                                  <div className="rounded border border-blue-100 bg-blue-50 p-2">
+                                    <span className="text-blue-700">
+                                      كثافة الطاقة:
+                                    </span>
+
+                                    <p className="font-bold text-blue-950">
+                                      {savedEnergyDensity.toFixed(
+                                        2
+                                      )}{" "}
+                                      UFL/kg MS
+                                    </p>
+                                  </div>
+
+                                  <div className="rounded border border-purple-100 bg-purple-50 p-2">
+                                    <span className="text-purple-700">
+                                      كثافة البروتين:
+                                    </span>
+
+                                    <p className="font-bold text-purple-950">
+                                      {savedProteinDensity.toFixed(
+                                        0
+                                      )}{" "}
+                                      g PDI/kg MS
                                     </p>
                                   </div>
                                 </div>
                               </div>
-                            )}
 
-                            <div className="mt-3 flex gap-2 border-t pt-3">
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="flex-1 text-xs"
-                                onClick={() =>
-                                  setExpandedRationId(
-                                    isExpanded ? null : ration.id
-                                  )
-                                }
-                              >
-                                {isExpanded ? (
-                                  <ChevronUp className="mr-1 h-3.5 w-3.5" />
-                                ) : (
-                                  <ChevronDown className="mr-1 h-3.5 w-3.5" />
-                                )}
-                                التركيبة / Formule
-                              </Button>
-
-                              <Button
-                                variant="outline"
-                                size="sm"
-                                className="flex-1 text-xs"
-                                onClick={() =>
-                                  setPrintRationId(ration.id)
-                                }
-                              >
-                                <Download className="mr-1 h-3.5 w-3.5" />
-                                تحميل PDF
-                              </Button>
-
-                              <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() =>
-                                  setRations(
-                                    rations.filter(
-                                      (r) => r.id !== ration.id
+                              {/* أزرار الوجبة المحفوظة */}
+                              <div className="mt-3 flex gap-2 border-t pt-3">
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="flex-1 text-xs"
+                                  onClick={() =>
+                                    setExpandedRationId(
+                                      isExpanded
+                                        ? null
+                                        : ration.id
                                     )
-                                  )
-                                }
-                              >
-                                <Trash2 className="h-3.5 w-3.5 text-red-500" />
-                              </Button>
-                            </div>
-
-                            <AnimatePresence>
-                              {isExpanded && (
-                                <motion.div
-                                  initial={{ opacity: 0, height: 0 }}
-                                  animate={{ opacity: 1, height: "auto" }}
-                                  exit={{ opacity: 0, height: 0 }}
-                                  className="overflow-hidden"
+                                  }
                                 >
-                                  <div className="mt-2 border-t pt-2">
-                                    <table className="w-full text-xs">
-                                      <thead>
-                                        <tr className="border-b text-gray-500">
-                                          <th className="py-1 text-right font-medium">
-                                            المكوّن
-                                          </th>
-                                          <th className="py-1 text-left font-medium">
-                                            MS
-                                          </th>
-                                          <th className="py-1 text-left font-medium">
-                                            طازج/as-fed
-                                          </th>
-                                          <th className="py-1 text-left font-medium">
-                                            %
-                                          </th>
-                                        </tr>
-                                      </thead>
+                                  {isExpanded ? (
+                                    <ChevronUp className="mr-1 h-3.5 w-3.5" />
+                                  ) : (
+                                    <ChevronDown className="mr-1 h-3.5 w-3.5" />
+                                  )}
 
-                                      <tbody>
-                                        {formulaRows.map(
-                                          (row, index) => (
-                                            <tr
-                                              key={`${ration.id}-${index}`}
-                                              className="border-b border-gray-100 last:border-0"
-                                            >
-                                              <td className="py-1 text-gray-800">
-                                                {row.name}
-                                              </td>
-                                              <td className="py-1 text-left text-gray-600">
-                                                {formatQuantity(row.quantity)}
-                                              </td>
-                                              <td className="py-1 text-left text-blue-700">
-                                                {formatFreshWeight(
-                                                  row.quantity,
-                                                  row.dryMatter
+                                  التركيبة / Formule
+                                </Button>
+
+                                <Button
+                                  variant="outline"
+                                  size="sm"
+                                  className="flex-1 text-xs"
+                                  onClick={() =>
+                                    setPrintRationId(
+                                      ration.id
+                                    )
+                                  }
+                                >
+                                  <Download className="mr-1 h-3.5 w-3.5" />
+
+                                  تحميل PDF
+                                </Button>
+
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() =>
+                                    setRations(
+                                      rations.filter(
+                                        (
+                                          savedRation
+                                        ) =>
+                                          savedRation.id !==
+                                          ration.id
+                                      )
+                                    )
+                                  }
+                                  title="حذف الوجبة"
+                                >
+                                  <Trash2 className="h-3.5 w-3.5 text-red-500" />
+                                </Button>
+                              </div>
+
+                              {/* تركيبة الوجبة المحفوظة */}
+                              <AnimatePresence>
+                                {isExpanded && (
+                                  <motion.div
+                                    initial={{
+                                      opacity: 0,
+                                      height: 0,
+                                    }}
+                                    animate={{
+                                      opacity: 1,
+                                      height:
+                                        "auto",
+                                    }}
+                                    exit={{
+                                      opacity: 0,
+                                      height: 0,
+                                    }}
+                                    className="overflow-hidden"
+                                  >
+                                    <div className="mt-2 overflow-x-auto border-t pt-2">
+                                      <table className="w-full min-w-[480px] text-xs">
+                                        <thead>
+                                          <tr className="border-b text-gray-500">
+                                            <th className="py-1 text-right font-medium">
+                                              المكوّن
+                                            </th>
+
+                                            <th className="py-1 text-left font-medium">
+                                              MS
+                                            </th>
+
+                                            <th className="py-1 text-left font-medium">
+                                              طازج/as-fed
+                                            </th>
+
+                                            {savedHeadCount >
+                                              1 && (
+                                              <th className="py-1 text-left font-medium">
+                                                MS/رأس
+                                              </th>
+                                            )}
+
+                                            <th className="py-1 text-left font-medium">
+                                              %
+                                            </th>
+                                          </tr>
+                                        </thead>
+
+                                        <tbody>
+                                          {formulaRows.map(
+                                            (
+                                              row,
+                                              index
+                                            ) => (
+                                              <tr
+                                                key={`${ration.id}-${index}`}
+                                                className="border-b border-gray-100 last:border-0"
+                                              >
+                                                <td className="py-1 text-gray-800">
+                                                  {
+                                                    row.name
+                                                  }
+                                                </td>
+
+                                                <td className="py-1 text-left text-gray-600">
+                                                  {formatQuantity(
+                                                    row.quantity
+                                                  )}
+                                                </td>
+
+                                                <td className="py-1 text-left text-blue-700">
+                                                  {formatFreshWeight(
+                                                    row.quantity,
+                                                    row.dryMatter
+                                                  )}
+                                                </td>
+
+                                                {savedHeadCount >
+                                                  1 && (
+                                                  <td className="py-1 text-left text-cyan-700">
+                                                    {formatQuantity(
+                                                      row.quantity /
+                                                        savedHeadCount
+                                                    )}
+                                                  </td>
                                                 )}
-                                              </td>
-                                              <td className="py-1 text-left text-gray-600">
-                                                {row.percent.toFixed(1)}%
-                                              </td>
-                                            </tr>
-                                          )
-                                        )}
-                                      </tbody>
-                                    </table>
-                                  </div>
-                                </motion.div>
-                              )}
-                            </AnimatePresence>
-                          </CardContent>
-                        </Card>
-                      </motion.div>
-                    )
-                  })}
+
+                                                <td className="py-1 text-left text-gray-600">
+                                                  {row.percent.toFixed(
+                                                    1
+                                                  )}
+                                                  %
+                                                </td>
+                                              </tr>
+                                            )
+                                          )}
+                                        </tbody>
+                                      </table>
+                                    </div>
+                                  </motion.div>
+                                )}
+                              </AnimatePresence>
+                            </CardContent>
+                          </Card>
+                        </motion.div>
+                      )
+                    }
+                  )}
                 </div>
               </CardContent>
             </Card>
@@ -3018,9 +3429,7 @@ export function RationFormulation({
               </DialogHeader>
 
               <Input
-                value={
-                  searchQuery
-                }
+                value={searchQuery}
                 onChange={(event) =>
                   setSearchQuery(
                     event.target.value
@@ -3043,6 +3452,7 @@ export function RationFormulation({
 
                         <p className="text-xs text-gray-500">
                           {feed.type} • UFL{" "}
+
                           {Number.isFinite(
                             feed.ufl
                           )
@@ -3050,7 +3460,9 @@ export function RationFormulation({
                                 2
                               )
                             : "0.00"}{" "}
+
                           • PDI{" "}
+
                           {Number.isFinite(
                             feed.digestibleProtein
                           )
@@ -3139,12 +3551,18 @@ export function RationFormulation({
           </Dialog>
         </>
       )}
-
-      {/* منطقة الطباعة/تصدير PDF - تظهر فقط أثناء الطباعة (window.print) */}
+{/* منطقة الطباعة وتصدير PDF */}
       <style>{`
         @media print {
-          body * { visibility: hidden; }
-          #ration-print-area, #ration-print-area * { visibility: visible; }
+          body * {
+            visibility: hidden;
+          }
+
+          #ration-print-area,
+          #ration-print-area * {
+            visibility: visible;
+          }
+
           #ration-print-area {
             position: absolute;
             top: 0;
@@ -3153,172 +3571,1006 @@ export function RationFormulation({
             padding: 24px;
           }
         }
+
         @media screen {
-          #ration-print-area { display: none; }
+          #ration-print-area {
+            display: none;
+          }
         }
       `}</style>
 
-      {printRationId && (() => {
-        const printRation = rations.find(
-          (r) => r.id === printRationId
-        )
+      {printRationId &&
+        (() => {
+          const printRation =
+            rations.find(
+              (ration) =>
+                ration.id ===
+                printRationId
+            )
 
-        if (!printRation) {
-          return null
-        }
+          if (!printRation) {
+            return null
+          }
 
-        const rows = getRationFormulaRows(printRation)
+          const rows =
+            getRationFormulaRows(
+              printRation
+            )
 
-        const headCountForPrint =
-          Number.isFinite(printRation.headCount) &&
-          (printRation.headCount ?? 0) > 1
-            ? (printRation.headCount as number)
-            : 1
+          const headCountForPrint =
+            Number.isFinite(
+              printRation.headCount
+            ) &&
+            (
+              printRation.headCount ??
+              0
+            ) > 0
+              ? (printRation.headCount as number)
+              : 1
 
-        return (
-          <div id="ration-print-area" dir="rtl">
-            <h1 style={{ fontSize: "22px", fontWeight: "bold", marginBottom: "4px" }}>
-              {printRation.name}
-            </h1>
+          const dryMatterPerHead =
+            printRation.totalDryMatter /
+            headCountForPrint
 
-            <p style={{ fontSize: "14px", color: "#555", marginBottom: "16px" }}>
-              {printRation.targetGroup} — {new Date(printRation.createdAt).toLocaleDateString("fr-FR")}
-              {headCountForPrint > 1 ? ` — ${headCountForPrint} رأس` : ""}
-            </p>
+          const uflPerHead =
+            printRation.totalUFL /
+            headCountForPrint
 
-            <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "8px" }}>
-              التركيبة / Formule {headCountForPrint > 1 ? "(إجمالي)" : ""}
-            </h2>
+          const pdiPerHead =
+            printRation.totalPDI /
+            headCountForPrint
 
-            <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "20px" }}>
-              <thead>
-                <tr style={{ borderBottom: "2px solid #333" }}>
-                  <th style={{ textAlign: "right", padding: "6px 4px" }}>المكوّن</th>
-                  <th style={{ textAlign: "left", padding: "6px 4px" }}>
-                    {headCountForPrint > 1 ? "MS إجمالي" : "MS"}
-                  </th>
-                  <th style={{ textAlign: "left", padding: "6px 4px" }}>طازج / as-fed</th>
-                  {headCountForPrint > 1 && (
-                    <th style={{ textAlign: "left", padding: "6px 4px" }}>لكل رأس (÷{headCountForPrint})</th>
+          const calciumPerHead =
+            printRation.totalCalcium /
+            headCountForPrint
+
+          const phosphorusPerHead =
+            printRation.totalPhosphorus /
+            headCountForPrint
+
+          const costPerHead =
+            printRation.costPerDay /
+            headCountForPrint
+
+          const printedEnergyDensity =
+            printRation.totalDryMatter >
+            0
+              ? printRation.totalUFL /
+                printRation.totalDryMatter
+              : 0
+
+          const printedProteinDensity =
+            printRation.totalDryMatter >
+            0
+              ? printRation.totalPDI /
+                printRation.totalDryMatter
+              : 0
+
+          const totalFreshWeight =
+            rows.reduce(
+              (
+                total,
+                row
+              ) =>
+                total +
+                getFreshWeight(
+                  row.quantity,
+                  row.dryMatter
+                ),
+              0
+            )
+
+          return (
+            <div
+              id="ration-print-area"
+              dir="rtl"
+            >
+              <h1
+                style={{
+                  fontSize: "22px",
+                  fontWeight:
+                    "bold",
+                  marginBottom:
+                    "4px",
+                }}
+              >
+                {printRation.name}
+              </h1>
+
+              <p
+                style={{
+                  fontSize: "14px",
+                  color: "#555",
+                  marginBottom:
+                    "16px",
+                }}
+              >
+                {printRation.targetGroup}
+                {" • "}
+                {new Date(
+                  printRation.createdAt
+                ).toLocaleDateString(
+                  "fr-FR"
+                )}
+                {" • "}
+                {headCountForPrint}{" "}
+                {headCountForPrint >
+                1
+                  ? "رؤوس"
+                  : "رأس"}
+              </p>
+
+              <h2
+                style={{
+                  fontSize: "16px",
+                  fontWeight:
+                    "bold",
+                  marginBottom:
+                    "8px",
+                }}
+              >
+                التركيبة / Formule
+                {headCountForPrint >
+                1
+                  ? " (إجمالي المجموعة)"
+                  : ""}
+              </h2>
+
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse:
+                    "collapse",
+                  marginBottom:
+                    "20px",
+                }}
+              >
+                <thead>
+                  <tr
+                    style={{
+                      borderBottom:
+                        "2px solid #333",
+                    }}
+                  >
+                    <th
+                      style={{
+                        textAlign:
+                          "right",
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      المكوّن
+                    </th>
+
+                    <th
+                      style={{
+                        textAlign:
+                          "left",
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      MS إجمالي
+                    </th>
+
+                    <th
+                      style={{
+                        textAlign:
+                          "left",
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      طازج / as-fed
+                    </th>
+
+                    <th
+                      style={{
+                        textAlign:
+                          "left",
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      MS / رأس
+                    </th>
+
+                    <th
+                      style={{
+                        textAlign:
+                          "left",
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      %
+                    </th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {rows.map(
+                    (
+                      row,
+                      index
+                    ) => (
+                      <tr
+                        key={`${printRation.id}-${index}`}
+                        style={{
+                          borderBottom:
+                            "1px solid #ddd",
+                        }}
+                      >
+                        <td
+                          style={{
+                            padding:
+                              "6px 4px",
+                          }}
+                        >
+                          {row.name}
+                        </td>
+
+                        <td
+                          style={{
+                            padding:
+                              "6px 4px",
+                            textAlign:
+                              "left",
+                          }}
+                        >
+                          {formatQuantity(
+                            row.quantity
+                          )}
+                        </td>
+
+                        <td
+                          style={{
+                            padding:
+                              "6px 4px",
+                            textAlign:
+                              "left",
+                          }}
+                        >
+                          {formatFreshWeight(
+                            row.quantity,
+                            row.dryMatter
+                          )}
+                        </td>
+
+                        <td
+                          style={{
+                            padding:
+                              "6px 4px",
+                            textAlign:
+                              "left",
+                          }}
+                        >
+                          {formatQuantity(
+                            row.quantity /
+                              headCountForPrint
+                          )}
+                        </td>
+
+                        <td
+                          style={{
+                            padding:
+                              "6px 4px",
+                            textAlign:
+                              "left",
+                          }}
+                        >
+                          {row.percent.toFixed(
+                            1
+                          )}
+                          %
+                        </td>
+                      </tr>
+                    )
                   )}
-                  <th style={{ textAlign: "left", padding: "6px 4px" }}>%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, index) => (
-                  <tr key={index} style={{ borderBottom: "1px solid #ddd" }}>
-                    <td style={{ padding: "6px 4px" }}>{row.name}</td>
-                    <td style={{ padding: "6px 4px", textAlign: "left" }}>
-                      {formatQuantity(row.quantity)}
+
+                  <tr
+                    style={{
+                      borderTop:
+                        "2px solid #333",
+                      fontWeight:
+                        "bold",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      الإجمالي
                     </td>
-                    <td style={{ padding: "6px 4px", textAlign: "left" }}>
-                      {formatFreshWeight(row.quantity, row.dryMatter)}
+
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                        textAlign:
+                          "left",
+                      }}
+                    >
+                      {formatQuantity(
+                        printRation.totalDryMatter
+                      )}
                     </td>
-                    {headCountForPrint > 1 && (
-                      <td style={{ padding: "6px 4px", textAlign: "left" }}>
-                        {formatQuantity(row.quantity / headCountForPrint)}
-                      </td>
-                    )}
-                    <td style={{ padding: "6px 4px", textAlign: "left" }}>
-                      {row.percent.toFixed(1)}%
+
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                        textAlign:
+                          "left",
+                      }}
+                    >
+                      {formatQuantity(
+                        totalFreshWeight
+                      )}
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                        textAlign:
+                          "left",
+                      }}
+                    >
+                      {formatQuantity(
+                        dryMatterPerHead
+                      )}
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                        textAlign:
+                          "left",
+                      }}
+                    >
+                      100%
                     </td>
                   </tr>
-                ))}
-                <tr style={{ borderTop: "2px solid #333", fontWeight: "bold" }}>
-                  <td style={{ padding: "6px 4px" }}>الإجمالي</td>
-                  <td style={{ padding: "6px 4px", textAlign: "left" }}>
-                    {formatQuantity(printRation.totalDryMatter)}
-                  </td>
-                  <td style={{ padding: "6px 4px", textAlign: "left" }}>
-                    {formatQuantity(
-                      rows.reduce(
-                        (sum, row) => sum + getFreshWeight(row.quantity, row.dryMatter),
+                </tbody>
+              </table>
+
+              <h2
+                style={{
+                  fontSize: "16px",
+                  fontWeight:
+                    "bold",
+                  marginBottom:
+                    "8px",
+                }}
+              >
+                القيم الغذائية الإجمالية /
+                Valeurs totales
+              </h2>
+
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse:
+                    "collapse",
+                  marginBottom:
+                    "20px",
+                }}
+              >
+                <tbody>
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #ddd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      المادة الجافة / MS
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                        textAlign:
+                          "left",
+                      }}
+                    >
+                      {printRation.totalDryMatter.toFixed(
+                        1
+                      )}{" "}
+                      kg
+                    </td>
+                  </tr>
+
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #ddd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      الطاقة / UFL
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                        textAlign:
+                          "left",
+                      }}
+                    >
+                      {printRation.totalUFL.toFixed(
+                        1
+                      )}
+                    </td>
+                  </tr>
+
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #ddd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      البروتين / PDI
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                        textAlign:
+                          "left",
+                      }}
+                    >
+                      {printRation.totalPDI.toFixed(
                         0
+                      )}{" "}
+                      g
+                    </td>
+                  </tr>
+
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #ddd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      الألياف / NDF
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                        textAlign:
+                          "left",
+                      }}
+                    >
+                      {printRation.totalNDF.toFixed(
+                        1
+                      )}
+                      %
+                    </td>
+                  </tr>
+
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #ddd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      الكالسيوم / Ca
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                        textAlign:
+                          "left",
+                      }}
+                    >
+                      {printRation.totalCalcium.toFixed(
+                        1
+                      )}{" "}
+                      g
+                    </td>
+                  </tr>
+
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #ddd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      الفوسفور / P
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                        textAlign:
+                          "left",
+                      }}
+                    >
+                      {printRation.totalPhosphorus.toFixed(
+                        1
+                      )}{" "}
+                      g
+                    </td>
+                  </tr>
+
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #ddd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                      }}
+                    >
+                      التكلفة اليومية
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "6px 4px",
+                        textAlign:
+                          "left",
+                      }}
+                    >
+                      {printRation.costPerDay.toFixed(
+                        2
+                      )}{" "}
+                      €
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <h2
+                style={{
+                  fontSize: "16px",
+                  fontWeight:
+                    "bold",
+                  marginBottom:
+                    "8px",
+                }}
+              >
+                متوسط الرأس الواحد /
+                Moyenne par tête
+              </h2>
+
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse:
+                    "collapse",
+                  marginBottom:
+                    "20px",
+                  background:
+                    "#ecfeff",
+                  border:
+                    "1px solid #a5f3fc",
+                }}
+              >
+                <tbody>
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #bae6fd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                      }}
+                    >
+                      MS / tête
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                        textAlign:
+                          "left",
+                        fontWeight:
+                          "bold",
+                      }}
+                    >
+                      {dryMatterPerHead.toFixed(
+                        2
+                      )}{" "}
+                      kg MS
+                    </td>
+                  </tr>
+
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #bae6fd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                      }}
+                    >
+                      UFL / tête
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                        textAlign:
+                          "left",
+                        fontWeight:
+                          "bold",
+                      }}
+                    >
+                      {uflPerHead.toFixed(
+                        2
+                      )}{" "}
+                      UFL
+                    </td>
+                  </tr>
+
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #bae6fd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                      }}
+                    >
+                      PDI / tête
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                        textAlign:
+                          "left",
+                        fontWeight:
+                          "bold",
+                      }}
+                    >
+                      {pdiPerHead.toFixed(
+                        0
+                      )}{" "}
+                      g PDI
+                    </td>
+                  </tr>
+
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #bae6fd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                      }}
+                    >
+                      Ca / tête
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                        textAlign:
+                          "left",
+                        fontWeight:
+                          "bold",
+                      }}
+                    >
+                      {calciumPerHead.toFixed(
+                        1
+                      )}{" "}
+                      g
+                    </td>
+                  </tr>
+
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #bae6fd",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                      }}
+                    >
+                      P / tête
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                        textAlign:
+                          "left",
+                        fontWeight:
+                          "bold",
+                      }}
+                    >
+                      {phosphorusPerHead.toFixed(
+                        1
+                      )}{" "}
+                      g
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                      }}
+                    >
+                      تكلفة / رأس
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                        textAlign:
+                          "left",
+                        fontWeight:
+                          "bold",
+                      }}
+                    >
+                      {costPerHead.toFixed(
+                        2
+                      )}{" "}
+                      €
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              <h2
+                style={{
+                  fontSize: "16px",
+                  fontWeight:
+                    "bold",
+                  marginBottom:
+                    "8px",
+                }}
+              >
+                كثافة العليقة /
+                Densité nutritionnelle
+              </h2>
+
+              <table
+                style={{
+                  width: "100%",
+                  borderCollapse:
+                    "collapse",
+                  marginBottom:
+                    "20px",
+                  background:
+                    "#eff6ff",
+                  border:
+                    "1px solid #bfdbfe",
+                }}
+              >
+                <tbody>
+                  <tr
+                    style={{
+                      borderBottom:
+                        "1px solid #bfdbfe",
+                    }}
+                  >
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                      }}
+                    >
+                      الكثافة الطاقية
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                        textAlign:
+                          "left",
+                        fontWeight:
+                          "bold",
+                      }}
+                    >
+                      {printedEnergyDensity.toFixed(
+                        2
+                      )}{" "}
+                      UFL/kg MS
+                    </td>
+                  </tr>
+
+                  <tr>
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                      }}
+                    >
+                      الكثافة البروتينية
+                    </td>
+
+                    <td
+                      style={{
+                        padding:
+                          "7px 6px",
+                        textAlign:
+                          "left",
+                        fontWeight:
+                          "bold",
+                      }}
+                    >
+                      {printedProteinDensity.toFixed(
+                        0
+                      )}{" "}
+                      g PDI/kg MS
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+
+              {printRation.warnings.length >
+                0 && (
+                <>
+                  <h2
+                    style={{
+                      fontSize:
+                        "16px",
+                      fontWeight:
+                        "bold",
+                      marginBottom:
+                        "8px",
+                    }}
+                  >
+                    تحذيرات /
+                    Avertissements
+                  </h2>
+
+                  <ul
+                    style={{
+                      marginBottom:
+                        "20px",
+                      paddingRight:
+                        "18px",
+                    }}
+                  >
+                    {printRation.warnings.map(
+                      (
+                        warning,
+                        index
+                      ) => (
+                        <li
+                          key={`print-warning-${index}`}
+                          style={{
+                            marginBottom:
+                              "4px",
+                            fontSize:
+                              "13px",
+                          }}
+                        >
+                          {warning}
+                        </li>
                       )
                     )}
-                  </td>
-                  {headCountForPrint > 1 && (
-                    <td style={{ padding: "6px 4px", textAlign: "left" }}>
-                      {formatQuantity(printRation.totalDryMatter / headCountForPrint)}
-                    </td>
-                  )}
-                  <td style={{ padding: "6px 4px", textAlign: "left" }}>100%</td>
-                </tr>
-              </tbody>
-            </table>
+                  </ul>
+                </>
+              )}
 
-            <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "8px" }}>
-              القيم الغذائية / Valeurs nutritionnelles
-            </h2>
-            <table style={{ width: "100%", borderCollapse: "collapse", marginBottom: "20px" }}>
-              <tbody>
-                <tr style={{ borderBottom: "1px solid #ddd" }}>
-                  <td style={{ padding: "6px 4px" }}>المادة الجافة / MS</td>
-                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalDryMatter.toFixed(1)} kg</td>
-                </tr>
-                <tr style={{ borderBottom: "1px solid #ddd" }}>
-                  <td style={{ padding: "6px 4px" }}>الطاقة / UFL</td>
-                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalUFL.toFixed(1)}</td>
-                </tr>
-                <tr style={{ borderBottom: "1px solid #ddd" }}>
-                  <td style={{ padding: "6px 4px" }}>البروتين / PDI</td>
-                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalPDI.toFixed(0)} g</td>
-                </tr>
-                <tr style={{ borderBottom: "1px solid #ddd" }}>
-                  <td style={{ padding: "6px 4px" }}>الألياف / NDF</td>
-                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalNDF.toFixed(1)}%</td>
-                </tr>
-                <tr style={{ borderBottom: "1px solid #ddd" }}>
-                  <td style={{ padding: "6px 4px" }}>Ca</td>
-                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalCalcium.toFixed(1)} g</td>
-                </tr>
-                <tr style={{ borderBottom: "1px solid #ddd" }}>
-                  <td style={{ padding: "6px 4px" }}>P</td>
-                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.totalPhosphorus.toFixed(1)} g</td>
-                </tr>
-                <tr style={{ borderBottom: "1px solid #ddd" }}>
-                  <td style={{ padding: "6px 4px" }}>التكلفة اليومية</td>
-                  <td style={{ padding: "6px 4px", textAlign: "left" }}>{printRation.costPerDay.toFixed(2)} €</td>
-                </tr>
-                {headCountForPrint > 1 && (
-                  <tr style={{ borderBottom: "1px solid #ddd", fontWeight: "bold" }}>
-                    <td style={{ padding: "6px 4px" }}>لكل رأس (÷{headCountForPrint})</td>
-                    <td style={{ padding: "6px 4px", textAlign: "left" }}>
-                      MS: {(printRation.totalDryMatter / headCountForPrint).toFixed(1)} kg — UFL: {(printRation.totalUFL / headCountForPrint).toFixed(1)} — {(printRation.costPerDay / headCountForPrint).toFixed(2)} €
-                    </td>
-                  </tr>
-                )}
-              </tbody>
-            </table>
+              {printRation.recommendations.length >
+                0 && (
+                <>
+                  <h2
+                    style={{
+                      fontSize:
+                        "16px",
+                      fontWeight:
+                        "bold",
+                      marginBottom:
+                        "8px",
+                    }}
+                  >
+                    توصيات /
+                    Recommandations
+                  </h2>
 
-            {printRation.warnings.length > 0 && (
-              <>
-                <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "8px" }}>
-                  تحذيرات / Avertissements
-                </h2>
-                <ul style={{ marginBottom: "20px", paddingRight: "18px" }}>
-                  {printRation.warnings.map((w, idx) => (
-                    <li key={idx} style={{ marginBottom: "4px", fontSize: "13px" }}>{w}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-
-            {printRation.recommendations.length > 0 && (
-              <>
-                <h2 style={{ fontSize: "16px", fontWeight: "bold", marginBottom: "8px" }}>
-                  توصيات / Recommandations
-                </h2>
-                <ul style={{ paddingRight: "18px" }}>
-                  {printRation.recommendations.map((r, idx) => (
-                    <li key={idx} style={{ marginBottom: "4px", fontSize: "13px" }}>{r}</li>
-                  ))}
-                </ul>
-              </>
-            )}
-          </div>
-        )
-      })()}
+                  <ul
+                    style={{
+                      paddingRight:
+                        "18px",
+                    }}
+                  >
+                    {printRation.recommendations.map(
+                      (
+                        recommendation,
+                        index
+                      ) => (
+                        <li
+                          key={`print-recommendation-${index}`}
+                          style={{
+                            marginBottom:
+                              "4px",
+                            fontSize:
+                              "13px",
+                          }}
+                        >
+                          {recommendation}
+                        </li>
+                      )
+                    )}
+                  </ul>
+                </>
+              )}
+            </div>
+          )
+        })()}
     </div>
   )
 }
