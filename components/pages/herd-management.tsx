@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/dialog"
 import type { Cow, ProductionGroup } from "@/types"
 import { generateId, calculateAge } from "@/lib/utils"
+import { calculateDaysPregnant } from "@/lib/calculations"
 import { toast } from "@/hooks/use-toast"
 
 interface HerdManagementProps {
@@ -42,6 +43,7 @@ export function HerdManagement({ cows, setCows, groups = [] }: HerdManagementPro
     milkProtein: 3.2,
     bodyConditionScore: 3.0,
     pregnancyStatus: "open",
+    calvingDate: "",
   })
 
   const openAddDialog = () => {
@@ -59,6 +61,7 @@ export function HerdManagement({ cows, setCows, groups = [] }: HerdManagementPro
       milkProtein: 3.2,
       bodyConditionScore: 3.0,
       pregnancyStatus: "open",
+      calvingDate: "",
     })
     setDialogOpen(true)
   }
@@ -79,8 +82,24 @@ export function HerdManagement({ cows, setCows, groups = [] }: HerdManagementPro
       return
     }
 
+    const calculatedDaysPregnant = 
+      formData.pregnancyStatus === "pregnant" && formData.calvingDate
+        ? calculateDaysPregnant(formData.calvingDate)
+        : formData.pregnancyStatus === "pregnant" 
+        ? formData.daysPregnant 
+        : undefined;
+
+    const isHeifer = (formData.lactationNumber === 1 || formData.lactationNumber === 2);
+
+    const completeCowData = {
+      ...formData,
+      isHeifer,
+      daysPregnant: calculatedDaysPregnant,
+      healthStatus: formData.healthStatus || "healthy"
+    };
+
     if (editingCow) {
-      setCows(cows.map((c) => (c.id === editingCow.id ? { ...formData, id: editingCow.id } as Cow : c)))
+      setCows(cows.map((c) => (c.id === editingCow.id ? { ...completeCowData, id: editingCow.id } as Cow : c)))
       toast({
         title: "Vache modifiée",
         description: `${formData.name} a été mise à jour`,
@@ -88,7 +107,7 @@ export function HerdManagement({ cows, setCows, groups = [] }: HerdManagementPro
       })
     } else {
       const newCow: Cow = {
-        ...formData,
+        ...completeCowData,
         id: generateId(),
       } as Cow
       setCows([...cows, newCow])
@@ -120,7 +139,6 @@ export function HerdManagement({ cows, setCows, groups = [] }: HerdManagementPro
 
   return (
     <div className="space-y-6">
-      {/* Header */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -136,7 +154,6 @@ export function HerdManagement({ cows, setCows, groups = [] }: HerdManagementPro
         </Button>
       </motion.div>
 
-      {/* Search */}
       <motion.div
         initial={{ opacity: 0, y: 20 }}
         animate={{ opacity: 1, y: 0 }}
@@ -152,7 +169,6 @@ export function HerdManagement({ cows, setCows, groups = [] }: HerdManagementPro
         />
       </motion.div>
 
-      {/* Cow Grid */}
       {filteredCows.length === 0 ? (
         <Card>
           <CardContent className="py-12 text-center">
@@ -258,7 +274,6 @@ export function HerdManagement({ cows, setCows, groups = [] }: HerdManagementPro
         </div>
       )}
 
-      {/* Add/Edit Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
         <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
@@ -400,6 +415,19 @@ export function HerdManagement({ cows, setCows, groups = [] }: HerdManagementPro
                   <option value="dry">Tarie</option>
                 </select>
               </div>
+              {formData.pregnancyStatus === "pregnant" && (
+                <div>
+                  <label className="text-sm font-medium">Date de vêlage prévue</label>
+                  <Input
+                    type="date"
+                    value={formData.calvingDate || ""}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, calvingDate: e.target.value || undefined })
+                    }
+                  />
+                  <p className="text-xs text-gray-500 mt-1">يُستخدم لحساب أيام الحمل تلقائياً</p>
+                </div>
+              )}
             </div>
           </div>
           <DialogFooter>
