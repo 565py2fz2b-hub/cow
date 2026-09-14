@@ -21,6 +21,7 @@ export interface Cow {
   targetDailyGain?: number // الزيادة اليومية المستهدفة للعجلات (كغ)
   groupId?: string // مجموعة الإنتاج المنتمية لها البقرة (Groupe 1, Groupe 2...)
   dryPhaseOverride?: "far-off" | "close-up" // تحكم يدوي بمرحلة الجفاف (بداية الجفاف BACA+ أو Close-up BACA-) بدل الحساب التلقائي حسب التاريخ
+  healthStatus?: "healthy" | "sick" | "treatment" // الحالة الصحية للبقرة
 }
 
 // مجموعة إنتاج - لتصنيف الأبقار حسب مستوى الإنتاج وتغذية كل مجموعة بنفس الوجبة
