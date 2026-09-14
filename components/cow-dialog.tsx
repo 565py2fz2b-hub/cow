@@ -101,13 +101,16 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
     if (!open) return
     setStep(0)
     const initial = cow ? { ...cow } : { ...EMPTY_COW }
-    setAnimalCategory(
-      initial.isHeifer
+    
+    // استنتاج الفئة عند التعديل
+    const initialCategory = initial.animalCategory || (initial.isHeifer
         ? "heifer"
         : initial.pregnancyStatus === "dry"
           ? "dryCow"
-          : "lactatingCow",
-    )
+          : "lactatingCow");
+          
+    setAnimalCategory(initialCategory)
+    
     if (initial.lastCalvingDate) initial.daysInMilk = calculateDaysInMilk(initial.lastCalvingDate)
     if (initial.pregnancyStatus === "pregnant" && initial.calvingDate) {
       initial.daysPregnant = calculateDaysPregnant(initial.calvingDate)
@@ -145,11 +148,13 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
       if (bcs < 1 || bcs > 5) return fail("La note d'état corporel doit être entre 1 et 5")
     }
     if (targetStep === 2) {
-      if ((formData.lactationNumber ?? 0) < 1) return fail("Le numéro de lactation doit être supérieur ou égal à 1")
-      if ((formData.daysInMilk ?? 0) < 0 || (formData.daysInMilk ?? 0) > 730) return fail("Les jours en lait doivent être compris entre 0 et 730")
-      if ((formData.dailyMilkProduction ?? 0) < 0 || (formData.dailyMilkProduction ?? 0) > 100) return fail("La production laitière doit être comprise entre 0 et 100 L/jour")
-      if ((formData.milkFat ?? 0) < 2 || (formData.milkFat ?? 0) > 8) return fail("Le TB doit être compris entre 2 et 8 %")
-      if ((formData.milkProtein ?? 0) < 2 || (formData.milkProtein ?? 0) > 6) return fail("Le TP doit être compris entre 2 et 6 %")
+      if (animalCategory === "lactatingCow") {
+        if ((formData.lactationNumber ?? 0) < 1) return fail("Le numéro de lactation doit être supérieur ou égal à 1")
+        if ((formData.daysInMilk ?? 0) < 0 || (formData.daysInMilk ?? 0) > 730) return fail("Les jours en lait doivent être compris entre 0 et 730")
+        if ((formData.dailyMilkProduction ?? 0) < 0 || (formData.dailyMilkProduction ?? 0) > 100) return fail("La production laitière doit être comprise entre 0 et 100 L/jour")
+        if ((formData.milkFat ?? 0) < 2 || (formData.milkFat ?? 0) > 8) return fail("Le TB doit être compris entre 2 et 8 %")
+        if ((formData.milkProtein ?? 0) < 2 || (formData.milkProtein ?? 0) > 6) return fail("Le TP doit être compris entre 2 et 6 %")
+      }
     }
     if (targetStep === 3 && formData.pregnancyStatus === "pregnant") {
       if (!formData.calvingDate && formData.daysPregnant === undefined) return fail("Saisissez la date de vêlage prévue ou les jours de gestation")
@@ -201,6 +206,7 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
       lastCalvingDate: formData.lastCalvingDate,
       geneticIndex: formData.geneticIndex,
       notes: formData.notes,
+      animalCategory, // تم التعديل: حفظ الفئة الجديدة ليقرأها النظام
       isHeifer,
       targetDailyGain: formData.targetDailyGain,
       groupId: formData.groupId,
@@ -209,7 +215,6 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
     }
 
     onSave(completeCow)
-    onOpenChange(false)
     toast({
       title: cow ? "Vache modifiée" : "Vache ajoutée",
       description: `${completeCow.name} a été ${cow ? "mise à jour" : "ajoutée au troupeau"}`,
@@ -284,8 +289,28 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
               {animalCategory === "lactatingCow" ? (
                 <>
                   <Field label="Numéro de lactation"><Input type="number" min={1} max={15} value={formData.lactationNumber ?? ""} onChange={(event) => updateField("lactationNumber", Number(event.target.value))} /></Field>
-                  <Field label="Dernier vêlage"><Input type="date" max={today} value={formData.lastCalvingDate ?? ""} onChange={(event) => { const value = event.target.value || undefined; updateField("lastCalvingDate", value); updateField("daysInMilk", value ? calculateDaysInMilk(value) : 0) }} /></Field>
-                  <Field label="Jours en lait (calcul automatique)"><Input readOnly type="number" value={formData.daysInMilk ?? 0} className="bg-slate-50" /></Field>
+                  <Field label="Dernier vêlage">
+                    <Input 
+                      type="date" 
+                      max={today} 
+                      value={formData.lastCalvingDate ?? ""} 
+                      onChange={(event) => { 
+                        const value = event.target.value || undefined; 
+                        updateField("lastCalvingDate", value); 
+                        if (value) updateField("daysInMilk", calculateDaysInMilk(value)) 
+                      }} 
+                    />
+                  </Field>
+                  <Field label={formData.lastCalvingDate ? "Jours en lait (calcul auto)" : "Jours en lait"}>
+                    <Input 
+                      type="number" 
+                      min={0} max={730} 
+                      value={formData.daysInMilk ?? ""} 
+                      onChange={(e) => updateField("daysInMilk", Number(e.target.value))}
+                      className={formData.lastCalvingDate ? "bg-slate-50" : ""}
+                      readOnly={!!formData.lastCalvingDate} // تم التعديل: يسمح بالكتابة اليدوية إذا لم يكن هناك تاريخ
+                    />
+                  </Field>
                   <Field label="Production (L/jour)"><Input type="number" min={0} max={100} step={0.1} value={formData.dailyMilkProduction ?? ""} onChange={(event) => updateField("dailyMilkProduction", Number(event.target.value))} /></Field>
                   <Field label="TB (%)"><Input type="number" min={2} max={8} step={0.1} value={formData.milkFat ?? ""} onChange={(event) => updateField("milkFat", Number(event.target.value))} /></Field>
                   <Field label="TP (%)"><Input type="number" min={2} max={6} step={0.1} value={formData.milkProtein ?? ""} onChange={(event) => updateField("milkProtein", Number(event.target.value))} /></Field>
@@ -300,11 +325,46 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
 
           {step === 3 && (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="Statut de gestation"><select value={formData.pregnancyStatus} onChange={(event) => { const status = event.target.value as Cow["pregnancyStatus"]; updateField("pregnancyStatus", status); if (status !== "pregnant") { updateField("daysPregnant", undefined); updateField("calvingDate", undefined) } }} className="h-10 w-full rounded-md border border-gray-300 px-3">{PREGNANCY_STATUS.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}</select></Field>
+              <Field label="Statut de gestation">
+                <select 
+                  value={formData.pregnancyStatus} 
+                  onChange={(event) => { 
+                    const status = event.target.value as Cow["pregnancyStatus"]; 
+                    updateField("pregnancyStatus", status); 
+                    if (status !== "pregnant") { 
+                      updateField("daysPregnant", undefined); 
+                      updateField("calvingDate", undefined) 
+                    } 
+                  }} 
+                  className="h-10 w-full rounded-md border border-gray-300 px-3"
+                >
+                  {PREGNANCY_STATUS.map((status) => <option key={status.value} value={status.value}>{status.label}</option>)}
+                </select>
+              </Field>
               {formData.pregnancyStatus === "pregnant" && (
                 <>
-                  <Field label="Date de vêlage prévue"><Input type="date" min={today} value={formData.calvingDate ?? ""} onChange={(event) => { const value = event.target.value || undefined; updateField("calvingDate", value); updateField("daysPregnant", value ? calculateDaysPregnant(value) : undefined) }} /></Field>
-                  <Field label="Jours de gestation (calcul automatique)"><Input type="number" min={0} max={285} value={formData.daysPregnant ?? ""} onChange={(event) => updateField("daysPregnant", event.target.value ? Number(event.target.value) : undefined)} /></Field>
+                  <Field label="Date de vêlage prévue">
+                    <Input 
+                      type="date" 
+                      min={today} 
+                      value={formData.calvingDate ?? ""} 
+                      onChange={(event) => { 
+                        const value = event.target.value || undefined; 
+                        updateField("calvingDate", value); 
+                        if (value) updateField("daysPregnant", calculateDaysPregnant(value)) 
+                      }} 
+                    />
+                  </Field>
+                  <Field label={formData.calvingDate ? "Jours de gestation (calcul auto)" : "Jours de gestation"}>
+                    <Input 
+                      type="number" 
+                      min={0} max={285} 
+                      value={formData.daysPregnant ?? ""} 
+                      onChange={(event) => updateField("daysPregnant", event.target.value ? Number(event.target.value) : undefined)} 
+                      className={formData.calvingDate ? "bg-slate-50" : ""}
+                      readOnly={!!formData.calvingDate} // تم التعديل: يسمح بالكتابة اليدوية إذا لم يكن هناك تاريخ
+                    />
+                  </Field>
                 </>
               )}
             </div>
