@@ -22,6 +22,7 @@ interface CowDialogProps {
 }
 
 type Step = 0 | 1 | 2 | 3
+type AnimalCategory = "lactatingCow" | "dryCow" | "heifer"
 
 const BREEDS = [
   "Holstein",
@@ -41,6 +42,12 @@ const PREGNANCY_STATUS = [
 ] as const
 
 const STEP_TITLES = ["Identification", "État corporel", "Production", "Reproduction"] as const
+
+const ANIMAL_CATEGORIES: Array<{ value: AnimalCategory; label: string }> = [
+  { value: "lactatingCow", label: "بقرة حلوب / Vache laitière" },
+  { value: "dryCow", label: "بقرة جافة / Vache tarie" },
+  { value: "heifer", label: "عجلة / Génisse" },
+]
 const GESTATION_LENGTH_DAYS = 285
 
 const EMPTY_COW: Partial<Cow> = {
@@ -87,12 +94,20 @@ function calculateDaysPregnant(expectedCalvingDate: string, now = new Date()) {
 
 export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
   const [step, setStep] = useState<Step>(0)
+  const [animalCategory, setAnimalCategory] = useState<AnimalCategory>("lactatingCow")
   const [formData, setFormData] = useState<Partial<Cow>>(EMPTY_COW)
 
   useEffect(() => {
     if (!open) return
     setStep(0)
     const initial = cow ? { ...cow } : { ...EMPTY_COW }
+    setAnimalCategory(
+      initial.isHeifer
+        ? "heifer"
+        : initial.pregnancyStatus === "dry"
+          ? "dryCow"
+          : "lactatingCow",
+    )
     if (initial.lastCalvingDate) initial.daysInMilk = calculateDaysInMilk(initial.lastCalvingDate)
     if (initial.pregnancyStatus === "pregnant" && initial.calvingDate) {
       initial.daysPregnant = calculateDaysPregnant(initial.calvingDate)
@@ -164,7 +179,8 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
     const daysPregnant = formData.pregnancyStatus === "pregnant"
       ? (formData.calvingDate ? calculateDaysPregnant(formData.calvingDate) : formData.daysPregnant)
       : undefined
-    const receivesGrowthAllowance = formData.isHeifer ?? (formData.lactationNumber ?? 1) <= 2
+    const isHeifer = animalCategory === "heifer"
+    const isDryCow = animalCategory === "dryCow"
 
     const completeCow: Cow = {
       id: cow?.id || generateId(),
@@ -175,17 +191,17 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
       weight: formData.weight ?? 600,
       lactationNumber: formData.lactationNumber ?? 1,
       daysInMilk,
-      dailyMilkProduction: formData.dailyMilkProduction ?? 0,
+      dailyMilkProduction: animalCategory === "lactatingCow" ? (formData.dailyMilkProduction ?? 0) : 0,
       milkFat: formData.milkFat ?? 4,
       milkProtein: formData.milkProtein ?? 3.2,
       bodyConditionScore: formData.bodyConditionScore ?? 3,
-      pregnancyStatus: formData.pregnancyStatus ?? "open",
+      pregnancyStatus: isDryCow ? "dry" : (formData.pregnancyStatus === "dry" ? "open" : (formData.pregnancyStatus ?? "open")),
       daysPregnant,
       calvingDate: formData.pregnancyStatus === "pregnant" ? formData.calvingDate : undefined,
       lastCalvingDate: formData.lastCalvingDate,
       geneticIndex: formData.geneticIndex,
       notes: formData.notes,
-      isHeifer: receivesGrowthAllowance,
+      isHeifer,
       targetDailyGain: formData.targetDailyGain,
       groupId: formData.groupId,
       dryPhaseOverride: formData.dryPhaseOverride,
@@ -221,6 +237,32 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
 
           {step === 0 && (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+              <Field label="نوع الحيوان / Catégorie animale *">
+                <select
+                  value={animalCategory}
+                  onChange={(event) => {
+                    const category = event.target.value as AnimalCategory
+                    setAnimalCategory(category)
+                    if (category === "heifer") {
+                      updateField("isHeifer", true)
+                      updateField("pregnancyStatus", "open")
+                      updateField("dailyMilkProduction", 0)
+                    } else if (category === "dryCow") {
+                      updateField("isHeifer", false)
+                      updateField("pregnancyStatus", "dry")
+                      updateField("dailyMilkProduction", 0)
+                    } else {
+                      updateField("isHeifer", false)
+                      if (formData.pregnancyStatus === "dry") updateField("pregnancyStatus", "open")
+                    }
+                  }}
+                  className="h-10 w-full rounded-md border border-gray-300 px-3"
+                >
+                  {ANIMAL_CATEGORIES.map((category) => (
+                    <option key={category.value} value={category.value}>{category.label}</option>
+                  ))}
+                </select>
+              </Field>
               <Field label="Nom *"><Input value={formData.name ?? ""} onChange={(event) => updateField("name", event.target.value)} placeholder="Ex: Marguerite" /></Field>
               <Field label="Numéro de boucle *"><Input value={formData.earTag ?? ""} onChange={(event) => updateField("earTag", event.target.value)} placeholder="Ex: 1042" /></Field>
               <Field label="Race"><select value={formData.breed} onChange={(event) => updateField("breed", event.target.value)} className="h-10 w-full rounded-md border border-gray-300 px-3">{BREEDS.map((breed) => <option key={breed}>{breed}</option>)}</select></Field>
@@ -239,12 +281,20 @@ export function CowDialog({ open, onOpenChange, cow, onSave }: CowDialogProps) {
 
           {step === 2 && (
             <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
-              <Field label="Numéro de lactation"><Input type="number" min={1} max={15} value={formData.lactationNumber ?? ""} onChange={(event) => updateField("lactationNumber", Number(event.target.value))} /></Field>
-              <Field label="Dernier vêlage"><Input type="date" max={today} value={formData.lastCalvingDate ?? ""} onChange={(event) => { const value = event.target.value || undefined; updateField("lastCalvingDate", value); if (value) updateField("daysInMilk", calculateDaysInMilk(value)) }} /></Field>
-              <Field label="Jours en lait"><Input type="number" min={0} max={730} value={formData.daysInMilk ?? ""} onChange={(event) => updateField("daysInMilk", Number(event.target.value))} /></Field>
-              <Field label="Production (L/jour)"><Input type="number" min={0} max={100} step={0.1} value={formData.dailyMilkProduction ?? ""} onChange={(event) => updateField("dailyMilkProduction", Number(event.target.value))} /></Field>
-              <Field label="TB (%)"><Input type="number" min={2} max={8} step={0.1} value={formData.milkFat ?? ""} onChange={(event) => updateField("milkFat", Number(event.target.value))} /></Field>
-              <Field label="TP (%)"><Input type="number" min={2} max={6} step={0.1} value={formData.milkProtein ?? ""} onChange={(event) => updateField("milkProtein", Number(event.target.value))} /></Field>
+              {animalCategory === "lactatingCow" ? (
+                <>
+                  <Field label="Numéro de lactation"><Input type="number" min={1} max={15} value={formData.lactationNumber ?? ""} onChange={(event) => updateField("lactationNumber", Number(event.target.value))} /></Field>
+                  <Field label="Dernier vêlage"><Input type="date" max={today} value={formData.lastCalvingDate ?? ""} onChange={(event) => { const value = event.target.value || undefined; updateField("lastCalvingDate", value); updateField("daysInMilk", value ? calculateDaysInMilk(value) : 0) }} /></Field>
+                  <Field label="Jours en lait (calcul automatique)"><Input readOnly type="number" value={formData.daysInMilk ?? 0} className="bg-slate-50" /></Field>
+                  <Field label="Production (L/jour)"><Input type="number" min={0} max={100} step={0.1} value={formData.dailyMilkProduction ?? ""} onChange={(event) => updateField("dailyMilkProduction", Number(event.target.value))} /></Field>
+                  <Field label="TB (%)"><Input type="number" min={2} max={8} step={0.1} value={formData.milkFat ?? ""} onChange={(event) => updateField("milkFat", Number(event.target.value))} /></Field>
+                  <Field label="TP (%)"><Input type="number" min={2} max={6} step={0.1} value={formData.milkProtein ?? ""} onChange={(event) => updateField("milkProtein", Number(event.target.value))} /></Field>
+                </>
+              ) : animalCategory === "heifer" ? (
+                <Field label="Gain quotidien cible (kg/jour)"><Input type="number" min={0.1} max={1.5} step={0.05} value={formData.targetDailyGain ?? 0.6} onChange={(event) => updateField("targetDailyGain", Number(event.target.value))} /></Field>
+              ) : (
+                <p className="md:col-span-2 rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Aucune production laitière pendant le tarissement.</p>
+              )}
             </div>
           )}
 
