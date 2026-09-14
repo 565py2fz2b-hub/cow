@@ -1,6 +1,6 @@
 import type { Cow, FeedIngredient, RationComponent } from "@/types"
 
-import { calculatePreciseNeeds } from "./_advanced-calculations"
+import { calculatePreciseNeeds } from "./production"
 
 // ==========================================
 // تحليل الفجوات الغذائية
