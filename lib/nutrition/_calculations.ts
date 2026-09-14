@@ -15,6 +15,9 @@ import {
   BREED_FACTORS,
 } from "@/data/nutrition"
 
+import { getSafeNumber, getSafeNonNegativeNumber, clampNumber } from "./numeric"
+import { parseLocalDate, getTodayAtMidnight, calculateCowAgeInMonths, calculateDaysUntilCalving, calculateDaysPregnant, calculateCalfAgeInDays, DAYS_IN_MILLISECOND, DEFAULT_GESTATION_DAYS, MAX_REPORTED_PREGNANCY_DAYS, CLOSE_UP_DAYS_BEFORE_CALVING, CLOSE_UP_PREGNANCY_DAY } from "./dates"
+
 // ==========================================
 // أنواع تحليل إدارة المجموعات
 // ==========================================
@@ -45,21 +48,6 @@ export interface AllotmentAnalysis {
 // ثوابت داخلية للحسابات
 // ==========================================
 
-const DAYS_IN_MILLISECOND =
-  86_400_000
-
-const DEFAULT_GESTATION_DAYS =
-  285
-
-const MAX_REPORTED_PREGNANCY_DAYS =
-  300
-
-const CLOSE_UP_DAYS_BEFORE_CALVING =
-  30
-
-const CLOSE_UP_PREGNANCY_DAY =
-  DEFAULT_GESTATION_DAYS -
-  CLOSE_UP_DAYS_BEFORE_CALVING
 
 const YOUNG_HEIFER_MIN_MONTHS =
   8
@@ -88,50 +76,6 @@ const DRY_COW_INTAKE_FACTOR =
 const DRY_COW_MAX_DMI =
   16
 
-// ==========================================
-// حماية القيم الرقمية
-// ==========================================
-
-function getSafeNumber(
-  value: number | undefined | null,
-  fallback = 0
-): number {
-  if (
-    typeof value !== "number" ||
-    !Number.isFinite(value)
-  ) {
-    return fallback
-  }
-
-  return value
-}
-
-function getSafeNonNegativeNumber(
-  value: number | undefined | null,
-  fallback = 0
-): number {
-  return Math.max(
-    0,
-    getSafeNumber(
-      value,
-      fallback
-    )
-  )
-}
-
-function clampNumber(
-  value: number,
-  minimum: number,
-  maximum: number
-): number {
-  return Math.min(
-    maximum,
-    Math.max(
-      minimum,
-      value
-    )
-  )
-}
 
 function getSafeWeight(
   cow: Cow
@@ -162,158 +106,17 @@ function getSafeBodyConditionScore(
   )
 }
 
-// ==========================================
-// معالجة التواريخ محليًا
-// ==========================================
-
-function parseLocalDate(
-  dateValue?: string
-): Date | null {
-  if (!dateValue) {
-    return null
-  }
-
-  const date =
-    new Date(
-      `${dateValue}T00:00:00`
-    )
-
-  if (
-    Number.isNaN(
-      date.getTime()
-    )
-  ) {
-    return null
-  }
-
-  return date
-}
-
-function getTodayAtMidnight(): Date {
-  const today =
-    new Date()
-
-  return new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate()
-  )
-}
 
 // ==========================================
 // العمر بالأشهر
 // ==========================================
 
-export function calculateCowAgeInMonths(
-  birthDate?: string
-): number | undefined {
-  const birth =
-    parseLocalDate(
-      birthDate
-    )
-
-  if (!birth) {
-    return undefined
-  }
-
-  const today =
-    getTodayAtMidnight()
-
-  if (birth > today) {
-    return undefined
-  }
-
-  let months =
-    (
-      today.getFullYear() -
-      birth.getFullYear()
-    ) *
-    12
-
-  months +=
-    today.getMonth() -
-    birth.getMonth()
-
-  if (
-    today.getDate() <
-    birth.getDate()
-  ) {
-    months -= 1
-  }
-
-  return Math.max(
-    0,
-    months
-  )
-}
 
 // ==========================================
 // الأيام المتبقية حتى الولادة
 // ==========================================
 
-export function calculateDaysUntilCalving(
-  calvingDate?: string
-): number | undefined {
-  const expectedCalvingDate =
-    parseLocalDate(
-      calvingDate
-    )
 
-  if (!expectedCalvingDate) {
-    return undefined
-  }
-
-  const today =
-    getTodayAtMidnight()
-
-  const difference =
-    Math.ceil(
-      (
-        expectedCalvingDate.getTime() -
-        today.getTime()
-      ) /
-      DAYS_IN_MILLISECOND
-    )
-
-  if (
-    !Number.isFinite(
-      difference
-    )
-  ) {
-    return undefined
-  }
-
-  return difference
-}
-
-// ==========================================
-// أيام الحمل
-// ==========================================
-
-export function calculateDaysPregnant(
-  calvingDate?: string
-): number | undefined {
-  const daysUntilCalving =
-    calculateDaysUntilCalving(
-      calvingDate
-    )
-
-  if (
-    daysUntilCalving === undefined
-  ) {
-    return undefined
-  }
-
-  const daysPregnant =
-    DEFAULT_GESTATION_DAYS -
-    daysUntilCalving
-
-  return clampNumber(
-    daysPregnant,
-    0,
-    MAX_REPORTED_PREGNANCY_DAYS
-  )
-}
 
 // ==========================================
 // التعرف على العجلة
@@ -3909,40 +3712,6 @@ export function predictMilkProduction(
   return Math.max(
     0,
     prediction
-  )
-}
-// ==========================================
-// حسابات العجول
-// ==========================================
-
-export function calculateCalfAgeInDays(
-  birthDate: string
-): number {
-  const birth =
-    parseLocalDate(
-      birthDate
-    )
-
-  if (!birth) {
-    return 0
-  }
-
-  const today =
-    getTodayAtMidnight()
-
-  const differenceInMilliseconds =
-    today.getTime() -
-    birth.getTime()
-
-  if (
-    differenceInMilliseconds < 0
-  ) {
-    return 0
-  }
-
-  return Math.floor(
-    differenceInMilliseconds /
-    DAYS_IN_MILLISECOND
   )
 }
 
