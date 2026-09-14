@@ -258,8 +258,13 @@ export function ProductionGroups({ cows, setCows, groups, setGroups }: Productio
 
   const totalCows = cows.length
   const totalGroups = groups.length
+  
+  // 👈 التعديل تم هنا: حساب المتوسط للأبقار الحلوب فقط
+  const lactatingCows = cows.filter((c) => c.pregnancyStatus !== "dry" && c.dailyMilkProduction > 0)
   const overallAvgProduction =
-    totalCows > 0 ? cows.reduce((sum, c) => sum + c.dailyMilkProduction, 0) / totalCows : 0
+    lactatingCows.length > 0 
+      ? lactatingCows.reduce((sum, c) => sum + c.dailyMilkProduction, 0) / lactatingCows.length 
+      : 0
 
   return (
     <div className="space-y-6 pb-20">
@@ -318,7 +323,7 @@ export function ProductionGroups({ cows, setCows, groups, setGroups }: Productio
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm text-gray-600">متوسط الإنتاج</p>
+                <p className="text-sm text-gray-600">متوسط الإنتاج (للحلوب)</p>
                 <p className="text-2xl font-bold text-gray-900">{overallAvgProduction.toFixed(1)} L</p>
               </div>
               <Droplet className="h-8 w-8 text-green-500" />
