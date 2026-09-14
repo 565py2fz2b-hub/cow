@@ -240,6 +240,23 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     setSearchQuery("")
     toast({ title: "✅ تمت الإضافة / Ajouté", type: "success" })
   }
+  // دالة حذف مكون من العليقة
+  const handleRemoveIngredient = (ingredientId: string) => {
+    setCurrentRation(currentRation.filter(c => c.ingredientId !== ingredientId))
+  }
+
+  // دالة تحديث كمية مكون في العليقة
+  const handleUpdateQuantity = (ingredientId: string, quantity: number) => {
+    if (quantity <= 0) {
+      handleRemoveIngredient(ingredientId)
+    } else {
+      setCurrentRation(
+        currentRation.map(c =>
+          c.ingredientId === ingredientId ? { ...c, quantity } : c
+        )
+      )
+    }
+  }
 
   const handleSaveRation = () => {
     if (activeCows.length === 0 || currentRation.length === 0 || !rationName.trim()) {
