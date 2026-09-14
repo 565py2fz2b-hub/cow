@@ -16,7 +16,7 @@ export async function POST(request: Request) {
     const apiKey = typeof body.apiKey === "string" ? body.apiKey.trim() : ""
     if (!apiKey) {
       return Response.json(
-        { error: "أدخل مفتاح Gemini في الحقل المخصص أولاً." },
+        { error: "أدخل مفتاح Gemini في الحقل المخصص أولاً / Entrez votre clé Gemini." },
         { status: 400 }
       )
     }

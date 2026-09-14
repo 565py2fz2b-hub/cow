@@ -34,6 +34,7 @@ interface HerdAnalysis {
 export function AIAssistant({ cows, rations, feedLibrary }: AIAssistantProps) {
   const [input, setInput] = useState("")
   const [geminiApiKey, setGeminiApiKey] = useState("")
+  const [keyError, setKeyError] = useState("")
   const farmContext = useMemo(
     () => JSON.stringify({ cows, rations, feedLibrary }),
     [cows, rations, feedLibrary]
@@ -41,7 +42,6 @@ export function AIAssistant({ cows, rations, feedLibrary }: AIAssistantProps) {
   const { messages, sendMessage, status, error } = useChat({
     transport: new DefaultChatTransport({
       api: "/api/chat",
-      body: { farmContext, apiKey: geminiApiKey },
     }),
   })
 
@@ -88,8 +88,14 @@ export function AIAssistant({ cows, rations, feedLibrary }: AIAssistantProps) {
     event.preventDefault()
     const text = input.trim()
     if (!text || status === "submitted" || status === "streaming") return
+    const apiKey = geminiApiKey.trim()
+    if (!apiKey) {
+      setKeyError("أدخل مفتاح Gemini أولاً / Entrez d'abord votre clé Gemini.")
+      return
+    }
+    setKeyError("")
     setInput("")
-    await sendMessage({ text })
+    await sendMessage({ text }, { body: { farmContext, apiKey } })
   }
 
   const getMessageText = (message: (typeof messages)[number]) =>
@@ -152,7 +158,10 @@ export function AIAssistant({ cows, rations, feedLibrary }: AIAssistantProps) {
             id="gemini-api-key"
             type="password"
             value={geminiApiKey}
-            onChange={(event) => setGeminiApiKey(event.target.value)}
+            onChange={(event) => {
+              setGeminiApiKey(event.target.value)
+              if (event.target.value.trim()) setKeyError("")
+            }}
             placeholder="أدخل مفتاح Gemini قبل إرسال الرسالة"
             autoComplete="off"
             className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
@@ -210,6 +219,11 @@ export function AIAssistant({ cows, rations, feedLibrary }: AIAssistantProps) {
             {error && <p className="text-sm text-red-600">تعذر إرسال الرسالة. تحقق من إعداد Gemini وحاول مجددًا.</p>}
           </div>
           <form onSubmit={submitMessage} className="flex gap-2 border-t bg-gray-50 p-3">
+            {(keyError || error) && (
+              <p className="mb-2 text-sm text-red-600">
+                {keyError || "تعذر الاتصال بـ Gemini. تحقق من صحة المفتاح وحاول مجددًا."}
+              </p>
+            )}
             <textarea
               value={input}
               onChange={(event) => setInput(event.target.value)}
