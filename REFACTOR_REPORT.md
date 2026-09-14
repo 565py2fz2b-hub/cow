@@ -36,3 +36,16 @@
 ## حالة Git
 
 التغييرات محلية في مساحة العمل ولم تُدفع إلى GitHub ولم تُنشأ commit، التزامًا بعدم تنفيذ إجراء خارجي غير مطلوب صراحةً.
+
+
+## المرحلة الرابعة: تصنيف الحيوانات وتحليل المجموعات
+
+تم نقل التنفيذ الفعلي إلى `lib/nutrition/animal-classification.ts` و`lib/nutrition/group-allotment.ts`، مع تحديث imports و`AllotmentAnalysis` فقط. بقي ترتيب الشروط والأولوية والنصوص كما هي.
+
+أثناء المراجعة تم تسجيل شرط غير قابل للوصول دون إصلاحه: في `analyzeGroupAllotment` يتم أولًا إنشاء `pregnantHeifers` بتصفية الحيوانات ذات `pregnancyStatus === "pregnant"`، ثم يتم فحص `pregnantHeifers.some` بحثًا عن `pregnancyStatus === "dry"`. هذا الشرط بقي كما هو حفاظًا على النتائج الحالية.
+
+نتائج التحقق بعد النقل:
+
+- `npx tsc --noEmit`: ناجح.
+- `npm test`: ناجح، اختبار واحد دون إخفاق، والـ Regression snapshot لم يتغير.
+- `npm run build`: ناجح.

@@ -1,1 +1,1 @@
-export type { AllotmentAnalysis } from "./_calculations"
+export type { AllotmentAnalysis } from "./group-allotment"
