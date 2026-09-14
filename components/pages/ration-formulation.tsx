@@ -43,6 +43,8 @@ interface AnalysisResult {
   totalPhosphorus: number
   foragePercent: number
   intakeCapacity: number
+  intakeCapacityUEL?: number
+  dietFillValue?: number
   energyBalance: number
   proteinBalance: number
   isBalanced: boolean
@@ -267,6 +269,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
           magnesium: item.defaultMagnesium ?? 0,
           potassium: item.defaultPotassium ?? 0,
           sodium: item.defaultSodium ?? 0,
+          fillValue: item.defaultFillValue ?? (item.type === "forage" ? 1.0 : item.type === "concentrate" ? 0.85 : 0.05),
           price: 0,
           availability: 0,
         }
@@ -312,6 +315,17 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
     return `${kg.toFixed(2)} كغ / kg`
   }
 
+  // تحويل الكمية من مادة جافة (MS) إلى الوزن الطازج (as-fed) - هذا اللي فعلياً يوزنه المزارع بالخلاط
+  // مثال: 8 كغ MS من سيلاج ذرة (32% مادة جافة) = 8 ÷ 0.32 = 25 كغ طازج
+  const getFreshWeight = (quantityMS: number, dryMatterPercent: number): number => {
+    if (!dryMatterPercent || dryMatterPercent <= 0) return quantityMS
+    return quantityMS / (dryMatterPercent / 100)
+  }
+
+  const formatFreshWeight = (quantityMS: number, dryMatterPercent: number): string => {
+    return formatQuantity(getFreshWeight(quantityMS, dryMatterPercent))
+  }
+
   // استخراج تفاصيل تركيبة (formule) وجبة محفوظة - كل مكوّن مع كميته ونسبته من الإجمالي
   const getRationFormulaRows = (ration: Ration) => {
     return ration.components
@@ -319,7 +333,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
         const ing = feedLibrary.find((f) => f.id === comp.ingredientId)
         if (!ing) return null
         const percent = ration.totalDryMatter > 0 ? (comp.quantity / ration.totalDryMatter) * 100 : 0
-        return { name: ing.name, type: ing.type, quantity: comp.quantity, percent }
+        return { name: ing.name, type: ing.type, quantity: comp.quantity, percent, dryMatter: ing.dryMatter }
       })
       .filter((row): row is NonNullable<typeof row> => row !== null)
   }
@@ -1150,6 +1164,9 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                               <span>NDF: {(ingredient.ndf * comp.quantity / 100).toFixed(1)}%</span>
                               <span>Prix: {(ingredient.price * comp.quantity).toFixed(2)}€</span>
                             </div>
+                            <p className="text-xs text-blue-700 mt-1">
+                              ⚖️ الوزن الطازج (as-fed، {ingredient.dryMatter}% MS): {formatFreshWeight(comp.quantity, ingredient.dryMatter)}
+                            </p>
                             {groupHeadCount > 1 && (
                               <p className="text-xs text-teal-700 mt-1">
                                 🐄 لكل رأس (من إجمالي المجموعة ÷ {groupHeadCount}): {formatQuantity(comp.quantity / groupHeadCount)}
@@ -1177,6 +1194,20 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                       )
                     })}
                   </AnimatePresence>
+                  {/* إجمالي الوزن الطازج (as-fed) - الوزن الفعلي اللي يُحمّل بالخلاط */}
+                  <div className="flex justify-between items-center p-3 bg-blue-50 rounded-lg border border-blue-200 mt-2">
+                    <span className="text-sm font-medium text-blue-900">
+                      ⚖️ إجمالي الوزن الطازج المطلوب (as-fed):
+                    </span>
+                    <span className="text-lg font-bold text-blue-900">
+                      {formatQuantity(
+                        currentRation.reduce((sum, comp) => {
+                          const ing = feedLibrary.find((f) => f.id === comp.ingredientId)
+                          return sum + (ing ? getFreshWeight(comp.quantity, ing.dryMatter) : comp.quantity)
+                        }, 0)
+                      )}
+                    </span>
+                  </div>
                 </div>
               )}
             </CardContent>
@@ -1211,8 +1242,7 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                     <p className="text-xs text-gray-600">
                       / {analysisResult.intakeCapacity.toFixed(1)} kg
                     </p>
-                  </div>
-                  <div className="text-center p-4 bg-green-50 rounded-lg">
+                  </div>                  <div className="text-center p-4 bg-green-50 rounded-lg">
                     <p className="text-sm text-gray-600">الطاقة / UFL</p>
                     <p className="text-2xl font-bold text-green-900">
                       {analysisResult.totalUFL.toFixed(1)}
@@ -1240,6 +1270,19 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                     </p>
                   </div>
                 </div>
+
+                {/* قيمة الإشغال (UEL) - نظام INRA لسعة الاستهلاك الفعلية */}
+                {analysisResult.dietFillValue !== undefined && (
+                  <div className="flex items-center justify-between p-3 bg-indigo-50 rounded-lg border border-indigo-200 text-sm">
+                    <div>
+                      <span className="font-medium text-indigo-900">⚖️ قيمة إشغال العليقة (UEL):</span>{" "}
+                      <span className="text-indigo-700">{analysisResult.dietFillValue.toFixed(2)} UEL/كغ</span>
+                    </div>
+                    <div className="text-xs text-indigo-600">
+                      سعة نظرية: {analysisResult.intakeCapacityUEL?.toFixed(1)} UEL → سعة فعلية: {analysisResult.intakeCapacity.toFixed(1)} كغ
+                    </div>
+                  </div>
+                )}
 
                 {/* Balance Indicators */}
                 <div className="space-y-3">
@@ -1490,7 +1533,8 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                                     <thead>
                                       <tr className="text-gray-500 border-b">
                                         <th className="text-right font-medium py-1">المكوّن</th>
-                                        <th className="text-left font-medium py-1">الكمية / رأس</th>
+                                        <th className="text-left font-medium py-1">MS</th>
+                                        <th className="text-left font-medium py-1">طازج/as-fed</th>
                                         <th className="text-left font-medium py-1">%</th>
                                       </tr>
                                     </thead>
@@ -1500,6 +1544,9 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                                           <td className="py-1 text-gray-800">{row.name}</td>
                                           <td className="py-1 text-left text-gray-600">
                                             {formatQuantity(row.quantity)}
+                                          </td>
+                                          <td className="py-1 text-left text-blue-700">
+                                            {formatFreshWeight(row.quantity, row.dryMatter)}
                                           </td>
                                           <td className="py-1 text-left text-gray-600">
                                             {row.percent.toFixed(1)}%
@@ -1653,8 +1700,9 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                 <tr style={{ borderBottom: "2px solid #333" }}>
                   <th style={{ textAlign: "right", padding: "6px 4px" }}>المكوّن / Ingrédient</th>
                   <th style={{ textAlign: "left", padding: "6px 4px" }}>
-                    {headCount > 1 ? "الكمية الإجمالية" : "الكمية"}
+                    {headCount > 1 ? "MS إجمالي" : "MS"}
                   </th>
+                  <th style={{ textAlign: "left", padding: "6px 4px" }}>طازج / as-fed</th>
                   {headCount > 1 && (
                     <th style={{ textAlign: "left", padding: "6px 4px" }}>لكل رأس (÷{headCount})</th>
                   )}
@@ -1667,6 +1715,9 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                     <td style={{ padding: "6px 4px" }}>{row.name}</td>
                     <td style={{ padding: "6px 4px", textAlign: "left" }}>
                       {formatQuantity(row.quantity)}
+                    </td>
+                    <td style={{ padding: "6px 4px", textAlign: "left" }}>
+                      {formatFreshWeight(row.quantity, row.dryMatter)}
                     </td>
                     {headCount > 1 && (
                       <td style={{ padding: "6px 4px", textAlign: "left" }}>
@@ -1682,6 +1733,11 @@ export function RationFormulation({ rations, setRations, feedLibrary, setFeedLib
                   <td style={{ padding: "6px 4px" }}>الإجمالي / Total</td>
                   <td style={{ padding: "6px 4px", textAlign: "left" }}>
                     {formatQuantity(printRation.totalDryMatter)}
+                  </td>
+                  <td style={{ padding: "6px 4px", textAlign: "left" }}>
+                    {formatQuantity(
+                      rows.reduce((sum, row) => sum + getFreshWeight(row.quantity, row.dryMatter), 0)
+                    )}
                   </td>
                   {headCount > 1 && (
                     <td style={{ padding: "6px 4px", textAlign: "left" }}>

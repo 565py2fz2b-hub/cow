@@ -54,6 +54,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
     magnesium: 0,
     potassium: 0,
     sodium: 0,
+    fillValue: 1.0,
     price: 0,
     availability: 0,
     description: "",
@@ -105,6 +106,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
       magnesium: 0,
       potassium: 0,
       sodium: 0,
+      fillValue: 1.0,
       price: 0,
       availability: 0,
       description: "",
@@ -427,6 +429,12 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                       <p className="text-gray-600">Mg</p>
                       <p className="font-medium">{feed.magnesium.toFixed(1)} g</p>
                     </div>
+                  </div>
+
+                  {/* قيمة الإشغال UEL */}
+                  <div className="flex items-center justify-between text-xs bg-indigo-50 rounded p-2">
+                    <span className="text-indigo-700">⚖️ قيمة الإشغال (UEL)</span>
+                    <span className="font-bold text-indigo-900">{(feed.fillValue ?? 1.0).toFixed(2)}</span>
                   </div>
 
                   {/* Price & Availability */}
@@ -777,6 +785,22 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                       setFormData({ ...formData, sodium: parseFloat(e.target.value) || 0 })
                     }
                   />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">
+                    قيمة الإشغال UEL (Fill Value)
+                  </label>
+                  <Input
+                    type="number"
+                    step="0.05"
+                    value={formData.fillValue ?? 1.0}
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, fillValue: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                  <p className="text-xs text-gray-400 mt-1">
+                    1.0 = دريس متوسط. تبن ~1.4، سيلاج ~0.9، مركزات ~0.8، معادن ~0.02
+                  </p>
                 </div>
               </div>
             </div>

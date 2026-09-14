@@ -18,6 +18,7 @@ export interface FormulaTemplateItem {
   defaultMagnesium?: number // g/kg MS
   defaultPotassium?: number // g/kg MS
   defaultSodium?: number // g/kg MS
+  defaultFillValue?: number // قيمة الإشغال UEL/kg MS (نظام INRA)
   note?: string // ملاحظة حول موثوقية القيم (منتج تجاري، تقدير...)
 }
 
@@ -59,6 +60,7 @@ export const formulaTemplates: FormulaTemplate[] = [
         defaultMagnesium: 1.2,
         defaultPotassium: 4.0,
         defaultSodium: 0.1,
+        defaultFillValue: 0.75,
       },
       {
         name: "Soja",
@@ -76,6 +78,7 @@ export const formulaTemplates: FormulaTemplate[] = [
         defaultMagnesium: 2.9,
         defaultPotassium: 21,
         defaultSodium: 0.3,
+        defaultFillValue: 0.8,
         note: "قيم تقريبية لتوريتو صويا 48% بروتين (Tourteau de soja 48) - تأكد من نوع الصويا المستخدم فعلياً (كسبة/حبوب كاملة)",
       },
       {
@@ -94,6 +97,7 @@ export const formulaTemplates: FormulaTemplate[] = [
         defaultMagnesium: 5.5,
         defaultPotassium: 13.5,
         defaultSodium: 0.05,
+        defaultFillValue: 0.95,
       },
       {
         name: "Recyclage",
@@ -111,6 +115,7 @@ export const formulaTemplates: FormulaTemplate[] = [
         defaultMagnesium: 0.8,
         defaultPotassium: 3.0,
         defaultSodium: 3.0,
+        defaultFillValue: 0.85,
         note: "⚠️ 'Recyclage' ليس صنفاً موحداً بجداول INRA (يفترض هنا فضلات مخبز/خبز يابس) - راجع القيم حسب مصدره الفعلي بمصنعك",
       },
       {
@@ -129,6 +134,7 @@ export const formulaTemplates: FormulaTemplate[] = [
         defaultMagnesium: 5,
         defaultPotassium: 0,
         defaultSodium: 0,
+        defaultFillValue: 0.02,
       },
       {
         name: "Prémix Engraissement Ovin/Bovin",
@@ -146,6 +152,7 @@ export const formulaTemplates: FormulaTemplate[] = [
         defaultMagnesium: 0,
         defaultPotassium: 0,
         defaultSodium: 0,
+        defaultFillValue: 0.05,
         note: "⚠️ منتج تجاري (بريميكس فيتامينات/معادن) - لا توجد قيمة INRA موحدة له. اكتب القيم من البطاقة الفنية (fiche technique) المطبوعة على عبوة المنتج الذي تشتريه فعلياً",
       },
       {
@@ -164,6 +171,7 @@ export const formulaTemplates: FormulaTemplate[] = [
         defaultMagnesium: 0,
         defaultPotassium: 0,
         defaultSodium: 0,
+        defaultFillValue: 0.02,
         note: "قيم تقريبية لفوسفات ثنائي الكالسيوم (DCP 18/23) - تحقق من نسبة Ca/P المكتوبة على عبوتك (تختلف حسب نوع الفوسفات)",
       },
       {
@@ -182,6 +190,7 @@ export const formulaTemplates: FormulaTemplate[] = [
         defaultMagnesium: 0,
         defaultPotassium: 0,
         defaultSodium: 393,
+        defaultFillValue: 0.02,
       },
       {
         name: "Huile de soja",
@@ -199,6 +208,7 @@ export const formulaTemplates: FormulaTemplate[] = [
         defaultMagnesium: 0,
         defaultPotassium: 0,
         defaultSodium: 0,
+        defaultFillValue: 0.1,
       },
     ],
   },

@@ -154,6 +154,35 @@ export function calculateIntakeCapacity(cow: Cow): number {
   return Math.min(std.MAX_DMI, Math.max(std.MIN_DMI, correctedDMI))
 }
 
+// متوسط قيمة الإشغال المرجّح للعليقة (UEL/kg MS) - نظام INRA لقيمة الإشغال
+// كل ما زادت هذي القيمة (أعلاف بها تبن/دريس رديء كثير)، كل ما قلّت الكمية الفعلية اللي تقدر البقرة تاكلها
+export function calculateDietFillValue(components: RationComponent[], feedLibrary: FeedIngredient[]): number {
+  let totalDM = 0
+  let totalFill = 0
+  components.forEach(comp => {
+    const ingredient = feedLibrary.find(f => f.id === comp.ingredientId)
+    if (!ingredient) return
+    const fv = ingredient.fillValue ?? (ingredient.type === "forage" ? 1.0 : ingredient.type === "concentrate" ? 0.85 : 0.05)
+    totalDM += comp.quantity
+    totalFill += comp.quantity * fv
+  })
+  return totalDM > 0 ? totalFill / totalDM : 1.0
+}
+
+// سعة الاستهلاك الفعلية بالكيلوغرام - بعد الأخذ بعين الاعتبار تركيبة العليقة الفعلية
+// intakeCapacity (بوحدة UEL تقريباً) ÷ متوسط قيمة إشغال العليقة = الكيلوغرامات الفعلية القابلة للاستهلاك
+// هذا يطبّق مبدأ نظام INRA الحقيقي: عليقة "مزدحمة" (تبن/دريس رديء كثير) تحد فيزيائياً من الكمية المستهلكة
+// حتى لو احتياجات الطاقة/البروتين نظرياً تحتاج كمية أكبر
+export function calculateActualIntakeCapacity(
+  intakeCapacityUEL: number,
+  components: RationComponent[],
+  feedLibrary: FeedIngredient[]
+): { actualCapacityKg: number; dietFillValue: number } {
+  const dietFillValue = calculateDietFillValue(components, feedLibrary)
+  const actualCapacityKg = dietFillValue > 0 ? intakeCapacityUEL / dietFillValue : intakeCapacityUEL
+  return { actualCapacityKg, dietFillValue }
+}
+
 // ==========================================
 // حساب احتياجات المعادن (غرام/يوم)
 // Calculate Mineral Requirements (g/day)
@@ -264,6 +293,15 @@ export function validateRation(
   const intakeCapacity = targetType === "group" ? groupIntakeCapacity : individualIntakeCapacity
   const mineralNeeds = targetType === "group" ? groupMineralNeeds : individualMineralNeeds
 
+  // نظام قيمة الإشغال (UEL - Unité d'Encombrement Lait) - INRA
+  // العليقة نفسها تحدد كم فعلياً تقدر البقرة تاكل: عليقة "مزدحمة" بالتبن/دريس رديء تحد الاستهلاك الفعلي
+  // حتى لو احتياجات الطاقة/البروتين تحتاج كمية أكبر نظرياً
+  const { actualCapacityKg: actualIntakeCapacity, dietFillValue } = calculateActualIntakeCapacity(
+    intakeCapacity,
+    components,
+    feedLibrary
+  )
+
   // Logs مؤقتة للتشخيص - يمكن حذفها لاحقاً بعد التأكد من صحة النتائج
   console.log("Target Type:", targetType, "- Head Count:", headCount)
   console.log("Individual Needs:", {
@@ -284,17 +322,25 @@ export function validateRation(
     intakeCapacity,
     minerals: mineralNeeds,
   })
+  console.log("Fill Value System (UEL):", { intakeCapacityUEL: intakeCapacity, dietFillValue, actualIntakeCapacity })
   
   // ==========================================
-  // 1. التحقق من سعة الاستهلاك
+  // 1. التحقق من سعة الاستهلاك (باستخدام السعة الفعلية بعد تصحيح قيمة الإشغال)
   // ==========================================
-  if (totalDM > intakeCapacity * 1.1) {
-    warnings.push(`⚠️ العليقة حجمها كبير جداً (${totalDM.toFixed(1)} كغ مقابل ${intakeCapacity.toFixed(1)} كغ)`)
-    warnings.push(`⚠️ Ration trop volumineuse (${totalDM.toFixed(1)} vs ${intakeCapacity.toFixed(1)} kg MS)`)
+  if (totalDM > actualIntakeCapacity * 1.1) {
+    warnings.push(`⚠️ العليقة حجمها كبير جداً (${totalDM.toFixed(1)} كغ مقابل ${actualIntakeCapacity.toFixed(1)} كغ سعة فعلية)`)
+    warnings.push(`⚠️ Ration trop volumineuse (${totalDM.toFixed(1)} vs ${actualIntakeCapacity.toFixed(1)} kg MS)`)
     recommendations.push("قلل الأعلاف الخشنة أو زد التركيز الطاقي / Réduire fourrages ou augmenter concentrés")
-  } else if (totalDM < intakeCapacity * 0.85) {
-    warnings.push(`⚠️ العليقة غير مستغلة بالكامل (${totalDM.toFixed(1)} كغ مقابل ${intakeCapacity.toFixed(1)} كغ)`)
+  } else if (totalDM < actualIntakeCapacity * 0.85) {
+    warnings.push(`⚠️ العليقة غير مستغلة بالكامل (${totalDM.toFixed(1)} كغ مقابل ${actualIntakeCapacity.toFixed(1)} كغ سعة فعلية)`)
     recommendations.push("زد الكميات لتحسين الاستهلاك / Augmenter les quantités")
+  }
+
+  // تحذير إضافي: عليقة "مزدحمة" فيزيائياً (قيمة إشغال عالية - تبن/دريس رديء كثير)
+  // حتى لو النسب أعلاه طلعت سليمة، هذا يفسّر تحديداً *ليش* ما تقدر تزيد الكمية أكثر
+  if (dietFillValue > 1.15) {
+    warnings.push(`⚠️ العليقة "مزدحمة" فيزيولوجياً (قيمة إشغال ${dietFillValue.toFixed(2)} UEL/كغ) - تبن/أعلاف رديئة كثيرة تحد من قدرة البقرة على الاستهلاك`)
+    recommendations.push("استبدل جزء من التبن/الدريس الرديء بسيلاج أو دريس أفضل جودة / Remplacer une partie de la paille par un fourrage plus digestible")
   }
   
   // ==========================================
@@ -396,7 +442,9 @@ export function validateRation(
     foragePercent,
     energyNeeds,
     proteinNeeds,
-    intakeCapacity,
+    intakeCapacity: actualIntakeCapacity, // السعة الفعلية بعد تصحيح قيمة الإشغال (كغ) - هذا اللي يُقارن به عملياً
+    intakeCapacityUEL: intakeCapacity, // السعة النظرية الخام بوحدة UEL (قبل تصحيح تركيبة العليقة)
+    dietFillValue, // متوسط قيمة إشغال العليقة الحالية (UEL/كغ)
     mineralNeeds,
     energyBalance,
     proteinBalance,

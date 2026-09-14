@@ -63,6 +63,11 @@ export interface FeedIngredient {
   potassium: number // g/kg MS
   sodium: number // g/kg MS
   
+  // قيمة الإشغال (نظام INRA) - UEL/kg MS (Unité d'Encombrement Lait)
+  // كل ما زادت القيمة، كل ما "أشغلت" كرش أكبر لكل كغ (تحد من كمية الاستهلاك الفعلية)
+  // مرجعي: 1.00 = دريس متوسط الجودة. التبن ~1.4، السيلاج ~0.9، المركزات ~0.8، المعادن ~0
+  fillValue?: number
+  
   // Économie
   price: number // Prix par kg MS
   availability: number // kg disponibles

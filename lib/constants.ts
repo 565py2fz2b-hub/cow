@@ -311,6 +311,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.5,
     potassium: 10,
     sodium: 0.3,
+    fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.08,
     availability: 10000,
     source: "Tables INRA 2018",
@@ -335,6 +336,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.7,
     potassium: 11.2,
     sodium: 0.4,
+    fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.08,
     availability: 5000,
     source: "Laboratoire Aurea - Janvier 2024",
@@ -360,6 +362,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 2.0,
     potassium: 28,
     sodium: 1.0,
+    fillValue: 1.0, // قيمة الإشغال UEL/kg MS
     price: 0.06,
     availability: 8000,
     source: "Tables INRA 2018",
@@ -384,6 +387,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 2.3,
     potassium: 30.5,
     sodium: 1.2,
+    fillValue: 1.0, // قيمة الإشغال UEL/kg MS
     price: 0.06,
     availability: 4000,
     source: "Laboratoire Aurea - Février 2024",
@@ -409,6 +413,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.5,
     potassium: 32,
     sodium: 0.8,
+    fillValue: 0.95, // قيمة الإشغال UEL/kg MS
     price: 0.12,
     availability: 5000,
     source: "Tables INRA 2018",
@@ -437,6 +442,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 2.8,
     potassium: 25,
     sodium: 0.5,
+    fillValue: 0.9, // قيمة الإشغال UEL/kg MS
     price: 0.15,
     availability: 5000,
     source: "Tables INRA 2018",
@@ -461,6 +467,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.2,
     potassium: 27.5,
     sodium: 0.6,
+    fillValue: 0.9, // قيمة الإشغال UEL/kg MS
     price: 0.15,
     availability: 3000,
     source: "Laboratoire Aurea - Mars 2024",
@@ -486,6 +493,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 2.2,
     potassium: 22,
     sodium: 0.8,
+    fillValue: 1.1, // قيمة الإشغال UEL/kg MS
     price: 0.10,
     availability: 6000,
     source: "Tables INRA 2018",
@@ -510,6 +518,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.2,
     potassium: 28,
     sodium: 0.6,
+    fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.25,
     availability: 3000,
     source: "Tables INRA 2018",
@@ -534,6 +543,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.0,
     potassium: 12,
     sodium: 0.3,
+    fillValue: 1.45, // قيمة الإشغال UEL/kg MS
     price: 0.05,
     availability: 8000,
     source: "Tables INRA 2018",
@@ -562,6 +572,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.2,
     potassium: 4,
     sodium: 0.1,
+    fillValue: 0.75, // قيمة الإشغال UEL/kg MS
     price: 0.22,
     availability: 5000,
     source: "Tables INRA 2018",
@@ -586,6 +597,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.3,
     potassium: 4.5,
     sodium: 0.1,
+    fillValue: 0.75, // قيمة الإشغال UEL/kg MS
     price: 0.22,
     availability: 3000,
     source: "Laboratoire Aurea - Janvier 2024",
@@ -611,6 +623,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.3,
     potassium: 5,
     sodium: 0.2,
+    fillValue: 0.78, // قيمة الإشغال UEL/kg MS
     price: 0.20,
     availability: 4000,
     source: "Tables INRA 2018",
@@ -635,6 +648,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.4,
     potassium: 5.3,
     sodium: 0.2,
+    fillValue: 0.78, // قيمة الإشغال UEL/kg MS
     price: 0.20,
     availability: 2500,
     source: "Laboratoire Aurea - Février 2024",
@@ -660,6 +674,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.4,
     potassium: 4.5,
     sodium: 0.1,
+    fillValue: 0.75, // قيمة الإشغال UEL/kg MS
     price: 0.24,
     availability: 3000,
     source: "Tables INRA 2018",
@@ -684,6 +699,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.5,
     potassium: 4.2,
     sodium: 0.2,
+    fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.21,
     availability: 2000,
     source: "Tables INRA 2018",
@@ -712,6 +728,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.0,
     potassium: 22,
     sodium: 0.3,
+    fillValue: 0.8, // قيمة الإشغال UEL/kg MS
     price: 0.45,
     availability: 3000,
     source: "Tables INRA 2018",
@@ -736,6 +753,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.2,
     potassium: 23.5,
     sodium: 0.4,
+    fillValue: 0.8, // قيمة الإشغال UEL/kg MS
     price: 0.45,
     availability: 2000,
     source: "Laboratoire Aurea - Mars 2024",
@@ -761,6 +779,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 4.5,
     potassium: 12,
     sodium: 0.4,
+    fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.35,
     availability: 2500,
     source: "Tables INRA 2018",
@@ -785,6 +804,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.8,
     potassium: 11,
     sodium: 0.3,
+    fillValue: 0.95, // قيمة الإشغال UEL/kg MS
     price: 0.30,
     availability: 2000,
     source: "Tables INRA 2018",
@@ -809,6 +829,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 5.5,
     potassium: 14,
     sodium: 0.2,
+    fillValue: 0.9, // قيمة الإشغال UEL/kg MS
     price: 0.32,
     availability: 1500,
     source: "Tables INRA 2018",
@@ -837,6 +858,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 5.0,
     potassium: 13,
     sodium: 0.2,
+    fillValue: 0.95, // قيمة الإشغال UEL/kg MS
     price: 0.18,
     availability: 3000,
     source: "Tables INRA 2018",
@@ -861,6 +883,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 5.3,
     potassium: 14.2,
     sodium: 0.3,
+    fillValue: 0.95, // قيمة الإشغال UEL/kg MS
     price: 0.18,
     availability: 2000,
     source: "Laboratoire Aurea - Février 2024",
@@ -886,6 +909,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 2.0,
     potassium: 6,
     sodium: 3.5,
+    fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.16,
     availability: 4000,
     source: "Tables INRA 2018",
@@ -910,6 +934,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.5,
     potassium: 35,
     sodium: 1.5,
+    fillValue: 0.5, // قيمة الإشغال UEL/kg MS
     price: 0.12,
     availability: 2000,
     source: "Tables INRA 2018",
@@ -934,6 +959,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.2,
     potassium: 9,
     sodium: 0.3,
+    fillValue: 0.9, // قيمة الإشغال UEL/kg MS
     price: 0.19,
     availability: 2500,
     source: "Tables INRA 2018",
@@ -962,6 +988,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 4.0,
     potassium: 8,
     sodium: 0.2,
+    fillValue: 0.8, // قيمة الإشغال UEL/kg MS
     price: 0.55,
     availability: 500,
     source: "Tables INRA 2018",
@@ -986,6 +1013,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 0.3,
     potassium: 0,
     sodium: 0,
+    fillValue: 0.3, // قيمة الإشغال UEL/kg MS
     price: 1.20,
     availability: 300,
     source: "Tables INRA 2018",
@@ -1014,6 +1042,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 50,
     potassium: 0,
     sodium: 50,
+    fillValue: 0.05, // قيمة الإشغال UEL/kg MS
     price: 0.80,
     availability: 1000,
     source: "Complément minéral vitaminé standard",
@@ -1038,6 +1067,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 100,
     potassium: 0,
     sodium: 60,
+    fillValue: 0.05, // قيمة الإشغال UEL/kg MS
     price: 0.75,
     availability: 1000,
     source: "Complément minéral vitaminé équilibré",
@@ -1062,6 +1092,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 2,
     potassium: 0,
     sodium: 0,
+    fillValue: 0.02, // قيمة الإشغال UEL/kg MS
     price: 0.15,
     availability: 2000,
     source: "Minéral pur",
@@ -1086,6 +1117,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1,
     potassium: 0,
     sodium: 0,
+    fillValue: 0.02, // قيمة الإشغال UEL/kg MS
     price: 0.60,
     availability: 1000,
     source: "Minéral pur",
@@ -1110,6 +1142,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 0,
     potassium: 0,
     sodium: 390,
+    fillValue: 0.02, // قيمة الإشغال UEL/kg MS
     price: 0.10,
     availability: 3000,
     source: "Minéral pur",
@@ -1134,6 +1167,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 550,
     potassium: 0,
     sodium: 0,
+    fillValue: 0.02, // قيمة الإشغال UEL/kg MS
     price: 0.50,
     availability: 500,
     source: "Minéral pur",
@@ -1162,6 +1196,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 2.5,
     potassium: 18,
     sodium: 0.5,
+    fillValue: 0.05, // قيمة الإشغال UEL/kg MS
     price: 2.50,
     availability: 100,
     source: "Additif probiotique",
@@ -1186,6 +1221,7 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 0,
     potassium: 0,
     sodium: 270,
+    fillValue: 0.05, // قيمة الإشغال UEL/kg MS
     price: 0.40,
     availability: 500,
     source: "Tampon anti-acidose",
