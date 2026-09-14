@@ -1700,3 +1700,874 @@ const unassignedCows =
           </div>
         </CardContent>
       </Card>
+{/* قائمة المجموعات */}
+      {groups.length === 0 ? (
+        <Card>
+          <CardContent className="py-12 text-center">
+            <Layers className="mx-auto mb-4 h-12 w-12 text-gray-400" />
+
+            <p className="mb-4 text-gray-500">
+              لا توجد مجموعات إنتاج بعد
+            </p>
+
+            <Button
+              variant="outline"
+              onClick={
+                handleCreateStandardGroups
+              }
+            >
+              <Sparkles className="mr-2 h-4 w-4" />
+
+              إنشاء المجموعات القياسية
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+          {groups.map((group) => {
+            const groupCows =
+              getGroupCows(group.id)
+
+            const stats =
+              getGroupStatistics(
+                groupCows
+              )
+
+            const badge =
+              getGroupBadge(group)
+
+            const isExpanded =
+              expandedGroupId ===
+              group.id
+
+            const averageProduction =
+              getGroupAvgProduction(
+                group.id
+              )
+
+            const groupAllotment =
+              getGroupAllotmentInfo(
+                groupCows
+              )
+
+            const groupIsHeifer =
+              isHeiferGroup(group)
+
+            const groupIsCloseUp =
+              isCloseUpGroup(group)
+
+            const hasMilkRange =
+              !group.isDryGroup &&
+              !groupIsHeifer &&
+              !groupIsCloseUp
+
+            return (
+              <motion.div
+                key={group.id}
+                initial={{
+                  opacity: 0,
+                  y: 10,
+                }}
+                animate={{
+                  opacity: 1,
+                  y: 0,
+                }}
+              >
+                <Card
+                  className="h-full overflow-hidden border-t-4 shadow-sm transition-shadow hover:shadow-md"
+                  style={{
+                    borderTopColor:
+                      group.color,
+                  }}
+                >
+                  <CardHeader className="pb-3">
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="min-w-0">
+                        <CardTitle className="flex items-center gap-2 text-lg">
+                          <span
+                            className="h-3 w-3 shrink-0 rounded-full"
+                            style={{
+                              backgroundColor:
+                                group.color,
+                            }}
+                          />
+
+                          <span className="truncate">
+                            {group.name}
+                          </span>
+                        </CardTitle>
+
+                        {group.description && (
+                          <p className="mt-1 text-sm text-gray-600">
+                            {group.description}
+                          </p>
+                        )}
+
+                        <div className="mt-2 flex flex-wrap gap-2">
+                          <Badge
+                            className={
+                              badge.className
+                            }
+                          >
+                            {badge.label}
+                          </Badge>
+
+                          {hasMilkRange && (
+                            <Badge variant="outline">
+                              {
+                                group.minMilkProduction
+                              }{" "}
+                              -{" "}
+                              {group.maxMilkProduction >=
+                              999
+                                ? "∞"
+                                : group.maxMilkProduction}{" "}
+                              L/j
+                            </Badge>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() =>
+                            openEditDialog(
+                              group
+                            )
+                          }
+                          title="تعديل المجموعة"
+                        >
+                          <Edit className="h-4 w-4" />
+                        </Button>
+
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() =>
+                            handleDelete(
+                              group.id
+                            )
+                          }
+                          title="حذف المجموعة"
+                        >
+                          <Trash2 className="h-4 w-4 text-red-500" />
+                        </Button>
+                      </div>
+                    </div>
+                  </CardHeader>
+
+                  <CardContent>
+                    <div className="mb-4 grid grid-cols-2 gap-3 rounded-lg bg-slate-50 p-3 text-sm">
+                      <div>
+                        <span className="text-gray-600">
+                          الحيوانات
+                        </span>
+
+                        <p className="text-lg font-bold">
+                          {stats.total}
+                        </p>
+                      </div>
+
+                      {hasMilkRange ? (
+                        <div>
+                          <span className="text-gray-600">
+                            متوسط الحليب
+                          </span>
+
+                          <p className="text-lg font-bold">
+                            {averageProduction.toFixed(
+                              1
+                            )}{" "}
+                            L
+                          </p>
+                        </div>
+                      ) : (
+                        <div>
+                          <span className="text-gray-600">
+                            المرحلة
+                          </span>
+
+                          <p className="text-sm font-bold">
+                            {groupIsCloseUp
+                              ? "Close-Up"
+                              : groupIsHeifer
+                                ? "Croissance"
+                                : "Far-Off"}
+                          </p>
+                        </div>
+                      )}
+                    </div>
+
+                    {groupIsCloseUp &&
+                      stats.total > 0 && (
+                        <div className="mb-4 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs text-rose-900">
+                          <p className="font-semibold">
+                            تحضير للولادة
+                          </p>
+
+                          <p className="mt-1">
+                            يمكن أن تضم هذه المجموعة
+                            الأبقار الجافة المتأخرة
+                            والعجلات العشار في آخر
+                            30 يومًا قبل الولادة.
+                          </p>
+                        </div>
+                      )}
+
+                    {groupAllotment?.shouldWarn &&
+                      groupCows.length > 1 && (
+                        <div className="mb-4 space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                          <p className="flex items-center gap-1 text-xs font-semibold text-amber-900">
+                            <AlertCircle className="h-3.5 w-3.5" />
+
+                            تنبيه Allotement
+                          </p>
+
+                          {groupAllotment.warnings.map(
+                            (
+                              warning,
+                              index
+                            ) => (
+                              <p
+                                key={`${group.id}-warning-${index}`}
+                                className="text-xs text-amber-800"
+                              >
+                                {warning}
+                              </p>
+                            )
+                          )}
+
+                          {groupAllotment.recommendations.map(
+                            (
+                              recommendation,
+                              index
+                            ) => (
+                              <p
+                                key={`${group.id}-recommendation-${index}`}
+                                className="text-xs text-blue-800"
+                              >
+                                {
+                                  recommendation
+                                }
+                              </p>
+                            )
+                          )}
+                        </div>
+                      )}
+
+                    {!groupAllotment?.shouldWarn &&
+                      groupCows.length > 1 && (
+                        <div className="mb-4 flex items-center gap-2 rounded-lg border border-green-200 bg-green-50 p-3 text-xs text-green-800">
+                          <CheckCircle className="h-4 w-4 shrink-0" />
+
+                          المجموعة متجانسة حسب
+                          البيانات المتاحة.
+                        </div>
+                      )}
+
+                    <div className="flex gap-2">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 text-xs"
+                        onClick={() =>
+                          setExpandedGroupId(
+                            isExpanded
+                              ? null
+                              : group.id
+                          )
+                        }
+                      >
+                        {isExpanded ? (
+                          <ChevronUp className="mr-1 h-3.5 w-3.5" />
+                        ) : (
+                          <ChevronDown className="mr-1 h-3.5 w-3.5" />
+                        )}
+
+                        الحيوانات (
+                        {groupCows.length})
+                      </Button>
+
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="flex-1 text-xs"
+                        onClick={() => {
+                          setAssignSearch("")
+
+                          setAssignDialogGroupId(
+                            group.id
+                          )
+                        }}
+                      >
+                        <Plus className="mr-1 h-3.5 w-3.5" />
+
+                        إضافة
+                      </Button>
+                    </div>
+
+                    <AnimatePresence>
+                      {isExpanded && (
+                        <motion.div
+                          initial={{
+                            opacity: 0,
+                            height: 0,
+                          }}
+                          animate={{
+                            opacity: 1,
+                            height: "auto",
+                          }}
+                          exit={{
+                            opacity: 0,
+                            height: 0,
+                          }}
+                          className="overflow-hidden"
+                        >
+                          <div className="mt-3 max-h-60 space-y-2 overflow-y-auto border-t pt-3">
+                            {groupCows.length ===
+                            0 ? (
+                              <p className="py-4 text-center text-xs text-gray-400">
+                                المجموعة فارغة
+                              </p>
+                            ) : (
+                              groupCows.map(
+                                (cow) => (
+                                  <div
+                                    key={
+                                      cow.id
+                                    }
+                                    className="flex items-center justify-between gap-3 rounded bg-gray-50 px-3 py-2 text-xs"
+                                  >
+                                    <div className="min-w-0">
+                                      <p className="truncate font-medium">
+                                        {
+                                          cow.name
+                                        }{" "}
+                                        <span className="text-gray-400">
+                                          (
+                                          {
+                                            cow.earTag
+                                          }
+                                          )
+                                        </span>
+                                      </p>
+
+                                      <p className="mt-1 text-gray-600">
+                                        {getAnimalLabel(
+                                          cow
+                                        )}
+                                      </p>
+                                    </div>
+
+                                    <button
+                                      type="button"
+                                      onClick={() =>
+                                        handleAssignCowToGroup(
+                                          cow.id,
+                                          null
+                                        )
+                                      }
+                                      className="shrink-0 text-red-500 hover:text-red-700"
+                                      title="إزالة من المجموعة"
+                                    >
+                                      <X className="h-4 w-4" />
+                                    </button>
+                                  </div>
+                                )
+                              )
+                            )}
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </CardContent>
+                </Card>
+              </motion.div>
+            )
+          })}
+        </div>
+      )}
+
+      {/* الحيوانات دون مجموعة */}
+      {unassignedCows.length > 0 && (
+        <Card className="border-orange-200">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-orange-900">
+              <AlertCircle className="h-5 w-5" />
+
+              حيوانات دون مجموعة (
+              {unassignedCows.length})
+            </CardTitle>
+          </CardHeader>
+
+          <CardContent>
+            <div className="space-y-2">
+              {unassignedCows.map(
+                (cow) => (
+                  <div
+                    key={cow.id}
+                    className="flex flex-col gap-3 rounded-lg bg-orange-50 p-3 text-sm md:flex-row md:items-center md:justify-between"
+                  >
+                    <div>
+                      <span className="font-medium">
+                        {cow.name}
+                      </span>{" "}
+
+                      <span className="text-gray-500">
+                        ({cow.earTag})
+                      </span>
+
+                      <p className="mt-1 text-xs text-gray-600">
+                        {getAnimalLabel(
+                          cow
+                        )}
+                      </p>
+                    </div>
+
+                    <select
+                      defaultValue=""
+                      onChange={(event) => {
+                        const groupId =
+                          event.target
+                            .value
+
+                        if (groupId) {
+                          handleAssignCowToGroup(
+                            cow.id,
+                            groupId
+                          )
+                        }
+                      }}
+                      className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs"
+                    >
+                      <option
+                        value=""
+                        disabled
+                      >
+                        اختر مجموعة...
+                      </option>
+
+                      {groups
+                        .filter(
+                          (group) =>
+                            canAssignCowToGroup(
+                              cow,
+                              group
+                            )
+                        )
+                        .map(
+                          (group) => (
+                            <option
+                              key={
+                                group.id
+                              }
+                              value={
+                                group.id
+                              }
+                            >
+                              {
+                                group.name
+                              }
+                            </option>
+                          )
+                        )}
+                    </select>
+                  </div>
+                )
+              )}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* نافذة إنشاء أو تعديل المجموعة */}
+      <Dialog
+        open={dialogOpen}
+        onOpenChange={
+          setDialogOpen
+        }
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {editingGroup
+                ? "تعديل المجموعة / Modifier"
+                : "إنشاء مجموعة / Nouveau groupe"}
+            </DialogTitle>
+
+            <DialogDescription>
+              حدد اسم المجموعة ونوعها أو
+              نطاق إنتاج الحليب.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div>
+              <label className="text-sm font-medium">
+                اسم المجموعة *
+              </label>
+
+              <Input
+                value={
+                  formData.name ??
+                  ""
+                }
+                onChange={(event) =>
+                  setFormData({
+                    ...formData,
+                    name:
+                      event.target
+                        .value,
+                  })
+                }
+                placeholder="مثال: Préparation au vêlage"
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-medium">
+                الوصف
+              </label>
+
+              <Input
+                value={
+                  formData.description ??
+                  ""
+                }
+                onChange={(event) =>
+                  setFormData({
+                    ...formData,
+                    description:
+                      event.target
+                        .value,
+                  })
+                }
+                placeholder="وصف اختياري للمجموعة"
+              />
+            </div>
+
+            <div className="flex items-center gap-2 rounded-md border p-3">
+              <input
+                type="checkbox"
+                id="isDryGroup"
+                checked={
+                  formData.isDryGroup ??
+                  false
+                }
+                onChange={(event) =>
+                  setFormData({
+                    ...formData,
+
+                    isDryGroup:
+                      event.target
+                        .checked,
+
+                    minMilkProduction:
+                      event.target
+                        .checked
+                        ? 0
+                        : formData.minMilkProduction,
+
+                    maxMilkProduction:
+                      event.target
+                        .checked
+                        ? 0
+                        : formData.maxMilkProduction,
+                  })
+                }
+                className="h-4 w-4"
+              />
+
+              <label
+                htmlFor="isDryGroup"
+                className="cursor-pointer text-sm font-medium"
+              >
+                مجموعة أبقار جافة فقط /
+                Groupe de vaches taries
+              </label>
+            </div>
+
+            {!formData.isDryGroup &&
+              !isHeiferGroup({
+                ...formData,
+                name:
+                  formData.name ??
+                  "",
+              } as ProductionGroup) &&
+              !isCloseUpGroup({
+                ...formData,
+                name:
+                  formData.name ??
+                  "",
+              } as ProductionGroup) && (
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <label className="text-sm font-medium">
+                      الحد الأدنى للإنتاج
+                    </label>
+
+                    <Input
+                      type="number"
+                      min="0"
+                      value={
+                        formData.minMilkProduction ??
+                        0
+                      }
+                      onChange={(
+                        event
+                      ) =>
+                        setFormData({
+                          ...formData,
+
+                          minMilkProduction:
+                            Number.parseFloat(
+                              event
+                                .target
+                                .value
+                            ) || 0,
+                        })
+                      }
+                    />
+                  </div>
+
+                  <div>
+                    <label className="text-sm font-medium">
+                      الحد الأقصى للإنتاج
+                    </label>
+
+                    <Input
+                      type="number"
+                      min="0"
+                      value={
+                        formData.maxMilkProduction ??
+                        999
+                      }
+                      onChange={(
+                        event
+                      ) =>
+                        setFormData({
+                          ...formData,
+
+                          maxMilkProduction:
+                            Number.parseFloat(
+                              event
+                                .target
+                                .value
+                            ) || 0,
+                        })
+                      }
+                    />
+                  </div>
+                </div>
+              )}
+
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                اللون المميز
+              </label>
+
+              <div className="flex flex-wrap gap-2">
+                {PRESET_COLORS.map(
+                  (color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          color,
+                        })
+                      }
+                      className={`h-8 w-8 rounded-full border-2 ${
+                        formData.color ===
+                        color
+                          ? "border-gray-900"
+                          : "border-transparent"
+                      }`}
+                      style={{
+                        backgroundColor:
+                          color,
+                      }}
+                      title={color}
+                    />
+                  )
+                )}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() =>
+                setDialogOpen(
+                  false
+                )
+              }
+            >
+              إلغاء
+            </Button>
+
+            <Button
+              onClick={
+                handleSave
+              }
+            >
+              {editingGroup
+                ? "حفظ التعديلات"
+                : "إنشاء المجموعة"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* نافذة إضافة الحيوانات */}
+      <Dialog
+        open={
+          assignDialogGroupId !==
+          null
+        }
+        onOpenChange={(open) => {
+          if (!open) {
+            setAssignDialogGroupId(
+              null
+            )
+
+            setAssignSearch("")
+          }
+        }}
+      >
+        <DialogContent className="max-h-[80vh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              إضافة حيوانات إلى{" "}
+              {
+                groups.find(
+                  (group) =>
+                    group.id ===
+                    assignDialogGroupId
+                )?.name
+              }
+            </DialogTitle>
+
+            <DialogDescription>
+              تظهر الحيوانات غير الموزعة
+              والمتوافقة فقط مع نوع المجموعة.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="relative mb-2">
+            <Users className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+
+            <Input
+              value={
+                assignSearch
+              }
+              onChange={(event) =>
+                setAssignSearch(
+                  event.target.value
+                )
+              }
+              placeholder="ابحث بالاسم أو رقم اللوحة..."
+              className="pl-10"
+            />
+          </div>
+
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {filteredUnassignedCows
+              .filter((cow) => {
+                const targetGroup =
+                  groups.find(
+                    (group) =>
+                      group.id ===
+                      assignDialogGroupId
+                  )
+
+                return targetGroup
+                  ? canAssignCowToGroup(
+                      cow,
+                      targetGroup
+                    )
+                  : false
+              })
+              .map((cow) => (
+                <div
+                  key={cow.id}
+                  className="flex items-center justify-between gap-3 rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate font-medium">
+                      {cow.name}{" "}
+
+                      <span className="text-gray-500">
+                        ({cow.earTag})
+                      </span>
+                    </p>
+
+                    <p className="mt-1 text-xs text-gray-500">
+                      {getAnimalLabel(
+                        cow
+                      )}
+                    </p>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      handleAssignCowToGroup(
+                        cow.id,
+                        assignDialogGroupId
+                      )
+                    }
+                  >
+                    <Plus className="mr-1 h-4 w-4" />
+
+                    إضافة
+                  </Button>
+                </div>
+              ))}
+
+            {filteredUnassignedCows.filter(
+              (cow) => {
+                const targetGroup =
+                  groups.find(
+                    (group) =>
+                      group.id ===
+                      assignDialogGroupId
+                  )
+
+                return targetGroup
+                  ? canAssignCowToGroup(
+                      cow,
+                      targetGroup
+                    )
+                  : false
+              }
+            ).length === 0 && (
+              <div className="rounded-lg border border-dashed p-8 text-center text-sm text-gray-500">
+                لا توجد حيوانات متوافقة
+                متاحة للإضافة.
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              onClick={() => {
+                setAssignDialogGroupId(
+                  null
+                )
+
+                setAssignSearch("")
+              }}
+            >
+              تم
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
