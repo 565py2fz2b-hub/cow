@@ -1358,3 +1358,414 @@ export function ProductionGroups({
           })}
         </div>
       )}
+{/* الحيوانات غير المصنفة */}
+      {unassignedCows.length > 0 && (
+        <Card className="border-orange-200">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-orange-900">
+              <AlertCircle className="h-5 w-5" />
+
+              حيوانات بدون مجموعة ({unassignedCows.length})
+            </CardTitle>
+          </CardHeader>
+
+          <CardContent>
+            <div className="space-y-2">
+              {unassignedCows.map((cow) => (
+                <div
+                  key={cow.id}
+                  className="flex flex-col gap-3 rounded-lg bg-orange-50 p-3 text-sm md:flex-row md:items-center md:justify-between"
+                >
+                  <div>
+                    <span className="font-medium">
+                      {cow.name}
+                    </span>{" "}
+
+                    <span className="text-gray-500">
+                      ({cow.earTag})
+                    </span>{" "}
+
+                    <span className="text-gray-600">
+                      - {getAnimalLabel(cow)}
+                    </span>
+                  </div>
+
+                  <select
+                    defaultValue=""
+                    onChange={(event) => {
+                      const groupId =
+                        event.target.value
+
+                      if (groupId) {
+                        handleAssignCowToGroup(
+                          cow.id,
+                          groupId
+                        )
+                      }
+                    }}
+                    className="rounded-md border border-gray-300 bg-white px-2 py-1.5 text-xs"
+                  >
+                    <option
+                      value=""
+                      disabled
+                    >
+                      اختر مجموعة...
+                    </option>
+
+                    {groups
+                      .filter((group) =>
+                        canAssignCowToGroup(
+                          cow,
+                          group
+                        )
+                      )
+                      .map((group) => (
+                        <option
+                          key={group.id}
+                          value={group.id}
+                        >
+                          {group.name}
+                        </option>
+                      ))}
+                  </select>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* نافذة إنشاء أو تعديل المجموعة */}
+      <Dialog
+        open={dialogOpen}
+        onOpenChange={setDialogOpen}
+      >
+        <DialogContent className="max-w-lg">
+          <DialogHeader>
+            <DialogTitle>
+              {editingGroup
+                ? "تعديل المجموعة / Modifier"
+                : "إنشاء مجموعة / Nouveau groupe"}
+            </DialogTitle>
+
+            <DialogDescription>
+              حدد اسم المجموعة ونطاق إنتاج الحليب الخاص بها
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div>
+              <label className="text-sm font-medium">
+                اسم المجموعة *
+              </label>
+
+              <Input
+                value={formData.name ?? ""}
+                onChange={(event) =>
+                  setFormData({
+                    ...formData,
+                    name: event.target.value,
+                  })
+                }
+                placeholder="مثال: Groupe 1 - Haute production"
+              />
+            </div>
+
+            <div>
+              <label className="text-sm font-medium">
+                الوصف
+              </label>
+
+              <Input
+                value={formData.description ?? ""}
+                onChange={(event) =>
+                  setFormData({
+                    ...formData,
+                    description:
+                      event.target.value,
+                  })
+                }
+                placeholder="وصف اختياري للمجموعة"
+              />
+            </div>
+
+            <div className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                id="isDryGroup"
+                checked={
+                  formData.isDryGroup ??
+                  false
+                }
+                onChange={(event) =>
+                  setFormData({
+                    ...formData,
+                    isDryGroup:
+                      event.target.checked,
+                    minMilkProduction:
+                      event.target.checked
+                        ? 0
+                        : formData.minMilkProduction,
+                    maxMilkProduction:
+                      event.target.checked
+                        ? 0
+                        : formData.maxMilkProduction,
+                  })
+                }
+                className="h-4 w-4"
+              />
+
+              <label
+                htmlFor="isDryGroup"
+                className="text-sm font-medium"
+              >
+                مجموعة أبقار جافة (Taries)
+              </label>
+            </div>
+
+            {!formData.isDryGroup && (
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-sm font-medium">
+                    الحد الأدنى للإنتاج
+                  </label>
+
+                  <Input
+                    type="number"
+                    min="0"
+                    value={
+                      formData.minMilkProduction ??
+                      0
+                    }
+                    onChange={(event) =>
+                      setFormData({
+                        ...formData,
+                        minMilkProduction:
+                          Number.parseFloat(
+                            event.target.value
+                          ) || 0,
+                      })
+                    }
+                  />
+                </div>
+
+                <div>
+                  <label className="text-sm font-medium">
+                    الحد الأقصى للإنتاج
+                  </label>
+
+                  <Input
+                    type="number"
+                    min="0"
+                    value={
+                      formData.maxMilkProduction ??
+                      999
+                    }
+                    onChange={(event) =>
+                      setFormData({
+                        ...formData,
+                        maxMilkProduction:
+                          Number.parseFloat(
+                            event.target.value
+                          ) || 0,
+                      })
+                    }
+                  />
+                </div>
+              </div>
+            )}
+
+            <div>
+              <label className="mb-2 block text-sm font-medium">
+                اللون المميز
+              </label>
+
+              <div className="flex flex-wrap gap-2">
+                {PRESET_COLORS.map(
+                  (color) => (
+                    <button
+                      key={color}
+                      type="button"
+                      onClick={() =>
+                        setFormData({
+                          ...formData,
+                          color,
+                        })
+                      }
+                      className={`h-8 w-8 rounded-full border-2 ${
+                        formData.color ===
+                        color
+                          ? "border-gray-900"
+                          : "border-transparent"
+                      }`}
+                      style={{
+                        backgroundColor:
+                          color,
+                      }}
+                      title={color}
+                    />
+                  )
+                )}
+              </div>
+            </div>
+          </div>
+
+          <DialogFooter>
+            <Button
+              variant="outline"
+              onClick={() =>
+                setDialogOpen(false)
+              }
+            >
+              إلغاء
+            </Button>
+
+            <Button onClick={handleSave}>
+              {editingGroup
+                ? "حفظ التعديلات"
+                : "إنشاء المجموعة"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* نافذة إضافة الحيوانات إلى المجموعة */}
+      <Dialog
+        open={
+          assignDialogGroupId !== null
+        }
+        onOpenChange={(open) => {
+          if (!open) {
+            setAssignDialogGroupId(
+              null
+            )
+
+            setAssignSearch("")
+          }
+        }}
+      >
+        <DialogContent className="max-h-[80vh] max-w-lg overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>
+              إضافة حيوانات إلى{" "}
+              {
+                groups.find(
+                  (group) =>
+                    group.id ===
+                    assignDialogGroupId
+                )?.name
+              }
+            </DialogTitle>
+
+            <DialogDescription>
+              تظهر فقط الحيوانات المتوافقة مع نوع المجموعة
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="relative mb-2">
+            <Users className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+
+            <Input
+              value={assignSearch}
+              onChange={(event) =>
+                setAssignSearch(
+                  event.target.value
+                )
+              }
+              placeholder="ابحث بالاسم أو رقم اللوحة..."
+              className="pl-10"
+            />
+          </div>
+
+          <div className="max-h-80 space-y-2 overflow-y-auto">
+            {filteredUnassignedCows
+              .filter((cow) => {
+                const targetGroup =
+                  groups.find(
+                    (group) =>
+                      group.id ===
+                      assignDialogGroupId
+                  )
+
+                return targetGroup
+                  ? canAssignCowToGroup(
+                      cow,
+                      targetGroup
+                    )
+                  : false
+              })
+              .map((cow) => (
+                <div
+                  key={cow.id}
+                  className="flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm"
+                >
+                  <div>
+                    <span className="font-medium">
+                      {cow.name}
+                    </span>{" "}
+
+                    <span className="text-gray-500">
+                      ({cow.earTag})
+                    </span>
+
+                    <p className="text-xs text-gray-500">
+                      {getAnimalLabel(cow)}
+                    </p>
+                  </div>
+
+                  <Button
+                    size="sm"
+                    onClick={() =>
+                      handleAssignCowToGroup(
+                        cow.id,
+                        assignDialogGroupId
+                      )
+                    }
+                  >
+                    إضافة
+                  </Button>
+                </div>
+              ))}
+
+            {filteredUnassignedCows.filter(
+              (cow) => {
+                const targetGroup =
+                  groups.find(
+                    (group) =>
+                      group.id ===
+                      assignDialogGroupId
+                  )
+
+                return targetGroup
+                  ? canAssignCowToGroup(
+                      cow,
+                      targetGroup
+                    )
+                  : false
+              }
+            ).length === 0 && (
+              <div className="rounded-lg border border-dashed p-8 text-center text-sm text-gray-500">
+                لا توجد حيوانات متوافقة متاحة للإضافة
+              </div>
+            )}
+          </div>
+
+          <DialogFooter>
+            <Button
+              onClick={() => {
+                setAssignDialogGroupId(
+                  null
+                )
+
+                setAssignSearch("")
+              }}
+            >
+              تم
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  )
+}
+
