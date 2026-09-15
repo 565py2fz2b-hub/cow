@@ -29,12 +29,97 @@ function getErrorMessage(error: unknown): string {
     return error.message
   }
 
+  if (typeof error === "string") {
+    return error
+  }
+
   return "Unknown Gemini error"
 }
 
-export async function POST(request: Request) {
+function createErrorResponse(
+  error: unknown
+): Response {
+  const originalMessage =
+    getErrorMessage(error)
+
+  const normalizedMessage =
+    originalMessage.toLowerCase()
+
+  if (
+    normalizedMessage.includes("api key") ||
+    normalizedMessage.includes("api_key") ||
+    normalizedMessage.includes("unauthenticated") ||
+    normalizedMessage.includes("permission_denied") ||
+    normalizedMessage.includes("permission denied") ||
+    normalizedMessage.includes("invalid key")
+  ) {
+    return Response.json(
+      {
+        error:
+          "مفتاح Gemini غير صالح أو لا يملك الصلاحية المطلوبة.",
+        details: originalMessage,
+      },
+      {
+        status: 401,
+      }
+    )
+  }
+
+  if (
+    normalizedMessage.includes("quota") ||
+    normalizedMessage.includes("resource_exhausted") ||
+    normalizedMessage.includes("rate limit") ||
+    normalizedMessage.includes("too many requests")
+  ) {
+    return Response.json(
+      {
+        error:
+          "تم تجاوز حصة Gemini أو عدد الطلبات المسموح بها.",
+        details: originalMessage,
+      },
+      {
+        status: 429,
+      }
+    )
+  }
+
+  if (
+    normalizedMessage.includes("model") &&
+    (
+      normalizedMessage.includes("not found") ||
+      normalizedMessage.includes("not supported")
+    )
+  ) {
+    return Response.json(
+      {
+        error:
+          "نموذج Gemini المطلوب غير متاح لهذا المفتاح.",
+        details: originalMessage,
+      },
+      {
+        status: 400,
+      }
+    )
+  }
+
+  return Response.json(
+    {
+      error:
+        "تعذر الاتصال بـ Gemini حالياً.",
+      details: originalMessage,
+    },
+    {
+      status: 500,
+    }
+  )
+}
+
+export async function POST(
+  request: Request
+) {
   try {
-    const rawBody: unknown = await request.json()
+    const rawBody: unknown =
+      await request.json()
 
     if (
       typeof rawBody !== "object" ||
@@ -51,7 +136,8 @@ export async function POST(request: Request) {
       )
     }
 
-    const body = rawBody as ChatRequestBody
+    const body =
+      rawBody as ChatRequestBody
 
     const apiKey =
       typeof body.apiKey === "string"
@@ -70,38 +156,51 @@ export async function POST(request: Request) {
       )
     }
 
-    const google = createGoogleGenerativeAI({
-      apiKey,
-    })
-
-    /*
-     * يستخدم هذا الطلب عند الضغط على زر تأكيد المفتاح.
-     * يتم إرسال سؤال صغير إلى Gemini للتأكد من أن المفتاح يعمل.
-     */
-    if (body.validateOnly === true) {
-      const validationResult = await streamText({
-        model: google("gemini-2.5-flash"),
-        prompt: "Reply with exactly: OK",
-        temperature: 0,
+    const google =
+      createGoogleGenerativeAI({
+        apiKey,
       })
 
-      await validationResult.text
+    if (body.validateOnly === true) {
+      try {
+        const validationResult =
+          streamText({
+            model: google(
+              "gemini-2.5-flash"
+            ),
+            prompt:
+              "Reply with exactly: OK",
+            temperature: 0,
+          })
 
-      return Response.json(
-        {
-          success: true,
-          message:
-            "تم تأكيد مفتاح Gemini بنجاح.",
-        },
-        {
-          status: 200,
-        }
-      )
+        await validationResult.text
+
+        return Response.json(
+          {
+            success: true,
+            message:
+              "تم تأكيد مفتاح Gemini بنجاح.",
+          },
+          {
+            status: 200,
+          }
+        )
+      } catch (validationError) {
+        console.error(
+          "Gemini key validation error:",
+          validationError
+        )
+
+        return createErrorResponse(
+          validationError
+        )
+      }
     }
 
-    const messages = Array.isArray(body.messages)
-      ? body.messages
-      : []
+    const messages =
+      Array.isArray(body.messages)
+        ? body.messages
+        : []
 
     if (messages.length === 0) {
       return Response.json(
@@ -116,15 +215,20 @@ export async function POST(request: Request) {
     }
 
     const farmContext =
-      typeof body.farmContext === "string"
+      typeof body.farmContext ===
+      "string"
         ? body.farmContext
         : "{}"
 
     const modelMessages =
-      await convertToModelMessages(messages)
+      await convertToModelMessages(
+        messages
+      )
 
     const result = streamText({
-      model: google("gemini-2.5-flash"),
+      model: google(
+        "gemini-2.5-flash"
+      ),
 
       system: `${SYSTEM_PROMPT}
 
@@ -136,91 +240,27 @@ ${farmContext}`,
       temperature: 0.3,
     })
 
-    return result.toUIMessageStreamResponse({
-      onError: ({ error }) => {
-        console.error(
-          "Gemini streaming error:",
-          error
-        )
+    return result
+      .toUIMessageStreamResponse({
+        onError: (
+          streamingError: unknown
+        ) => {
+          console.error(
+            "Gemini streaming error:",
+            streamingError
+          )
 
-        return getErrorMessage(error)
-      },
-    })
+          return getErrorMessage(
+            streamingError
+          )
+        },
+      })
   } catch (error) {
-    console.error("Gemini route error:", error)
-
-    const originalMessage =
-      getErrorMessage(error)
-
-    const normalizedMessage =
-      originalMessage.toLowerCase()
-
-    if (
-      normalizedMessage.includes("api key") ||
-      normalizedMessage.includes("api_key") ||
-      normalizedMessage.includes("unauthenticated") ||
-      normalizedMessage.includes("permission_denied") ||
-      normalizedMessage.includes("permission denied") ||
-      normalizedMessage.includes("invalid key")
-    ) {
-      return Response.json(
-        {
-          error:
-            "مفتاح Gemini غير صالح أو لا يملك الصلاحية المطلوبة.",
-          details: originalMessage,
-        },
-        {
-          status: 401,
-        }
-      )
-    }
-
-    if (
-      normalizedMessage.includes("quota") ||
-      normalizedMessage.includes("resource_exhausted") ||
-      normalizedMessage.includes("rate limit") ||
-      normalizedMessage.includes("too many requests")
-    ) {
-      return Response.json(
-        {
-          error:
-            "تم تجاوز حصة Gemini أو عدد الطلبات المسموح بها.",
-          details: originalMessage,
-        },
-        {
-          status: 429,
-        }
-      )
-    }
-
-    if (
-      normalizedMessage.includes("model") &&
-      (
-        normalizedMessage.includes("not found") ||
-        normalizedMessage.includes("not supported")
-      )
-    ) {
-      return Response.json(
-        {
-          error:
-            "نموذج Gemini المطلوب غير متاح لهذا المفتاح.",
-          details: originalMessage,
-        },
-        {
-          status: 400,
-        }
-      )
-    }
-
-    return Response.json(
-      {
-        error:
-          "تعذر الاتصال بـ Gemini حالياً.",
-        details: originalMessage,
-      },
-      {
-        status: 500,
-      }
+    console.error(
+      "Gemini route error:",
+      error
     )
+
+    return createErrorResponse(error)
   }
 }
