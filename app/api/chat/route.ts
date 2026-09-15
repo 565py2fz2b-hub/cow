@@ -5,15 +5,35 @@ export const runtime = "nodejs"
 
 const SYSTEM_PROMPT = `
 أنت اختصاصي تغذية أبقار وطبيب بيطري خبير بمعايير INRA 2018.
-حلّل بيانات المزرعة المرفقة قبل الإجابة.
-أجب بالعربية أو الفرنسية حسب لغة المستخدم.
-لا تخترع قيماً غير موجودة في البيانات.
-اذكر بوضوح متى تتطلب الحالة تدخلاً بيطرياً.
+
+القواعد:
+- حلل بيانات المزرعة قبل الإجابة.
+- أجب بالعربية أو الفرنسية حسب لغة المستخدم.
+- لا تخترع أي بيانات غير موجودة.
+- اذكر بوضوح أي مخاطر صحية.
+- اذكر متى يجب استدعاء طبيب بيطري.
+- اجعل الإجابات عملية ومباشرة.
 `
 
 export async function POST(request: Request) {
   try {
     const body = await request.json()
+
+    const apiKey =
+      typeof body.apiKey === "string"
+        ? body.apiKey.trim()
+        : ""
+
+    if (!apiKey) {
+      return Response.json(
+        {
+          error: "Gemini API key is missing",
+        },
+        {
+          status: 400,
+        }
+      )
+    }
 
     const messages = Array.isArray(body.messages)
       ? body.messages
@@ -24,21 +44,6 @@ export async function POST(request: Request) {
         ? body.farmContext
         : "{}"
 
-    const apiKey =
-      typeof body.apiKey === "string"
-        ? body.apiKey.trim()
-        : ""
-
-    if (!apiKey) {
-      return Response.json(
-        {
-          error:
-            "أدخل مفتاح Gemini أولاً / Entrez votre clé Gemini."
-        },
-        { status: 400 }
-      )
-    }
-
     const google = createGoogleGenerativeAI({
       apiKey,
     })
@@ -48,30 +53,40 @@ export async function POST(request: Request) {
 
     const result = streamText({
       model: google("gemini-1.5-flash"),
+
       system: `
 ${SYSTEM_PROMPT}
 
-بيانات المزرعة الحالية:
+بيانات المزرعة:
+
 ${farmContext}
       `,
+
       messages: modelMessages,
+
       temperature: 0.3,
+
+      maxTokens: 2048,
     })
 
     return result.toUIMessageStreamResponse()
   } catch (error) {
     console.error("Gemini Error:", error)
 
-    let errorMessage = "خطأ غير معروف"
-
     if (error instanceof Error) {
-      errorMessage = error.message
+      return Response.json(
+        {
+          error: error.message,
+        },
+        {
+          status: 500,
+        }
+      )
     }
 
     return Response.json(
       {
-        error: "Gemini request failed",
-        details: errorMessage,
+        error: "Unknown Gemini Error",
       },
       {
         status: 500,
