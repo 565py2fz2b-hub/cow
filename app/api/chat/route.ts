@@ -11,15 +11,19 @@ export const dynamic = "force-dynamic"
 const MODEL_NAME = "gemini-3.6-flash"
 
 const SYSTEM_PROMPT = `
-أنت اختصاصي تغذية أبقار وطبيب بيطري خبير بمعايير INRA 2018.
+أنت مساعد متخصص في تغذية الأبقار.
 
 التعليمات:
-- حلل بيانات المزرعة المرفقة قبل الإجابة.
 - أجب بالعربية أو الفرنسية حسب لغة المستخدم.
+- أجب مباشرة عن آخر سؤال أرسله المستخدم.
+- لا تحلل بيانات المزرعة تلقائياً عند التحية.
+- إذا كانت الرسالة مجرد تحية، فرد بتحية قصيرة فقط.
+- استخدم بيانات المزرعة عندما يطلب المستخدم تحليلاً أو توصية.
 - لا تخترع قيماً أو معلومات غير موجودة في البيانات.
-- قدم إجابات عملية ومباشرة.
-- وضح المخاطر الصحية المحتملة.
-- اذكر متى تتطلب الحالة طبيباً بيطرياً أو تحليلاً مخبرياً.
+- إذا كان السؤال غير واضح، اطلب من المستخدم توضيح المطلوب.
+- قدم إجابات عملية وواضحة ومختصرة.
+- وضح المخاطر الصحية المحتملة عند الحاجة.
+- اذكر متى تتطلب الحالة تدخلاً بيطرياً أو تحليلاً مخبرياً.
 - لا تعتبر الإجابة بديلاً عن الفحص البيطري المباشر.
 `
 
@@ -28,6 +32,12 @@ type ChatRequestBody = {
   messages?: unknown
   farmContext?: unknown
   validateOnly?: unknown
+}
+
+type IncomingMessage = {
+  id?: unknown
+  role?: unknown
+  parts?: unknown
 }
 
 function getErrorMessage(error: unknown): string {
@@ -81,7 +91,7 @@ function createErrorResponse(error: unknown): Response {
     return Response.json(
       {
         error:
-          "تم تجاوز حصة Gemini أو عدد الطلبات المسموح بها.",
+          "تم تجاوز الحصة المجانية أو عدد الطلبات المسموح بها. انتظر قليلاً ثم حاول مجدداً.",
         details,
       },
       {
@@ -102,11 +112,28 @@ function createErrorResponse(error: unknown): Response {
     return Response.json(
       {
         error:
-          "نموذج Gemini المطلوب غير متاح. تحقق من اسم النموذج.",
+          "نموذج Gemini المطلوب غير متاح لهذا المفتاح.",
         details,
       },
       {
         status: 400,
+      }
+    )
+  }
+
+  if (
+    normalized.includes("timeout") ||
+    normalized.includes("timed out") ||
+    normalized.includes("aborted")
+  ) {
+    return Response.json(
+      {
+        error:
+          "انتهت مهلة الاتصال بـ Gemini. حاول إرسال السؤال مرة أخرى.",
+        details,
+      },
+      {
+        status: 504,
       }
     )
   }
@@ -123,7 +150,36 @@ function createErrorResponse(error: unknown): Response {
   )
 }
 
-export async function POST(request: Request) {
+function getLastUserMessage(
+  messages: unknown[]
+): IncomingMessage | null {
+  for (
+    let index = messages.length - 1;
+    index >= 0;
+    index--
+  ) {
+    const message = messages[index]
+
+    if (
+      typeof message === "object" &&
+      message !== null &&
+      !Array.isArray(message)
+    ) {
+      const typedMessage =
+        message as IncomingMessage
+
+      if (typedMessage.role === "user") {
+        return typedMessage
+      }
+    }
+  }
+
+  return null
+}
+
+export async function POST(
+  request: Request
+) {
   try {
     const rawBody: unknown =
       await request.json()
@@ -169,6 +225,10 @@ export async function POST(request: Request) {
         apiKey,
       })
 
+    /*
+     * اختبار المفتاح عند الضغط
+     * على زر "تأكيد المفتاح".
+     */
     if (body.validateOnly === true) {
       try {
         const validationResult =
@@ -178,10 +238,10 @@ export async function POST(request: Request) {
               "Return only the word OK.",
           })
 
-        if (
-          !validationResult.text ||
-          !validationResult.text.trim()
-        ) {
+        const validationText =
+          validationResult.text.trim()
+
+        if (!validationText) {
           throw new Error(
             "Gemini returned an empty response."
           )
@@ -209,16 +269,38 @@ export async function POST(request: Request) {
       }
     }
 
-    const messages =
+    const incomingMessages =
       Array.isArray(body.messages)
         ? body.messages
         : []
 
-    if (messages.length === 0) {
+    if (incomingMessages.length === 0) {
       return Response.json(
         {
           error:
             "لا توجد رسالة لإرسالها / Aucun message à envoyer.",
+        },
+        {
+          status: 400,
+        }
+      )
+    }
+
+    /*
+     * نرسل آخر رسالة للمستخدم فقط.
+     * هذا يمنع تراكم الردود الطويلة
+     * وتعطل الطلبات التالية.
+     */
+    const lastUserMessage =
+      getLastUserMessage(
+        incomingMessages
+      )
+
+    if (!lastUserMessage) {
+      return Response.json(
+        {
+          error:
+            "لم يتم العثور على رسالة مستخدم صالحة.",
         },
         {
           status: 400,
@@ -233,9 +315,9 @@ export async function POST(request: Request) {
         : "{}"
 
     const modelMessages =
-      await convertToModelMessages(
-        messages
-      )
+      await convertToModelMessages([
+        lastUserMessage,
+      ])
 
     const result = streamText({
       model: google(MODEL_NAME),
@@ -246,23 +328,29 @@ export async function POST(request: Request) {
 ${farmContext}`,
 
       messages: modelMessages,
+
+      onError: (generationError) => {
+        console.error(
+          "Gemini generation error:",
+          generationError
+        )
+      },
     })
 
-    return result
-      .toUIMessageStreamResponse({
-        onError: (
-          streamError: unknown
-        ) => {
-          console.error(
-            "Gemini streaming error:",
-            streamError
-          )
+    return result.toUIMessageStreamResponse({
+      onError: (
+        streamError: unknown
+      ) => {
+        console.error(
+          "Gemini streaming error:",
+          streamError
+        )
 
-          return getErrorMessage(
-            streamError
-          )
-        },
-      })
+        return getErrorMessage(
+          streamError
+        )
+      },
+    })
   } catch (error) {
     console.error(
       "Gemini route error:",
