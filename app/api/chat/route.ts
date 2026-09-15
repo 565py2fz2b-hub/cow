@@ -65,8 +65,6 @@ ${farmContext}
       messages: modelMessages,
 
       temperature: 0.3,
-
-      maxTokens: 2048,
     })
 
     return result.toUIMessageStreamResponse()
