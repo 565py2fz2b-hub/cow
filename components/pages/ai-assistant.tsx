@@ -2,7 +2,6 @@
 
 import {
   type FormEvent,
-  useCallback,
   useMemo,
   useState,
 } from "react"
@@ -12,6 +11,7 @@ import { motion } from "framer-motion"
 import {
   Activity,
   Brain,
+  CheckCircle2,
   KeyRound,
   Loader2,
   Send,
@@ -34,8 +34,12 @@ import type {
   Ration,
 } from "@/types"
 
-import { getLactationStage } from "@/lib/advanced-calculations"
-import { INRA_STANDARDS } from "@/lib/constants"
+import {
+  getLactationStage,
+} from "@/lib/advanced-calculations"
+import {
+  INRA_STANDARDS,
+} from "@/lib/constants"
 
 interface AIAssistantProps {
   cows: Cow[]
@@ -66,9 +70,28 @@ export function AIAssistant({
   feedLibrary,
 }: AIAssistantProps) {
   const [input, setInput] = useState("")
-  const [geminiApiKey, setGeminiApiKey] = useState("")
-  const [validationError, setValidationError] = useState("")
-  const [requestError, setRequestError] = useState("")
+  const [geminiApiKey, setGeminiApiKey] =
+    useState("")
+
+  const [
+    apiKeyConfirmed,
+    setApiKeyConfirmed,
+  ] = useState(false)
+
+  const [
+    isCheckingKey,
+    setIsCheckingKey,
+  ] = useState(false)
+
+  const [
+    keyMessage,
+    setKeyMessage,
+  ] = useState("")
+
+  const [
+    localError,
+    setLocalError,
+  ] = useState("")
 
   const farmContext = useMemo(
     () =>
@@ -85,15 +108,18 @@ export function AIAssistant({
     sendMessage,
     status,
     error,
-    clearError,
   } = useChat({
     transport: chatTransport,
-    onError: (chatError) => {
-      console.error("Gemini chat error:", chatError)
 
-      setRequestError(
+    onError: (chatError) => {
+      console.error(
+        "Gemini chat error:",
+        chatError
+      )
+
+      setLocalError(
         chatError.message ||
-          "تعذر الاتصال بـ Gemini. تحقق من صحة المفتاح وحاول مجددًا."
+          "تعذر الاتصال بـ Gemini."
       )
     },
   })
@@ -102,85 +128,172 @@ export function AIAssistant({
     status === "submitted" ||
     status === "streaming"
 
-  const herdAnalysis = useMemo<HerdAnalysis>(() => {
-    const stats: HerdAnalysis = {
-      totalCows: cows.length,
-      avgMilk: 0,
-      avgBCS: 0,
-      earlyLactation: 0,
-      midLactation: 0,
-      lateLactation: 0,
-      dry: 0,
-      highProducers: 0,
-      lowProducers: 0,
-      criticalBCS: 0,
+  const herdAnalysis =
+    useMemo<HerdAnalysis>(() => {
+      const stats: HerdAnalysis = {
+        totalCows: cows.length,
+        avgMilk: 0,
+        avgBCS: 0,
+        earlyLactation: 0,
+        midLactation: 0,
+        lateLactation: 0,
+        dry: 0,
+        highProducers: 0,
+        lowProducers: 0,
+        criticalBCS: 0,
+      }
+
+      cows.forEach((cow) => {
+        const milk =
+          Number(
+            cow.dailyMilkProduction
+          ) || 0
+
+        const bcs =
+          Number(
+            cow.bodyConditionScore
+          ) || 0
+
+        const daysInMilk =
+          Number(cow.daysInMilk) || 0
+
+        stats.avgMilk += milk
+        stats.avgBCS += bcs
+
+        const stage =
+          getLactationStage(cow)
+
+        if (stage === "EARLY") {
+          stats.earlyLactation++
+        } else if (stage === "MID") {
+          stats.midLactation++
+        } else if (stage === "LATE") {
+          stats.lateLactation++
+        } else if (stage === "DRY") {
+          stats.dry++
+        }
+
+        if (milk > 35) {
+          stats.highProducers++
+        }
+
+        if (
+          milk < 20 &&
+          daysInMilk < 200
+        ) {
+          stats.lowProducers++
+        }
+
+        if (
+          bcs <
+            INRA_STANDARDS
+              .BODY_CONDITION
+              .CRITICAL_LOW ||
+          bcs >
+            INRA_STANDARDS
+              .BODY_CONDITION
+              .CRITICAL_HIGH
+        ) {
+          stats.criticalBCS++
+        }
+      })
+
+      if (cows.length > 0) {
+        stats.avgMilk /=
+          cows.length
+
+        stats.avgBCS /=
+          cows.length
+      }
+
+      return stats
+    }, [cows])
+
+  const confirmApiKey = async () => {
+    const apiKey =
+      geminiApiKey.trim()
+
+    setApiKeyConfirmed(false)
+    setKeyMessage("")
+    setLocalError("")
+
+    if (!apiKey) {
+      setLocalError(
+        "أدخل مفتاح Gemini أولاً."
+      )
+      return
     }
 
-    cows.forEach((cow) => {
-      const dailyMilkProduction =
-        Number(cow.dailyMilkProduction) || 0
+    setIsCheckingKey(true)
 
-      const bodyConditionScore =
-        Number(cow.bodyConditionScore) || 0
+    try {
+      const response = await fetch(
+        "/api/chat",
+        {
+          method: "POST",
 
-      const daysInMilk =
-        Number(cow.daysInMilk) || 0
+          headers: {
+            "Content-Type":
+              "application/json",
+          },
 
-      stats.avgMilk += dailyMilkProduction
-      stats.avgBCS += bodyConditionScore
+          body: JSON.stringify({
+            apiKey,
+            validateOnly: true,
+          }),
+        }
+      )
 
-      const stage = getLactationStage(cow)
+      const data = await response
+        .json()
+        .catch(() => null)
 
-      if (stage === "EARLY") {
-        stats.earlyLactation++
-      } else if (stage === "MID") {
-        stats.midLactation++
-      } else if (stage === "LATE") {
-        stats.lateLactation++
-      } else if (stage === "DRY") {
-        stats.dry++
+      if (!response.ok) {
+        const serverError =
+          typeof data?.error ===
+          "string"
+            ? data.error
+            : "فشل تأكيد مفتاح Gemini."
+
+        const serverDetails =
+          typeof data?.details ===
+          "string"
+            ? data.details
+            : ""
+
+        throw new Error(
+          serverDetails
+            ? `${serverError} ${serverDetails}`
+            : serverError
+        )
       }
 
-      if (dailyMilkProduction > 35) {
-        stats.highProducers++
-      }
+      setApiKeyConfirmed(true)
 
-      if (
-        dailyMilkProduction < 20 &&
-        daysInMilk < 200
-      ) {
-        stats.lowProducers++
-      }
+      setKeyMessage(
+        "تم تأكيد المفتاح بنجاح. يمكنك الآن إرسال رسالتك."
+      )
+    } catch (keyError) {
+      console.error(
+        "Gemini key validation error:",
+        keyError
+      )
 
-      if (
-        bodyConditionScore <
-          INRA_STANDARDS.BODY_CONDITION.CRITICAL_LOW ||
-        bodyConditionScore >
-          INRA_STANDARDS.BODY_CONDITION.CRITICAL_HIGH
-      ) {
-        stats.criticalBCS++
-      }
-    })
+      setApiKeyConfirmed(false)
 
-    if (cows.length > 0) {
-      stats.avgMilk /= cows.length
-      stats.avgBCS /= cows.length
+      setLocalError(
+        keyError instanceof Error
+          ? keyError.message
+          : "مفتاح Gemini غير صالح."
+      )
+    } finally {
+      setIsCheckingKey(false)
     }
-
-    return stats
-  }, [cows])
-
-  const resetErrors = useCallback(() => {
-    setValidationError("")
-    setRequestError("")
-
-    if (error) {
-      clearError()
-    }
-  }, [clearError, error])
+  }
 
   const submitMessage = async (
-    event: FormEvent<HTMLFormElement>
+    event:
+      FormEvent<HTMLFormElement>
   ) => {
     event.preventDefault()
 
@@ -189,28 +302,32 @@ export function AIAssistant({
     }
 
     const text = input.trim()
-    const apiKey = geminiApiKey.trim()
+    const apiKey =
+      geminiApiKey.trim()
+
+    setLocalError("")
+
+    if (!apiKeyConfirmed) {
+      setLocalError(
+        "اضغط على زر تأكيد المفتاح أولاً."
+      )
+      return
+    }
 
     if (!text) {
-      setValidationError(
-        "اكتب رسالة أولاً / Écrivez d'abord un message."
+      setLocalError(
+        "اكتب رسالة أولاً."
       )
       return
     }
 
-    if (!apiKey) {
-      setValidationError(
-        "أدخل مفتاح Gemini أولاً / Entrez d'abord votre clé Gemini."
-      )
-      return
-    }
-
-    resetErrors()
     setInput("")
 
     try {
       await sendMessage(
-        { text },
+        {
+          text,
+        },
         {
           body: {
             apiKey,
@@ -220,59 +337,68 @@ export function AIAssistant({
       )
     } catch (sendError) {
       console.error(
-        "Failed to send Gemini message:",
+        "Gemini send error:",
         sendError
       )
 
       setInput(text)
 
-      setRequestError(
+      setLocalError(
         sendError instanceof Error
           ? sendError.message
-          : "تعذر إرسال الرسالة إلى Gemini. تحقق من المفتاح وحاول مجددًا."
+          : "تعذر إرسال الرسالة إلى Gemini."
       )
     }
   }
 
   const getMessageText = (
-    message: (typeof messages)[number]
+    message:
+      (typeof messages)[number]
   ) =>
     message.parts
       .filter(
-        (
-          part
-        ): part is Extract<
-          (typeof message.parts)[number],
-          { type: "text" }
-        > => part.type === "text"
+        (part) =>
+          part.type === "text"
       )
-      .map((part) => part.text)
+      .map((part) =>
+        part.type === "text"
+          ? part.text
+          : ""
+      )
       .join("")
 
   const displayedError =
-    validationError ||
-    requestError ||
+    localError ||
     error?.message ||
     ""
 
   return (
     <div className="space-y-6 pb-20">
       <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
+        initial={{
+          opacity: 0,
+          y: 20,
+        }}
+        animate={{
+          opacity: 1,
+          y: 0,
+        }}
         className="flex flex-col gap-2"
       >
         <h1 className="flex items-center gap-3 text-3xl font-bold text-gray-900">
           <Brain className="h-8 w-8 text-purple-600" />
 
           <span>
-            مساعد الذكاء الاصطناعي / Assistant IA
+            مساعد الذكاء الاصطناعي
+            {" / "}
+            Assistant IA
           </span>
         </h1>
 
         <p className="text-gray-600">
-          استشارة مباشرة مع خبير تغذية الأبقار
-          والطب البيطري وفق INRA 2018
+          استشارة مباشرة مع خبير
+          تغذية الأبقار والطب البيطري
+          وفق INRA 2018
         </p>
       </motion.div>
 
@@ -280,7 +406,10 @@ export function AIAssistant({
         <CardHeader>
           <CardTitle className="flex items-center gap-2">
             <Activity className="h-5 w-5 text-blue-600" />
-            إحصائيات القطيع / Statistiques du troupeau
+
+            إحصائيات القطيع
+            {" / "}
+            Statistiques du troupeau
           </CardTitle>
         </CardHeader>
 
@@ -288,37 +417,49 @@ export function AIAssistant({
           <div className="grid grid-cols-2 gap-4 md:grid-cols-4 lg:grid-cols-6">
             <Stat
               label="العدد / Total"
-              value={herdAnalysis.totalCows}
+              value={
+                herdAnalysis.totalCows
+              }
               color="text-blue-900"
             />
 
             <Stat
               label="متوسط الإنتاج"
-              value={`${herdAnalysis.avgMilk.toFixed(1)} L`}
+              value={`${herdAnalysis.avgMilk.toFixed(
+                1
+              )} L`}
               color="text-green-900"
             />
 
             <Stat
               label="متوسط BCS"
-              value={herdAnalysis.avgBCS.toFixed(2)}
+              value={herdAnalysis.avgBCS.toFixed(
+                2
+              )}
               color="text-purple-900"
             />
 
             <Stat
               label="بداية حلابة"
-              value={herdAnalysis.earlyLactation}
+              value={
+                herdAnalysis.earlyLactation
+              }
               color="text-red-900"
             />
 
             <Stat
               label="إنتاج عالي"
-              value={herdAnalysis.highProducers}
+              value={
+                herdAnalysis.highProducers
+              }
               color="text-yellow-900"
             />
 
             <Stat
               label="BCS حرج"
-              value={herdAnalysis.criticalBCS}
+              value={
+                herdAnalysis.criticalBCS
+              }
               color="text-orange-900"
             />
           </div>
@@ -335,21 +476,25 @@ export function AIAssistant({
             </p>
 
             <p className="text-sm text-purple-700">
-              يمكنك طرح أسئلة عامة، وستستخدم المحادثة
-              بيانات المزرعة عند توفرها.
+              يمكنك طرح أسئلة عامة،
+              وستستخدم المحادثة بيانات
+              المزرعة عند توفرها.
             </p>
           </CardContent>
         </Card>
       )}
 
       <Card className="border-amber-200 bg-amber-50">
-        <CardContent className="space-y-3 p-4">
+        <CardContent className="space-y-4 p-4">
           <label
             htmlFor="gemini-api-key"
             className="flex items-center gap-2 text-sm font-medium text-amber-950"
           >
             <KeyRound className="h-4 w-4" />
-            مفتاح Gemini الخاص بك / Votre clé Gemini
+
+            مفتاح Gemini الخاص بك
+            {" / "}
+            Votre clé Gemini
           </label>
 
           <input
@@ -357,25 +502,59 @@ export function AIAssistant({
             type="password"
             value={geminiApiKey}
             onChange={(event) => {
-              setGeminiApiKey(event.target.value)
+              setGeminiApiKey(
+                event.target.value
+              )
 
-              if (event.target.value.trim()) {
-                resetErrors()
-              }
+              setApiKeyConfirmed(false)
+              setKeyMessage("")
+              setLocalError("")
             }}
-            placeholder="أدخل مفتاح Gemini قبل إرسال الرسالة"
+            placeholder="الصق مفتاح Gemini هنا"
             autoComplete="off"
             spellCheck={false}
-            className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
-            aria-describedby="gemini-api-key-help"
+            disabled={isCheckingKey}
+            className="w-full rounded-xl border border-amber-300 bg-white px-3 py-3 text-sm outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-200"
           />
 
-          <p
-            id="gemini-api-key-help"
-            className="text-xs text-amber-800"
+          <Button
+            type="button"
+            onClick={confirmApiKey}
+            disabled={
+              !geminiApiKey.trim() ||
+              isCheckingKey
+            }
+            className="w-full bg-amber-600 hover:bg-amber-700"
           >
-            لا يتم حفظ المفتاح في المتصفح أو قاعدة
-            البيانات. يُرسل فقط مع طلب المحادثة الحالي.
+            {isCheckingKey ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                جاري فحص المفتاح...
+              </>
+            ) : apiKeyConfirmed ? (
+              <>
+                <CheckCircle2 className="mr-2 h-4 w-4" />
+                المفتاح مؤكد
+              </>
+            ) : (
+              <>
+                <KeyRound className="mr-2 h-4 w-4" />
+                تأكيد المفتاح
+              </>
+            )}
+          </Button>
+
+          {keyMessage && (
+            <div className="flex items-center gap-2 rounded-xl border border-green-200 bg-green-50 p-3 text-sm text-green-700">
+              <CheckCircle2 className="h-5 w-5 shrink-0" />
+              {keyMessage}
+            </div>
+          )}
+
+          <p className="text-xs text-amber-800">
+            لا يتم حفظ المفتاح في
+            المتصفح أو قاعدة البيانات.
+            يُرسل فقط إلى خادم المحادثة.
           </p>
         </CardContent>
       </Card>
@@ -385,7 +564,10 @@ export function AIAssistant({
           <div className="flex items-center justify-between gap-3">
             <CardTitle className="flex items-center gap-2">
               <Sparkles className="h-5 w-5 text-purple-600" />
-              محادثة المزرعة / Discussion de la ferme
+
+              محادثة المزرعة
+              {" / "}
+              Discussion de la ferme
             </CardTitle>
 
             <Badge variant="outline">
@@ -409,62 +591,69 @@ export function AIAssistant({
                   </p>
 
                   <p className="text-sm">
-                    اسأل عن العليقة، الطاقة، البروتين،
-                    إنتاج الحليب أو صحة أي بقرة.
+                    أكد مفتاح Gemini ثم
+                    اسأل عن العليقة أو
+                    الإنتاج أو صحة الأبقار.
                   </p>
                 </div>
               </div>
             )}
 
-            {messages.map((message) => {
-              const text = getMessageText(message)
+            {messages.map(
+              (message) => {
+                const text =
+                  getMessageText(
+                    message
+                  )
 
-              if (!text) {
-                return null
-              }
+                if (!text) {
+                  return null
+                }
 
-              const isUser =
-                message.role === "user"
+                const isUser =
+                  message.role ===
+                  "user"
 
-              return (
-                <div
-                  key={message.id}
-                  className={`flex gap-3 ${
-                    isUser
-                      ? "justify-end"
-                      : "justify-start"
-                  }`}
-                >
-                  {!isUser && (
-                    <Brain className="h-7 w-7 shrink-0 rounded-full bg-purple-100 p-1.5 text-purple-600" />
-                  )}
-
+                return (
                   <div
-                    className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 ${
+                    key={message.id}
+                    className={`flex gap-3 ${
                       isUser
-                        ? "bg-purple-600 text-white"
-                        : "bg-gray-100 text-gray-800"
+                        ? "justify-end"
+                        : "justify-start"
                     }`}
                   >
-                    <div className="mb-1 flex items-center gap-2 text-xs opacity-70">
-                      {isUser ? (
-                        <UserRound className="h-3.5 w-3.5" />
-                      ) : (
-                        <Sparkles className="h-3.5 w-3.5" />
-                      )}
+                    {!isUser && (
+                      <Brain className="h-7 w-7 shrink-0 rounded-full bg-purple-100 p-1.5 text-purple-600" />
+                    )}
 
-                      <span>
-                        {isUser
-                          ? "أنت"
-                          : "مساعد INRA"}
-                      </span>
+                    <div
+                      className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 ${
+                        isUser
+                          ? "bg-purple-600 text-white"
+                          : "bg-gray-100 text-gray-800"
+                      }`}
+                    >
+                      <div className="mb-1 flex items-center gap-2 text-xs opacity-70">
+                        {isUser ? (
+                          <UserRound className="h-3.5 w-3.5" />
+                        ) : (
+                          <Sparkles className="h-3.5 w-3.5" />
+                        )}
+
+                        <span>
+                          {isUser
+                            ? "أنت"
+                            : "مساعد INRA"}
+                        </span>
+                      </div>
+
+                      {text}
                     </div>
-
-                    {text}
                   </div>
-                </div>
-              )
-            })}
+                )
+              }
+            )}
 
             {isSending && (
               <div className="flex items-center gap-2 text-sm text-purple-600">
@@ -483,8 +672,8 @@ export function AIAssistant({
                 role="alert"
                 className="mb-3 rounded-xl border border-red-200 bg-red-50 p-3"
               >
-                <p className="text-sm font-medium text-red-700">
-                  تعذر إرسال الرسالة
+                <p className="font-medium text-red-700">
+                  تعذر تنفيذ العملية
                 </p>
 
                 <p className="mt-1 break-words text-sm text-red-600">
@@ -493,44 +682,63 @@ export function AIAssistant({
               </div>
             )}
 
+            {!apiKeyConfirmed && (
+              <p className="mb-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-800">
+                الصق مفتاح Gemini ثم
+                اضغط زر تأكيد المفتاح
+                قبل إرسال الرسائل.
+              </p>
+            )}
+
             <div className="flex items-end gap-2">
               <textarea
                 value={input}
                 onChange={(event) => {
-                  setInput(event.target.value)
+                  setInput(
+                    event.target.value
+                  )
 
-                  if (displayedError) {
-                    resetErrors()
-                  }
+                  setLocalError("")
                 }}
                 onKeyDown={(event) => {
                   if (
-                    event.key === "Enter" &&
+                    event.key ===
+                      "Enter" &&
                     !event.shiftKey
                   ) {
                     event.preventDefault()
-                    event.currentTarget.form?.requestSubmit()
+
+                    event.currentTarget
+                      .form
+                      ?.requestSubmit()
                   }
                 }}
-                placeholder="اكتب سؤالك بالعربية أو الفرنسية..."
-                className="min-h-[48px] flex-1 resize-none rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm outline-none transition focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
+                placeholder={
+                  apiKeyConfirmed
+                    ? "اكتب سؤالك بالعربية أو الفرنسية..."
+                    : "أكد مفتاح Gemini أولاً..."
+                }
+                disabled={
+                  !apiKeyConfirmed ||
+                  isSending
+                }
+                className="min-h-[52px] flex-1 resize-none rounded-xl border border-gray-200 bg-white px-3 py-3 text-sm outline-none transition disabled:cursor-not-allowed disabled:bg-gray-100 focus:border-purple-400 focus:ring-2 focus:ring-purple-100"
                 aria-label="رسالة المساعد"
-                disabled={isSending}
               />
 
               <Button
                 type="submit"
                 disabled={
                   !input.trim() ||
-                  !geminiApiKey.trim() ||
+                  !apiKeyConfirmed ||
                   isSending
                 }
-                className="self-end bg-purple-600 hover:bg-purple-700"
+                className="h-[52px] bg-purple-600 px-5 hover:bg-purple-700"
               >
                 {isSending ? (
-                  <Loader2 className="h-4 w-4 animate-spin" />
+                  <Loader2 className="h-5 w-5 animate-spin" />
                 ) : (
-                  <Send className="h-4 w-4" />
+                  <Send className="h-5 w-5" />
                 )}
 
                 <span className="sr-only">
@@ -560,7 +768,9 @@ function Stat({
         {label}
       </p>
 
-      <p className={`text-2xl font-bold ${color}`}>
+      <p
+        className={`text-2xl font-bold ${color}`}
+      >
         {value}
       </p>
     </div>
