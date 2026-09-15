@@ -6,24 +6,66 @@ import {
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
+export const maxDuration = 60
 
 const MODEL_NAME = "gemini-3.6-flash"
 
-const SYSTEM_PROMPT = `
-أنت مساعد متخصص في تغذية الأبقار وصحة القطيع وفق معايير.
+const MAX_HISTORY_MESSAGES = 8
+const MAX_FARM_CONTEXT_LENGTH = 60000
+const MAX_MESSAGE_LENGTH = 4000
 
-التعليمات:
+const SYSTEM_PROMPT = `
+أنت مساعد متخصص في تغذية الأبقار وصحة القطيع وفق معايير INRA 2018.
+
+قواعد المحادثة:
 - أجب بالعربية أو الفرنسية حسب لغة المستخدم.
-- أجب مباشرة عن السؤال الذي أرسله المستخدم.
-- لا تحلل بيانات المزرعة تلقائياً عند التحية.
-- إذا كانت الرسالة مجرد تحية، فرد بتحية قصيرة فقط.
-- استخدم بيانات المزرعة عندما يطلب المستخدم تحليلاً أو توصية.
-- لا تخترع قيماً أو معلومات غير موجودة في البيانات.
-- إذا كان السؤال غير واضح، اطلب من المستخدم توضيح المطلوب.
-- قدم إجابات عملية وواضحة ومختصرة.
-- وضح المخاطر الصحية المحتملة عند الحاجة.
-- اذكر متى تتطلب الحالة تدخلاً بيطرياً أو تحليلاً مخبرياً.
-- لا تعتبر الإجابة بديلاً عن الفحص البيطري المباشر.
+- افهم السؤال الحالي بالاعتماد على الرسائل السابقة القريبة.
+- إذا قال المستخدم "نعم" أو "نفذ" أو "كوّنها"، فارجع إلى الطلب السابق ونفذه.
+- إذا كانت الرسالة تحية فقط، فرد بتحية قصيرة.
+- لا تعيد تحليل المزرعة كاملة في كل إجابة.
+- لا تكرر المعلومات التي ذكرتها سابقاً إلا عند الضرورة.
+- اجعل الإجابة واضحة ومختصرة، ويفضل ألا تتجاوز 350 كلمة.
+- لا تتوقف في منتصف الإجابة.
+- لا تخترع بيانات غير موجودة في بيانات المزرعة.
+
+قواعد تكوين العليقة:
+- إذا طلب المستخدم تكوين أو تعديل أو موازنة عليقة، استخدم الأعلاف الموجودة في feedLibrary فقط.
+- لا تستخدم مكوناً غير موجود في feedLibrary إلا كاقتراح منفصل بوضوح.
+- راعِ الوزن، إنتاج الحليب، أيام الحليب، الحمل، BCS ومرحلة الإنتاج.
+- اعرض كمية كل مكون بالكيلوغرام من المادة الجافة يومياً.
+- راعِ الطاقة UFL والبروتين PDI والألياف NDF والكالسيوم والفوسفور.
+- تحقق من توازن العليقة قبل تقديمها.
+- اذكر التحذيرات الغذائية أو الصحية المهمة.
+- إذا كانت البيانات غير كافية، وضح البيانات الناقصة بدل اختراع قيم.
+- التوصية لا تغني عن تحليل الأعلاف مخبرياً أو مراجعة اختصاصي تغذية وطبيب بيطري.
+
+عند تكوين عليقة قابلة للحفظ:
+- قدم أولاً ملخصاً قصيراً ومفهوماً للمستخدم.
+- ثم أضف في نهاية الإجابة كتلة JSON واحدة فقط بين العلامتين المحددتين أدناه.
+- لا تضع Markdown داخل كتلة JSON.
+- استخدم معرفات الأعلاف ingredientId الموجودة في feedLibrary.
+- quantity تعني كيلوغرام مادة جافة للرأس يومياً.
+- إذا لم تكن العليقة آمنة أو البيانات غير كافية، اجعل canSave بقيمة false.
+- لا تزعم أن العليقة حُفظت داخل البرنامج؛ قل إنها جاهزة للمراجعة والتأكيد.
+
+شكل كتلة العليقة:
+
+<RATION_ACTION>
+{
+  "action": "create_ration",
+  "canSave": true,
+  "name": "اسم العليقة",
+  "targetGroup": "معرف أو اسم البقرة أو المجموعة",
+  "components": [
+    {
+      "ingredientId": "معرف العلف",
+      "quantity": 0
+    }
+  ],
+  "warnings": [],
+  "recommendations": []
+}
+</RATION_ACTION>
 `
 
 type ChatRequestBody = {
@@ -33,14 +75,21 @@ type ChatRequestBody = {
   validateOnly?: unknown
 }
 
-type MessagePart = {
-  type?: unknown
-  text?: unknown
+type UnknownRecord = Record<string, unknown>
+
+type SafeChatMessage = {
+  role: "user" | "assistant"
+  text: string
 }
 
-type ChatMessage = {
-  role?: unknown
-  parts?: unknown
+function isRecord(
+  value: unknown
+): value is UnknownRecord {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  )
 }
 
 function getErrorMessage(
@@ -61,6 +110,115 @@ function getErrorMessage(
   }
 }
 
+function extractPartText(
+  parts: unknown
+): string {
+  if (!Array.isArray(parts)) {
+    return ""
+  }
+
+  return parts
+    .map((part: unknown) => {
+      if (!isRecord(part)) {
+        return ""
+      }
+
+      if (
+        part.type === "text" &&
+        typeof part.text === "string"
+      ) {
+        return part.text
+      }
+
+      return ""
+    })
+    .join("")
+    .trim()
+    .slice(0, MAX_MESSAGE_LENGTH)
+}
+
+function extractMessages(
+  messages: unknown
+): SafeChatMessage[] {
+  if (!Array.isArray(messages)) {
+    return []
+  }
+
+  const safeMessages: SafeChatMessage[] = []
+
+  for (const message of messages) {
+    if (!isRecord(message)) {
+      continue
+    }
+
+    if (
+      message.role !== "user" &&
+      message.role !== "assistant"
+    ) {
+      continue
+    }
+
+    const text = extractPartText(
+      message.parts
+    )
+
+    if (!text) {
+      continue
+    }
+
+    safeMessages.push({
+      role: message.role,
+      text,
+    })
+  }
+
+  return safeMessages.slice(
+    -MAX_HISTORY_MESSAGES
+  )
+}
+
+function buildConversationPrompt(
+  messages: SafeChatMessage[]
+): string {
+  const conversation = messages
+    .map((message) => {
+      const speaker =
+        message.role === "user"
+          ? "المستخدم"
+          : "المساعد"
+
+      return `${speaker}: ${message.text}`
+    })
+    .join("\n\n")
+
+  return `
+هذه آخر رسائل المحادثة مرتبة من الأقدم إلى الأحدث:
+
+${conversation}
+
+أجب عن آخر رسالة للمستخدم مع الاستفادة من السياق السابق القريب.
+`
+}
+
+function sanitizeFarmContext(
+  value: unknown
+): string {
+  if (typeof value !== "string") {
+    return "{}"
+  }
+
+  const trimmed = value.trim()
+
+  if (!trimmed) {
+    return "{}"
+  }
+
+  return trimmed.slice(
+    0,
+    MAX_FARM_CONTEXT_LENGTH
+  )
+}
+
 function createErrorResponse(
   error: unknown
 ): Response {
@@ -77,7 +235,8 @@ function createErrorResponse(
     normalized.includes("unauthenticated") ||
     normalized.includes("permission_denied") ||
     normalized.includes("permission denied") ||
-    normalized.includes("forbidden")
+    normalized.includes("forbidden") ||
+    normalized.includes("401")
   ) {
     return Response.json(
       {
@@ -134,16 +293,33 @@ function createErrorResponse(
   if (
     normalized.includes("timeout") ||
     normalized.includes("timed out") ||
-    normalized.includes("aborted")
+    normalized.includes("aborted") ||
+    normalized.includes("deadline")
   ) {
     return Response.json(
       {
         error:
-          "انتهت مهلة الاتصال بـ Gemini. حاول إرسال السؤال مرة أخرى.",
+          "انتهت مهلة الاتصال بـ Gemini. أعد إرسال السؤال.",
         details,
       },
       {
         status: 504,
+      }
+    )
+  }
+
+  if (
+    normalized.includes("empty response") ||
+    normalized.includes("no output generated")
+  ) {
+    return Response.json(
+      {
+        error:
+          "لم يُرجع Gemini إجابة. حاول صياغة السؤال بشكل أقصر.",
+        details,
+      },
+      {
+        status: 502,
       }
     )
   }
@@ -160,80 +336,6 @@ function createErrorResponse(
   )
 }
 
-function extractTextFromParts(
-  parts: unknown
-): string {
-  if (!Array.isArray(parts)) {
-    return ""
-  }
-
-  return parts
-    .map((part: unknown) => {
-      if (
-        typeof part !== "object" ||
-        part === null ||
-        Array.isArray(part)
-      ) {
-        return ""
-      }
-
-      const typedPart =
-        part as MessagePart
-
-      if (
-        typedPart.type === "text" &&
-        typeof typedPart.text === "string"
-      ) {
-        return typedPart.text
-      }
-
-      return ""
-    })
-    .join("")
-    .trim()
-}
-
-function getLastUserText(
-  messages: unknown[]
-): string {
-  for (
-    let index = messages.length - 1;
-    index >= 0;
-    index--
-  ) {
-    const message =
-      messages[index]
-
-    if (
-      typeof message !== "object" ||
-      message === null ||
-      Array.isArray(message)
-    ) {
-      continue
-    }
-
-    const typedMessage =
-      message as ChatMessage
-
-    if (
-      typedMessage.role !== "user"
-    ) {
-      continue
-    }
-
-    const text =
-      extractTextFromParts(
-        typedMessage.parts
-      )
-
-    if (text) {
-      return text
-    }
-  }
-
-  return ""
-}
-
 export async function POST(
   request: Request
 ) {
@@ -241,11 +343,7 @@ export async function POST(
     const rawBody: unknown =
       await request.json()
 
-    if (
-      typeof rawBody !== "object" ||
-      rawBody === null ||
-      Array.isArray(rawBody)
-    ) {
+    if (!isRecord(rawBody)) {
       return Response.json(
         {
           error:
@@ -286,9 +384,7 @@ export async function POST(
       try {
         const validationResult =
           await generateText({
-            model:
-              google(MODEL_NAME),
-
+            model: google(MODEL_NAME),
             prompt:
               "Return only the word OK.",
           })
@@ -312,9 +408,7 @@ export async function POST(
             status: 200,
           }
         )
-      } catch (
-        validationError
-      ) {
+      } catch (validationError) {
         console.error(
           "Gemini key validation error:",
           validationError
@@ -327,15 +421,13 @@ export async function POST(
     }
 
     const messages =
-      Array.isArray(body.messages)
-        ? body.messages
-        : []
+      extractMessages(body.messages)
 
     if (messages.length === 0) {
       return Response.json(
         {
           error:
-            "لا توجد رسالة لإرسالها / Aucun message à envoyer.",
+            "لا توجد رسالة صالحة لإرسالها.",
         },
         {
           status: 400,
@@ -343,14 +435,17 @@ export async function POST(
       )
     }
 
-    const latestUserText =
-      getLastUserText(messages)
+    const lastMessage =
+      messages[messages.length - 1]
 
-    if (!latestUserText) {
+    if (
+      !lastMessage ||
+      lastMessage.role !== "user"
+    ) {
       return Response.json(
         {
           error:
-            "لم يتم العثور على نص صالح في آخر رسالة للمستخدم.",
+            "يجب أن تكون آخر رسالة من المستخدم.",
         },
         {
           status: 400,
@@ -359,25 +454,27 @@ export async function POST(
     }
 
     const farmContext =
-      typeof body.farmContext ===
-        "string" &&
-      body.farmContext.trim()
-        ? body.farmContext
-        : "{}"
+      sanitizeFarmContext(
+        body.farmContext
+      )
+
+    const conversationPrompt =
+      buildConversationPrompt(
+        messages
+      )
 
     const result = streamText({
-      model:
-        google(MODEL_NAME),
+      model: google(MODEL_NAME),
 
       system: `${SYSTEM_PROMPT}
 
 بيانات المزرعة الحالية بصيغة JSON:
 ${farmContext}`,
 
-      prompt: latestUserText,
+      prompt: conversationPrompt,
 
       onError: (
-        generationError
+        generationError: unknown
       ) => {
         console.error(
           "Gemini generation error:",
@@ -407,8 +504,6 @@ ${farmContext}`,
       error
     )
 
-    return createErrorResponse(
-      error
-    )
+    return createErrorResponse(error)
   }
 }
