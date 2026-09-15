@@ -1,8 +1,14 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
-import { convertToModelMessages, streamText } from "ai"
+import {
+  convertToModelMessages,
+  generateText,
+  streamText,
+} from "ai"
 
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
+
+const MODEL_NAME = "gemini-2.5-flash"
 
 const SYSTEM_PROMPT = `
 أنت اختصاصي تغذية أبقار وطبيب بيطري خبير بمعايير INRA 2018.
@@ -10,7 +16,7 @@ const SYSTEM_PROMPT = `
 التعليمات:
 - حلل بيانات المزرعة المرفقة قبل الإجابة.
 - أجب بالعربية أو الفرنسية حسب لغة المستخدم.
-- لا تخترع قيماً أو معلومات غير موجودة.
+- لا تخترع قيماً أو معلومات غير موجودة في البيانات.
 - قدم إجابات عملية ومباشرة.
 - وضح المخاطر الصحية المحتملة.
 - اذكر متى تتطلب الحالة طبيباً بيطرياً أو تحليلاً مخبرياً.
@@ -18,9 +24,9 @@ const SYSTEM_PROMPT = `
 `
 
 type ChatRequestBody = {
+  apiKey?: unknown
   messages?: unknown
   farmContext?: unknown
-  apiKey?: unknown
   validateOnly?: unknown
 }
 
@@ -33,31 +39,31 @@ function getErrorMessage(error: unknown): string {
     return error
   }
 
-  return "Unknown Gemini error"
+  try {
+    return JSON.stringify(error)
+  } catch {
+    return "Unknown Gemini error"
+  }
 }
 
-function createErrorResponse(
-  error: unknown
-): Response {
-  const originalMessage =
-    getErrorMessage(error)
-
-  const normalizedMessage =
-    originalMessage.toLowerCase()
+function createErrorResponse(error: unknown): Response {
+  const details = getErrorMessage(error)
+  const normalized = details.toLowerCase()
 
   if (
-    normalizedMessage.includes("api key") ||
-    normalizedMessage.includes("api_key") ||
-    normalizedMessage.includes("unauthenticated") ||
-    normalizedMessage.includes("permission_denied") ||
-    normalizedMessage.includes("permission denied") ||
-    normalizedMessage.includes("invalid key")
+    normalized.includes("api key") ||
+    normalized.includes("api_key") ||
+    normalized.includes("invalid key") ||
+    normalized.includes("unauthenticated") ||
+    normalized.includes("permission_denied") ||
+    normalized.includes("permission denied") ||
+    normalized.includes("forbidden")
   ) {
     return Response.json(
       {
         error:
           "مفتاح Gemini غير صالح أو لا يملك الصلاحية المطلوبة.",
-        details: originalMessage,
+        details,
       },
       {
         status: 401,
@@ -66,16 +72,17 @@ function createErrorResponse(
   }
 
   if (
-    normalizedMessage.includes("quota") ||
-    normalizedMessage.includes("resource_exhausted") ||
-    normalizedMessage.includes("rate limit") ||
-    normalizedMessage.includes("too many requests")
+    normalized.includes("quota") ||
+    normalized.includes("resource_exhausted") ||
+    normalized.includes("rate limit") ||
+    normalized.includes("too many requests") ||
+    normalized.includes("429")
   ) {
     return Response.json(
       {
         error:
           "تم تجاوز حصة Gemini أو عدد الطلبات المسموح بها.",
-        details: originalMessage,
+        details,
       },
       {
         status: 429,
@@ -84,17 +91,16 @@ function createErrorResponse(
   }
 
   if (
-    normalizedMessage.includes("model") &&
-    (
-      normalizedMessage.includes("not found") ||
-      normalizedMessage.includes("not supported")
-    )
+    normalized.includes("model") &&
+    (normalized.includes("not found") ||
+      normalized.includes("not supported") ||
+      normalized.includes("not available"))
   ) {
     return Response.json(
       {
         error:
           "نموذج Gemini المطلوب غير متاح لهذا المفتاح.",
-        details: originalMessage,
+        details,
       },
       {
         status: 400,
@@ -104,9 +110,8 @@ function createErrorResponse(
 
   return Response.json(
     {
-      error:
-        "تعذر الاتصال بـ Gemini حالياً.",
-      details: originalMessage,
+      error: "تعذر الاتصال بـ Gemini حالياً.",
+      details,
     },
     {
       status: 500,
@@ -114,16 +119,14 @@ function createErrorResponse(
   )
 }
 
-export async function POST(
-  request: Request
-) {
+export async function POST(request: Request) {
   try {
-    const rawBody: unknown =
-      await request.json()
+    const rawBody: unknown = await request.json()
 
     if (
       typeof rawBody !== "object" ||
-      rawBody === null
+      rawBody === null ||
+      Array.isArray(rawBody)
     ) {
       return Response.json(
         {
@@ -136,8 +139,7 @@ export async function POST(
       )
     }
 
-    const body =
-      rawBody as ChatRequestBody
+    const body = rawBody as ChatRequestBody
 
     const apiKey =
       typeof body.apiKey === "string"
@@ -156,24 +158,29 @@ export async function POST(
       )
     }
 
-    const google =
-      createGoogleGenerativeAI({
-        apiKey,
-      })
+    const google = createGoogleGenerativeAI({
+      apiKey,
+    })
 
+    /*
+     * يستخدمه زر "تأكيد المفتاح".
+     * generateText أنسب هنا من streamText لأن الاختبار
+     * يحتاج نتيجة مكتملة وليس تدفق محادثة.
+     */
     if (body.validateOnly === true) {
       try {
-        const validationResult =
-          streamText({
-            model: google(
-              "gemini-2.5-flash"
-            ),
-            prompt:
-              "Reply with exactly: OK",
-            temperature: 0,
-          })
+        const validationResult = await generateText({
+          model: google(MODEL_NAME),
+          prompt:
+            "Return only the word OK to confirm that the API connection works.",
+          temperature: 0,
+        })
 
-        await validationResult.text
+        if (!validationResult.text.trim()) {
+          throw new Error(
+            "Gemini accepted the request but returned an empty response."
+          )
+        }
 
         return Response.json(
           {
@@ -191,16 +198,13 @@ export async function POST(
           validationError
         )
 
-        return createErrorResponse(
-          validationError
-        )
+        return createErrorResponse(validationError)
       }
     }
 
-    const messages =
-      Array.isArray(body.messages)
-        ? body.messages
-        : []
+    const messages = Array.isArray(body.messages)
+      ? body.messages
+      : []
 
     if (messages.length === 0) {
       return Response.json(
@@ -215,20 +219,16 @@ export async function POST(
     }
 
     const farmContext =
-      typeof body.farmContext ===
-      "string"
+      typeof body.farmContext === "string" &&
+      body.farmContext.trim()
         ? body.farmContext
         : "{}"
 
     const modelMessages =
-      await convertToModelMessages(
-        messages
-      )
+      await convertToModelMessages(messages)
 
     const result = streamText({
-      model: google(
-        "gemini-2.5-flash"
-      ),
+      model: google(MODEL_NAME),
 
       system: `${SYSTEM_PROMPT}
 
@@ -236,30 +236,21 @@ export async function POST(
 ${farmContext}`,
 
       messages: modelMessages,
-
       temperature: 0.3,
     })
 
-    return result
-      .toUIMessageStreamResponse({
-        onError: (
-          streamingError: unknown
-        ) => {
-          console.error(
-            "Gemini streaming error:",
-            streamingError
-          )
+    return result.toUIMessageStreamResponse({
+      onError: (streamError: unknown) => {
+        console.error(
+          "Gemini streaming error:",
+          streamError
+        )
 
-          return getErrorMessage(
-            streamingError
-          )
-        },
-      })
+        return getErrorMessage(streamError)
+      },
+    })
   } catch (error) {
-    console.error(
-      "Gemini route error:",
-      error
-    )
+    console.error("Gemini route error:", error)
 
     return createErrorResponse(error)
   }
