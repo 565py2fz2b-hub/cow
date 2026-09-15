@@ -11,9 +11,10 @@ interface DashboardProps {
   cows: Cow[]
   rations: Ration[]
   healthRecords: HealthRecord[]
+  onNavigate?: (page: string, data?: any) => void 
 }
 
-export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
+export function Dashboard({ cows, rations, healthRecords, onNavigate }: DashboardProps) {
   const totalCows = cows.length
   const lactatingCows = cows.filter(c => c.pregnancyStatus !== "dry").length
   const avgMilkProduction = lactatingCows > 0
@@ -186,7 +187,15 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
                           <p className="font-medium text-gray-900">{ration.name}</p>
                           <p className="text-sm text-gray-600">{ration.targetGroup}</p>
                         </div>
-                        <Badge variant={ration.isBalanced ? "default" : "destructive"}>
+                        <Badge 
+                          variant={ration.isBalanced ? "default" : "destructive"}
+                          className={!ration.isBalanced ? "cursor-pointer hover:bg-red-600 transition-colors" : ""}
+                          onClick={() => {
+                            if (!ration.isBalanced && onNavigate) {
+                              onNavigate('ration-formulation', { rationId: ration.id });
+                            }
+                          }}
+                        >
                           {ration.isBalanced ? "Équilibrée" : "À ajuster"}
                         </Badge>
                       </div>
