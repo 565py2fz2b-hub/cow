@@ -8,7 +8,7 @@ import {
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
 
-const MODEL_NAME = "gemini-2.5-flash"
+const MODEL_NAME = "gemini-3.6-flash"
 
 const SYSTEM_PROMPT = `
 أنت اختصاصي تغذية أبقار وطبيب بيطري خبير بمعايير INRA 2018.
@@ -92,14 +92,17 @@ function createErrorResponse(error: unknown): Response {
 
   if (
     normalized.includes("model") &&
-    (normalized.includes("not found") ||
+    (
+      normalized.includes("not found") ||
       normalized.includes("not supported") ||
-      normalized.includes("not available"))
+      normalized.includes("not available") ||
+      normalized.includes("no longer available")
+    )
   ) {
     return Response.json(
       {
         error:
-          "نموذج Gemini المطلوب غير متاح لهذا المفتاح.",
+          "نموذج Gemini المطلوب غير متاح. تحقق من اسم النموذج.",
         details,
       },
       {
@@ -110,7 +113,8 @@ function createErrorResponse(error: unknown): Response {
 
   return Response.json(
     {
-      error: "تعذر الاتصال بـ Gemini حالياً.",
+      error:
+        "تعذر الاتصال بـ Gemini حالياً.",
       details,
     },
     {
@@ -121,7 +125,8 @@ function createErrorResponse(error: unknown): Response {
 
 export async function POST(request: Request) {
   try {
-    const rawBody: unknown = await request.json()
+    const rawBody: unknown =
+      await request.json()
 
     if (
       typeof rawBody !== "object" ||
@@ -139,7 +144,8 @@ export async function POST(request: Request) {
       )
     }
 
-    const body = rawBody as ChatRequestBody
+    const body =
+      rawBody as ChatRequestBody
 
     const apiKey =
       typeof body.apiKey === "string"
@@ -158,27 +164,26 @@ export async function POST(request: Request) {
       )
     }
 
-    const google = createGoogleGenerativeAI({
-      apiKey,
-    })
+    const google =
+      createGoogleGenerativeAI({
+        apiKey,
+      })
 
-    /*
-     * يستخدمه زر "تأكيد المفتاح".
-     * generateText أنسب هنا من streamText لأن الاختبار
-     * يحتاج نتيجة مكتملة وليس تدفق محادثة.
-     */
     if (body.validateOnly === true) {
       try {
-        const validationResult = await generateText({
-          model: google(MODEL_NAME),
-          prompt:
-            "Return only the word OK to confirm that the API connection works.",
-          temperature: 0,
-        })
+        const validationResult =
+          await generateText({
+            model: google(MODEL_NAME),
+            prompt:
+              "Return only the word OK.",
+          })
 
-        if (!validationResult.text.trim()) {
+        if (
+          !validationResult.text ||
+          !validationResult.text.trim()
+        ) {
           throw new Error(
-            "Gemini accepted the request but returned an empty response."
+            "Gemini returned an empty response."
           )
         }
 
@@ -198,13 +203,16 @@ export async function POST(request: Request) {
           validationError
         )
 
-        return createErrorResponse(validationError)
+        return createErrorResponse(
+          validationError
+        )
       }
     }
 
-    const messages = Array.isArray(body.messages)
-      ? body.messages
-      : []
+    const messages =
+      Array.isArray(body.messages)
+        ? body.messages
+        : []
 
     if (messages.length === 0) {
       return Response.json(
@@ -225,7 +233,9 @@ export async function POST(request: Request) {
         : "{}"
 
     const modelMessages =
-      await convertToModelMessages(messages)
+      await convertToModelMessages(
+        messages
+      )
 
     const result = streamText({
       model: google(MODEL_NAME),
@@ -236,21 +246,28 @@ export async function POST(request: Request) {
 ${farmContext}`,
 
       messages: modelMessages,
-      temperature: 0.3,
     })
 
-    return result.toUIMessageStreamResponse({
-      onError: (streamError: unknown) => {
-        console.error(
-          "Gemini streaming error:",
-          streamError
-        )
+    return result
+      .toUIMessageStreamResponse({
+        onError: (
+          streamError: unknown
+        ) => {
+          console.error(
+            "Gemini streaming error:",
+            streamError
+          )
 
-        return getErrorMessage(streamError)
-      },
-    })
+          return getErrorMessage(
+            streamError
+          )
+        },
+      })
   } catch (error) {
-    console.error("Gemini route error:", error)
+    console.error(
+      "Gemini route error:",
+      error
+    )
 
     return createErrorResponse(error)
   }
