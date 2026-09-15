@@ -1,6 +1,5 @@
 import { createGoogleGenerativeAI } from "@ai-sdk/google"
 import {
-  convertToModelMessages,
   generateText,
   streamText,
 } from "ai"
@@ -11,11 +10,11 @@ export const dynamic = "force-dynamic"
 const MODEL_NAME = "gemini-3.6-flash"
 
 const SYSTEM_PROMPT = `
-أنت مساعد متخصص في تغذية الأبقار.
+أنت مساعد متخصص في تغذية الأبقار وصحة القطيع وفق معايير.
 
 التعليمات:
 - أجب بالعربية أو الفرنسية حسب لغة المستخدم.
-- أجب مباشرة عن آخر سؤال أرسله المستخدم.
+- أجب مباشرة عن السؤال الذي أرسله المستخدم.
 - لا تحلل بيانات المزرعة تلقائياً عند التحية.
 - إذا كانت الرسالة مجرد تحية، فرد بتحية قصيرة فقط.
 - استخدم بيانات المزرعة عندما يطلب المستخدم تحليلاً أو توصية.
@@ -34,13 +33,19 @@ type ChatRequestBody = {
   validateOnly?: unknown
 }
 
-type IncomingMessage = {
-  id?: unknown
+type MessagePart = {
+  type?: unknown
+  text?: unknown
+}
+
+type ChatMessage = {
   role?: unknown
   parts?: unknown
 }
 
-function getErrorMessage(error: unknown): string {
+function getErrorMessage(
+  error: unknown
+): string {
   if (error instanceof Error) {
     return error.message
   }
@@ -56,9 +61,14 @@ function getErrorMessage(error: unknown): string {
   }
 }
 
-function createErrorResponse(error: unknown): Response {
-  const details = getErrorMessage(error)
-  const normalized = details.toLowerCase()
+function createErrorResponse(
+  error: unknown
+): Response {
+  const details =
+    getErrorMessage(error)
+
+  const normalized =
+    details.toLowerCase()
 
   if (
     normalized.includes("api key") ||
@@ -91,7 +101,7 @@ function createErrorResponse(error: unknown): Response {
     return Response.json(
       {
         error:
-          "تم تجاوز الحصة المجانية أو عدد الطلبات المسموح بها. انتظر قليلاً ثم حاول مجدداً.",
+          "تم تجاوز حصة Gemini أو عدد الطلبات المسموح بها. انتظر قليلاً ثم حاول مجدداً.",
         details,
       },
       {
@@ -150,31 +160,78 @@ function createErrorResponse(error: unknown): Response {
   )
 }
 
-function getLastUserMessage(
+function extractTextFromParts(
+  parts: unknown
+): string {
+  if (!Array.isArray(parts)) {
+    return ""
+  }
+
+  return parts
+    .map((part: unknown) => {
+      if (
+        typeof part !== "object" ||
+        part === null ||
+        Array.isArray(part)
+      ) {
+        return ""
+      }
+
+      const typedPart =
+        part as MessagePart
+
+      if (
+        typedPart.type === "text" &&
+        typeof typedPart.text === "string"
+      ) {
+        return typedPart.text
+      }
+
+      return ""
+    })
+    .join("")
+    .trim()
+}
+
+function getLastUserText(
   messages: unknown[]
-): IncomingMessage | null {
+): string {
   for (
     let index = messages.length - 1;
     index >= 0;
     index--
   ) {
-    const message = messages[index]
+    const message =
+      messages[index]
 
     if (
-      typeof message === "object" &&
-      message !== null &&
-      !Array.isArray(message)
+      typeof message !== "object" ||
+      message === null ||
+      Array.isArray(message)
     ) {
-      const typedMessage =
-        message as IncomingMessage
+      continue
+    }
 
-      if (typedMessage.role === "user") {
-        return typedMessage
-      }
+    const typedMessage =
+      message as ChatMessage
+
+    if (
+      typedMessage.role !== "user"
+    ) {
+      continue
+    }
+
+    const text =
+      extractTextFromParts(
+        typedMessage.parts
+      )
+
+    if (text) {
+      return text
     }
   }
 
-  return null
+  return ""
 }
 
 export async function POST(
@@ -225,15 +282,13 @@ export async function POST(
         apiKey,
       })
 
-    /*
-     * اختبار المفتاح عند الضغط
-     * على زر "تأكيد المفتاح".
-     */
     if (body.validateOnly === true) {
       try {
         const validationResult =
           await generateText({
-            model: google(MODEL_NAME),
+            model:
+              google(MODEL_NAME),
+
             prompt:
               "Return only the word OK.",
           })
@@ -257,7 +312,9 @@ export async function POST(
             status: 200,
           }
         )
-      } catch (validationError) {
+      } catch (
+        validationError
+      ) {
         console.error(
           "Gemini key validation error:",
           validationError
@@ -269,12 +326,12 @@ export async function POST(
       }
     }
 
-    const incomingMessages =
+    const messages =
       Array.isArray(body.messages)
         ? body.messages
         : []
 
-    if (incomingMessages.length === 0) {
+    if (messages.length === 0) {
       return Response.json(
         {
           error:
@@ -286,21 +343,14 @@ export async function POST(
       )
     }
 
-    /*
-     * نرسل آخر رسالة للمستخدم فقط.
-     * هذا يمنع تراكم الردود الطويلة
-     * وتعطل الطلبات التالية.
-     */
-    const lastUserMessage =
-      getLastUserMessage(
-        incomingMessages
-      )
+    const latestUserText =
+      getLastUserText(messages)
 
-    if (!lastUserMessage) {
+    if (!latestUserText) {
       return Response.json(
         {
           error:
-            "لم يتم العثور على رسالة مستخدم صالحة.",
+            "لم يتم العثور على نص صالح في آخر رسالة للمستخدم.",
         },
         {
           status: 400,
@@ -309,27 +359,26 @@ export async function POST(
     }
 
     const farmContext =
-      typeof body.farmContext === "string" &&
+      typeof body.farmContext ===
+        "string" &&
       body.farmContext.trim()
         ? body.farmContext
         : "{}"
 
-    const modelMessages =
-      await convertToModelMessages([
-        lastUserMessage,
-      ])
-
     const result = streamText({
-      model: google(MODEL_NAME),
+      model:
+        google(MODEL_NAME),
 
       system: `${SYSTEM_PROMPT}
 
 بيانات المزرعة الحالية بصيغة JSON:
 ${farmContext}`,
 
-      messages: modelMessages,
+      prompt: latestUserText,
 
-      onError: (generationError) => {
+      onError: (
+        generationError
+      ) => {
         console.error(
           "Gemini generation error:",
           generationError
@@ -337,26 +386,29 @@ ${farmContext}`,
       },
     })
 
-    return result.toUIMessageStreamResponse({
-      onError: (
-        streamError: unknown
-      ) => {
-        console.error(
-          "Gemini streaming error:",
-          streamError
-        )
+    return result
+      .toUIMessageStreamResponse({
+        onError: (
+          streamError: unknown
+        ) => {
+          console.error(
+            "Gemini streaming error:",
+            streamError
+          )
 
-        return getErrorMessage(
-          streamError
-        )
-      },
-    })
+          return getErrorMessage(
+            streamError
+          )
+        },
+      })
   } catch (error) {
     console.error(
       "Gemini route error:",
       error
     )
 
-    return createErrorResponse(error)
+    return createErrorResponse(
+      error
+    )
   }
 }
