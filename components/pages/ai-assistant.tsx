@@ -28,9 +28,14 @@ import {
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 
+import { ProposedRationCard } from "@/components/ai/proposed-ration-card"
+import { useToast } from "@/hooks/use-toast"
+
 import type {
   Cow,
   FeedIngredient,
+  ProductionGroup,
+  ProposedRation,
   Ration,
 } from "@/types"
 
@@ -45,6 +50,9 @@ interface AIAssistantProps {
   cows: Cow[]
   rations: Ration[]
   feedLibrary: FeedIngredient[]
+  setRations?: React.Dispatch<React.SetStateAction<Ration[]>>
+  groups?: ProductionGroup[]
+  onNavigateToRations?: () => void
 }
 
 interface HerdAnalysis {
@@ -68,7 +76,12 @@ export function AIAssistant({
   cows,
   rations,
   feedLibrary,
+  setRations,
+  groups = [],
+  onNavigateToRations,
 }: AIAssistantProps) {
+  const { toast } = useToast()
+  const [savedRationIds, setSavedRationIds] = useState<Set<string>>(new Set())
   const [input, setInput] = useState("")
   const [geminiApiKey, setGeminiApiKey] =
     useState("")
@@ -351,21 +364,149 @@ export function AIAssistant({
     }
   }
 
-  const getMessageText = (
-    message:
-      (typeof messages)[number]
-  ) =>
-    message.parts
-      .filter(
-        (part) =>
-          part.type === "text"
-      )
-      .map((part) =>
-        part.type === "text"
-          ? part.text
-          : ""
-      )
+  const getCleanMessageText = (
+    message: (typeof messages)[number]
+  ) => {
+    const raw = message.parts
+      .filter((part) => part.type === "text")
+      .map((part) => (part.type === "text" ? part.text : ""))
       .join("")
+
+    return raw.replace(/<RATION_ACTION>[\s\S]*?<\/RATION_ACTION>/g, "").trim()
+  }
+
+  const extractProposedRation = (
+    message: (typeof messages)[number]
+  ): ProposedRation | null => {
+    if (!message || message.role !== "assistant" || !Array.isArray(message.parts)) {
+      return null
+    }
+
+    // 1. Tool Call part detection (Vercel AI SDK Tool Calling)
+    for (const part of message.parts as any[]) {
+      if (
+        part.type === "tool-proposeRation" ||
+        (part.type === "dynamic-tool" && part.toolName === "proposeRation") ||
+        (typeof part.type === "string" && part.type.includes("proposeRation"))
+      ) {
+        const input = part.input || part.output?.proposal
+        if (input && typeof input === "object" && Array.isArray(input.components)) {
+          return {
+            id: part.toolCallId || `prop-${message.id}`,
+            action: input.action || "create_ration",
+            rationId: input.rationId,
+            name: input.name || "عليقة مقترحة",
+            targetGroup: input.targetGroup || "default",
+            targetType: input.targetType,
+            headCount: input.headCount,
+            components: input.components,
+            nutritionalSummary: input.nutritionalSummary,
+            warnings: Array.isArray(input.warnings) ? input.warnings : [],
+            recommendations: Array.isArray(input.recommendations) ? input.recommendations : [],
+            reasoning: input.reasoning,
+            canSave: false,
+          }
+        }
+      }
+
+      if (part.type === "tool-invocation" && part.toolInvocation?.toolName === "proposeRation") {
+        const input = part.toolInvocation.args || part.toolInvocation.result?.proposal
+        if (input && typeof input === "object" && Array.isArray(input.components)) {
+          return {
+            id: part.toolInvocation.toolCallId || `prop-${message.id}`,
+            action: input.action || "create_ration",
+            rationId: input.rationId,
+            name: input.name || "عليقة مقترحة",
+            targetGroup: input.targetGroup || "default",
+            targetType: input.targetType,
+            headCount: input.headCount,
+            components: input.components,
+            nutritionalSummary: input.nutritionalSummary,
+            warnings: Array.isArray(input.warnings) ? input.warnings : [],
+            recommendations: Array.isArray(input.recommendations) ? input.recommendations : [],
+            reasoning: input.reasoning,
+            canSave: false,
+          }
+        }
+      }
+    }
+
+    // 2. Fallback <RATION_ACTION> tag detection
+    for (const part of message.parts as any[]) {
+      if (part.type === "text" && typeof part.text === "string") {
+        const match = part.text.match(/<RATION_ACTION>([\s\S]*?)<\/RATION_ACTION>/)
+        if (match && match[1]) {
+          try {
+            const parsed = JSON.parse(match[1].trim())
+            if (parsed && Array.isArray(parsed.components)) {
+              return {
+                id: `tag-${message.id}`,
+                action: parsed.action || "create_ration",
+                rationId: parsed.rationId,
+                name: parsed.name || "عليقة مقترحة",
+                targetGroup: parsed.targetGroup || "default",
+                components: parsed.components,
+                warnings: Array.isArray(parsed.warnings) ? parsed.warnings : [],
+                recommendations: Array.isArray(parsed.recommendations) ? parsed.recommendations : [],
+                canSave: false,
+              }
+            }
+          } catch {
+            // ignore
+          }
+        }
+      }
+    }
+
+    return null
+  }
+
+  const handleSaveRation = (newRation: Ration) => {
+    try {
+      let currentSaved: Ration[] = []
+      try {
+        const stored = window.localStorage.getItem("rations")
+        if (stored) {
+          currentSaved = JSON.parse(stored)
+        }
+      } catch {
+        currentSaved = rations || []
+      }
+
+      const existsIndex = currentSaved.findIndex((r) => r.id === newRation.id)
+      let updatedRations: Ration[]
+      if (existsIndex >= 0) {
+        updatedRations = currentSaved.map((r) => (r.id === newRation.id ? newRation : r))
+      } else {
+        updatedRations = [...currentSaved, newRation]
+      }
+
+      // CRITICAL DIRECTIVE (Herd Protection): ONLY saved upon explicit human approval
+      window.localStorage.setItem("rations", JSON.stringify(updatedRations))
+
+      if (setRations) {
+        setRations(updatedRations)
+      }
+
+      window.dispatchEvent(new Event("storage"))
+
+      setSavedRationIds((prev) => new Set([...prev, newRation.id]))
+
+      toast({
+        title: "تم حفظ العليقة بنجاح / Ration enregistrée",
+        description: `تمت مراجعة واعتماد العليقة "${newRation.name}" وتخزينها رسميًا في سجل العلائق.`,
+        type: "success",
+      })
+    } catch (err) {
+      console.error("Save ration error:", err)
+      toast({
+        title: "خطأ أثناء الحفظ",
+        description:
+          err instanceof Error ? err.message : "فشل تخزين العليقة في localStorage.",
+        type: "error",
+      })
+    }
+  }
 
   const displayedError =
     localError ||
@@ -602,11 +743,22 @@ export function AIAssistant({
             {messages.map(
               (message) => {
                 const text =
-                  getMessageText(
+                  getCleanMessageText(
                     message
                   )
 
-                if (!text) {
+                const proposedRation =
+                  message.role ===
+                  "assistant"
+                    ? extractProposedRation(
+                        message
+                      )
+                    : null
+
+                if (
+                  !text &&
+                  !proposedRation
+                ) {
                   return null
                 }
 
@@ -617,39 +769,61 @@ export function AIAssistant({
                 return (
                   <div
                     key={message.id}
-                    className={`flex gap-3 ${
-                      isUser
-                        ? "justify-end"
-                        : "justify-start"
-                    }`}
+                    className="space-y-3"
                   >
-                    {!isUser && (
-                      <Brain className="h-7 w-7 shrink-0 rounded-full bg-purple-100 p-1.5 text-purple-600" />
-                    )}
-
-                    <div
-                      className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 ${
-                        isUser
-                          ? "bg-purple-600 text-white"
-                          : "bg-gray-100 text-gray-800"
-                      }`}
-                    >
-                      <div className="mb-1 flex items-center gap-2 text-xs opacity-70">
-                        {isUser ? (
-                          <UserRound className="h-3.5 w-3.5" />
-                        ) : (
-                          <Sparkles className="h-3.5 w-3.5" />
+                    {text && (
+                      <div
+                        className={`flex gap-3 ${
+                          isUser
+                            ? "justify-end"
+                            : "justify-start"
+                        }`}
+                      >
+                        {!isUser && (
+                          <Brain className="h-7 w-7 shrink-0 rounded-full bg-purple-100 p-1.5 text-purple-600" />
                         )}
 
-                        <span>
-                          {isUser
-                            ? "أنت"
-                            : "مساعد INRA"}
-                        </span>
-                      </div>
+                        <div
+                          className={`max-w-[85%] whitespace-pre-wrap rounded-2xl px-4 py-3 ${
+                            isUser
+                              ? "bg-purple-600 text-white"
+                              : "bg-gray-100 text-gray-800"
+                          }`}
+                        >
+                          <div className="mb-1 flex items-center gap-2 text-xs opacity-70">
+                            {isUser ? (
+                              <UserRound className="h-3.5 w-3.5" />
+                            ) : (
+                              <Sparkles className="h-3.5 w-3.5" />
+                            )}
 
-                      {text}
-                    </div>
+                            <span>
+                              {isUser
+                                ? "أنت"
+                                : "مساعد INRA"}
+                            </span>
+                          </div>
+
+                          {text}
+                        </div>
+                      </div>
+                    )}
+
+                    {!isUser && proposedRation && (
+                      <div className="mr-0 sm:mr-10">
+                        <ProposedRationCard
+                          proposal={proposedRation}
+                          feedLibrary={feedLibrary}
+                          cows={cows}
+                          groups={groups}
+                          onSaveRation={handleSaveRation}
+                          isSaved={savedRationIds.has(
+                            proposedRation.rationId || proposedRation.id || ""
+                          )}
+                          onNavigateToRations={onNavigateToRations}
+                        />
+                      </div>
+                    )}
                   </div>
                 )
               }
