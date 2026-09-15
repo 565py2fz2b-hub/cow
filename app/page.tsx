@@ -32,7 +32,14 @@ export default function Home() {
   const renderPage = () => {
     switch (currentPage) {
       case "dashboard":
-        return <Dashboard cows={cows} rations={rations} healthRecords={healthRecords} />
+        return (
+          <Dashboard 
+            cows={cows} 
+            rations={rations} 
+            healthRecords={healthRecords} 
+            onNavigate={(page) => setCurrentPage(page)} 
+          />
+        )
       case "herd":
         return <HerdManagement cows={cows} setCows={setCows} groups={productionGroups} />
       case "groups":
@@ -81,7 +88,14 @@ export default function Home() {
       case "guide":
         return <Guide />
       default:
-        return <Dashboard cows={cows} rations={rations} healthRecords={healthRecords} />
+        return (
+          <Dashboard 
+            cows={cows} 
+            rations={rations} 
+            healthRecords={healthRecords} 
+            onNavigate={(page) => setCurrentPage(page)} 
+          />
+        )
     }
   }
 
