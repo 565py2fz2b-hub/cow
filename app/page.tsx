@@ -66,7 +66,7 @@ export default function Home() {
       case "health":
         return <HealthTracking healthRecords={healthRecords} setHealthRecords={setHealthRecords} cows={cows} />
       case "ai":
-        return <AIAssistant cows={cows} rations={rations} feedLibrary={feedLibrary} />
+        return <AIAssistant cows={cows} rations={rations} setRations={setRations} feedLibrary={feedLibrary} />
       case "reports":
         return <Reports />
       case "guide":

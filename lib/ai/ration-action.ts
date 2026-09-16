@@ -1,0 +1,258 @@
+// ==========================================
+// تحليل اقتراحات العليقة القادمة من رد Gemini
+// الرد النصي قد يحتوي كتلة <RATION_ACTION>{...}</RATION_ACTION>
+// هذا الملف يفصل النص المعروض للمستخدم عن بيانات الاقتراح، ويتحقق من صحتها
+// مهم: هذا الملف لا يحفظ أي شيء ولا يتصل بأي API - هو تحليل نصي بحت
+// ==========================================
+
+export type RationActionType =
+  | "create_ration"
+  | "update_ration"
+  | "delete_ration"
+
+export interface RationActionComponent {
+  ingredientId: string
+  quantity: number
+}
+
+export interface RationActionProposal {
+  action: RationActionType
+  canSave: boolean
+  name: string
+  targetGroup: string
+  rationId?: string
+  components: RationActionComponent[]
+  warnings: string[]
+  recommendations: string[]
+}
+
+export interface ExtractedRationMessage {
+  displayText: string
+  proposal: RationActionProposal | null
+  parseError: string | null
+}
+
+const RATION_ACTION_OPEN_TAG = "<RATION_ACTION>"
+const RATION_ACTION_REGEX =
+  /<RATION_ACTION>([\s\S]*?)<\/RATION_ACTION>/
+
+function isRecord(
+  value: unknown
+): value is Record<string, unknown> {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  )
+}
+
+function toCleanString(
+  value: unknown
+): string {
+  return typeof value === "string"
+    ? value.trim()
+    : ""
+}
+
+function toStringArray(
+  value: unknown
+): string[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  return value.filter(
+    (item): item is string =>
+      typeof item === "string" &&
+      item.trim().length > 0
+  )
+}
+
+function normalizeComponents(
+  value: unknown
+): RationActionComponent[] {
+  if (!Array.isArray(value)) {
+    return []
+  }
+
+  const result: RationActionComponent[] = []
+
+  for (const item of value) {
+    if (!isRecord(item)) {
+      continue
+    }
+
+    const ingredientId = toCleanString(
+      item.ingredientId
+    )
+
+    const quantity = item.quantity
+
+    if (
+      !ingredientId ||
+      typeof quantity !== "number" ||
+      !Number.isFinite(quantity) ||
+      quantity <= 0
+    ) {
+      continue
+    }
+
+    result.push({
+      ingredientId,
+      quantity,
+    })
+  }
+
+  return result
+}
+
+function normalizeRationAction(
+  value: unknown
+): RationActionProposal | null {
+  if (!isRecord(value)) {
+    return null
+  }
+
+  const validActions: RationActionType[] = [
+    "create_ration",
+    "update_ration",
+    "delete_ration",
+  ]
+
+  const action = validActions.includes(
+    value.action as RationActionType
+  )
+    ? (value.action as RationActionType)
+    : "create_ration"
+
+  const name = toCleanString(value.name)
+  const targetGroup = toCleanString(
+    value.targetGroup
+  )
+  const rationId =
+    toCleanString(value.rationId) || undefined
+
+  const components = normalizeComponents(
+    value.components
+  )
+
+  const warnings = toStringArray(
+    value.warnings
+  )
+
+  const recommendations = toStringArray(
+    value.recommendations
+  )
+
+  // اقتراح الحذف لا يحتاج مكونات، لكنه يحتاج وسيلة لتحديد العليقة المستهدفة
+  if (action === "delete_ration") {
+    if (!rationId && !name && !targetGroup) {
+      return null
+    }
+  } else {
+    // الإنشاء أو التعديل يحتاجان اسم، هدف، ومكون واحد صالح على الأقل
+    if (!name || !targetGroup) {
+      return null
+    }
+  }
+
+  const declaredCanSave = value.canSave === true
+
+  // canSave الفعلي: نصدّق تصريح Gemini، لكن نمنعه لو البيانات فعلياً ناقصة
+  // (هذا لا يحفظ أي شيء بحد ذاته - فقط يتحكم بتفعيل زر "مراجعة وحفظ")
+  const canSave =
+    declaredCanSave &&
+    (action === "delete_ration" ||
+      components.length > 0)
+
+  return {
+    action,
+    canSave,
+    name,
+    targetGroup,
+    rationId,
+    components,
+    warnings,
+    recommendations,
+  }
+}
+
+// يفصل نص الرسالة القابل للعرض عن كتلة RATION_ACTION (إن وجدت) ويحلّلها
+// لا يحفظ أي شيء - النتيجة تُعرض فقط، والحفظ الفعلي يتطلب إجراء منفصل من المستخدم
+export function extractRationAction(
+  rawText: string
+): ExtractedRationMessage {
+  if (
+    !rawText ||
+    !rawText.includes(RATION_ACTION_OPEN_TAG)
+  ) {
+    return {
+      displayText: rawText,
+      proposal: null,
+      parseError: null,
+    }
+  }
+
+  const displayText = rawText
+    .replace(RATION_ACTION_REGEX, "")
+    .trim()
+
+  const match = rawText.match(
+    RATION_ACTION_REGEX
+  )
+
+  if (!match || !match[1]) {
+    return {
+      displayText,
+      proposal: null,
+      parseError:
+        "تعذرت قراءة اقتراح العليقة من رد المساعد.",
+    }
+  }
+
+  try {
+    const parsed: unknown = JSON.parse(
+      match[1].trim()
+    )
+
+    const proposal = normalizeRationAction(
+      parsed
+    )
+
+    if (!proposal) {
+      return {
+        displayText,
+        proposal: null,
+        parseError:
+          "اقتراح العليقة غير مكتمل البيانات (اسم، هدف، أو مكونات ناقصة).",
+      }
+    }
+
+    return {
+      displayText,
+      proposal,
+      parseError: null,
+    }
+  } catch {
+    return {
+      displayText,
+      proposal: null,
+      parseError:
+        "تعذر تحليل اقتراح العليقة (صيغة غير صحيحة).",
+    }
+  }
+}
+
+export function getRationActionLabel(
+  action: RationActionType
+): string {
+  if (action === "update_ration") {
+    return "تعديل عليقة"
+  }
+
+  if (action === "delete_ration") {
+    return "حذف عليقة"
+  }
+
+  return "إنشاء عليقة"
+}
