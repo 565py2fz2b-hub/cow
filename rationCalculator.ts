@@ -93,14 +93,27 @@ export function calculateRation({
   const DERm = requirements.BesUF / requirements.CI
   const DEF = forage.UF / forage.VE
 
-  // Step 2: QIc1 = ((BesUF + E) - (CI * DEF)) / (UF_C1 - (Sg * VE_C1 * DEF)).
-  let QIc1 =
-    ((requirements.BesUF + E) - requirements.CI * DEF)
-    / (energyConcentrate.UF - Sg * energyConcentrate.VE * DEF)
+  let QIf = 0
+  let QIc1 = 0
 
-  // Step 2: QIf = (CI - (QIc1 * Sg * VE_C1)) / VE_F.
-  const QIf =
-    (requirements.CI - QIc1 * Sg * energyConcentrate.VE) / forage.VE
+  if (DEF >= DERm) {
+    // Step 2: Forage alone covers energy needs; QIf = BesUF / UF_F and QIc1 = 0.
+    QIf = requirements.BesUF / forage.UF
+    QIc1 = 0
+  } else {
+    // Step 2: QIc1 = ((BesUF + E) - (CI * DEF)) / (UF_C1 - (Sg * VE_C1 * DEF)).
+    QIc1 =
+      ((requirements.BesUF + E) - requirements.CI * DEF)
+      / (energyConcentrate.UF - Sg * energyConcentrate.VE * DEF)
+
+    // Step 2: QIf = (CI - (QIc1 * Sg * VE_C1)) / VE_F.
+    QIf =
+      (requirements.CI - QIc1 * Sg * energyConcentrate.VE) / forage.VE
+  }
+
+  // Step 2: Prevent negative quantities from edge-case mathematical imbalance.
+  QIc1 = Math.max(0, QIc1)
+  QIf = Math.max(0, QIf)
 
   // Step 3: Initial Apports PDIE = (QIf * PDIE_F) + (QIc1 * PDIE_C1).
   const initialApportsPDIE =
