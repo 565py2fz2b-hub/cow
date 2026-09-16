@@ -183,7 +183,29 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
           [energyConcentrate.id, calculated.QIc1],
           [proteinConcentrate.id, calculated.QIc2],
         ])
-        const updatedRation = calculationComponents
+
+        const deficitCa = Math.max(0, aggregateNeeds.minerals.calcium - calculated.totalApportsCa_abs)
+        const deficitP = Math.max(0, aggregateNeeds.minerals.phosphorus - calculated.totalApportsP_abs)
+        const mineralFeed = feedLibrary.find((feed) => feed.type === "mineral" || feed.type === "supplement")
+        let componentsToUpdate = calculationComponents
+
+        if (mineralFeed && (deficitCa > 0 || deficitP > 0)) {
+          const safeCa = mineralFeed.calcium || 1
+          const safeP = mineralFeed.phosphorus || 1
+          const doseCa = deficitCa / safeCa
+          const doseP = deficitP / safeP
+          const mineralQuantity = Math.max(doseCa, doseP)
+          quantities.set(mineralFeed.id, mineralQuantity)
+
+          if (!componentsToUpdate.some((component) => component.ingredientId === mineralFeed.id)) {
+            componentsToUpdate = [
+              ...componentsToUpdate,
+              { ingredientId: mineralFeed.id, quantity: 0 },
+            ]
+          }
+        }
+
+        const updatedRation = componentsToUpdate
           .map((component) => {
             const calculatedQuantity = quantities.get(component.ingredientId)
             if (calculatedQuantity === undefined) return component
