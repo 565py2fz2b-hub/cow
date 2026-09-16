@@ -132,7 +132,21 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
       setAnalyzing(true)
 
       try {
-        const currentIngredients = currentRation
+        const availableFeeds = feedLibrary.filter((feed) => feed.availability > 0)
+        const autoForage = availableFeeds.find((feed) => feed.type === "forage")
+        const availableConcentrates = availableFeeds.filter((feed) => feed.type === "concentrate")
+        const autoEnergyConcentrate = [...availableConcentrates]
+          .sort((left, right) => left.digestibleProtein - right.digestibleProtein)[0]
+        const autoProteinConcentrate = [...availableConcentrates]
+          .filter((feed) => feed.id !== autoEnergyConcentrate?.id)
+          .sort((left, right) => right.digestibleProtein - left.digestibleProtein)[0]
+        const calculationComponents = currentRation.length > 0
+          ? currentRation
+          : [autoForage, autoEnergyConcentrate, autoProteinConcentrate]
+              .filter((feed): feed is FeedIngredient => Boolean(feed))
+              .map((feed) => ({ ingredientId: feed.id, quantity: 0 }))
+
+        const currentIngredients = calculationComponents
           .map((component) => feedLibrary.find((feed) => feed.id === component.ingredientId))
           .filter((feed): feed is FeedIngredient => Boolean(feed))
         const forage = currentIngredients.find((feed) => feed.type === "forage")
@@ -169,7 +183,7 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
           [energyConcentrate.id, calculated.QIc1],
           [proteinConcentrate.id, calculated.QIc2],
         ])
-        const updatedRation = currentRation
+        const updatedRation = calculationComponents
           .map((component) => {
             const calculatedQuantity = quantities.get(component.ingredientId)
             if (calculatedQuantity === undefined) return component

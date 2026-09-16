@@ -126,6 +126,9 @@ export function calculateRation({
       QIc2 =
         (requirements.BesPDI - initialApportsPDIE)
         / (proteinConcentrate.PDIE - Sg * forage.PDIE)
+
+      // Step 3: Reduce QIf for substitution: 1 kg of C2 replaces Sg kg of forage.
+      QIf = Math.max(0, QIf - QIc2 * Sg)
     } else {
       // Step 3: INRA rule when QIc1 != 0: QIc2 = (BesPDI - Initial Apports PDIE) / (PDIE_C2 - PDIE_C1).
       QIc2 =
