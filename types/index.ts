@@ -237,3 +237,40 @@ export interface CalfGrowthAnalysis {
   }>
   recommendations: string[]
 }
+
+// ==========================================
+// مساعد الذكاء الاصطناعي ومقترحات العليقة / AI Ration Proposal
+// ==========================================
+
+export interface ProposedRationComponent {
+  ingredientId: string
+  ingredientName?: string
+  quantity: number // kg MS / jour / tête
+}
+
+export interface ProposedRationNutritionalSummary {
+  totalDryMatter?: number
+  totalUFL?: number
+  totalPDI?: number
+  totalNDF?: number
+  totalCalcium?: number
+  totalPhosphorus?: number
+  forageRatio?: number
+  costPerDay?: number
+}
+
+export interface ProposedRation {
+  id?: string
+  action: "create_ration" | "update_ration"
+  rationId?: string
+  name: string
+  targetGroup: string
+  targetType?: "cow" | "group" | "general"
+  headCount?: number
+  components: ProposedRationComponent[]
+  nutritionalSummary?: ProposedRationNutritionalSummary
+  warnings: string[]
+  recommendations: string[]
+  reasoning?: string
+  canSave?: boolean
+}
