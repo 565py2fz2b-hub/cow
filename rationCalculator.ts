@@ -115,19 +115,26 @@ export function calculateRation({
   QIc1 = Math.max(0, QIc1)
   QIf = Math.max(0, QIf)
 
-  // Step 3: Initial Apports PDIE = (QIf * PDIE_F) + (QIc1 * PDIE_C1).
+  // Step 3: Initial Apports PDIE = (QIf * forage.PDIE) + (QIc1 * energyConcentrate.PDIE).
   const initialApportsPDIE =
     QIf * forage.PDIE + QIc1 * energyConcentrate.PDIE
 
   let QIc2 = 0
   if (initialApportsPDIE < requirements.BesPDI) {
-    // Step 3: QIc2 = (BesPDI - Initial Apports PDIE) / (PDIE_C2 - PDIE_C1).
-    QIc2 =
-      (requirements.BesPDI - initialApportsPDIE)
-      / (proteinConcentrate.PDIE - energyConcentrate.PDIE)
+    if (QIc1 === 0) {
+      // Step 3: INRA rule when QIc1 = 0: QIc2 = (BesPDI - Initial Apports PDIE) / (PDIE_C2 - (Sg * PDIE_F)).
+      QIc2 =
+        (requirements.BesPDI - initialApportsPDIE)
+        / (proteinConcentrate.PDIE - Sg * forage.PDIE)
+    } else {
+      // Step 3: INRA rule when QIc1 != 0: QIc2 = (BesPDI - Initial Apports PDIE) / (PDIE_C2 - PDIE_C1).
+      QIc2 =
+        (requirements.BesPDI - initialApportsPDIE)
+        / (proteinConcentrate.PDIE - energyConcentrate.PDIE)
 
-    // Step 3: QIc1 = QIc1 - QIc2.
-    QIc1 = QIc1 - QIc2
+      // Step 3: Prevent negative values if QIc2 > QIc1.
+      QIc1 = Math.max(0, QIc1 - QIc2)
+    }
   }
 
   // Step 4: Total Apports UF, PDIE, and PDIN.
