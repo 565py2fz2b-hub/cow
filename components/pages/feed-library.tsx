@@ -20,6 +20,7 @@ import { DEFAULT_FEED_LIBRARY } from "@/lib/constants"
 import type { FeedIngredient } from "@/types"
 import { generateId, formatDate } from "@/lib/utils"
 import { normalizeFeedName } from "@/lib/formula-templates"
+import { getDefaultSubstitutionRate } from "@/lib/nutrition/three-feed-ration-calculator"
 import { useToast } from "@/hooks/use-toast"
 
 interface FeedLibraryProps {
@@ -437,6 +438,18 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                     <span className="font-bold text-indigo-900">{(feed.fillValue ?? 1.0).toFixed(2)}</span>
                   </div>
 
+                  {feed.type === "forage" && (
+                    <div className="flex items-center justify-between text-xs bg-teal-50 rounded p-2">
+                      <span className="text-teal-700">🔁 معامل الاستبدال (Sg)</span>
+                      <span className="font-bold text-teal-900">
+                        {(
+                          feed.substitutionRate ??
+                          getDefaultSubstitutionRate(feed.nameFr || feed.name)
+                        ).toFixed(2)}
+                      </span>
+                    </div>
+                  )}
+
                   {/* Price & Availability */}
                   <div className="flex justify-between items-center text-sm pt-2 border-t">
                     <div>
@@ -802,6 +815,27 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                     1.0 = دريس متوسط. تبن ~1.4، سيلاج ~0.9، مركزات ~0.8، معادن ~0.02
                   </p>
                 </div>
+                {formData.type === "forage" && (
+                  <div>
+                    <label className="text-sm font-medium block mb-1">
+                      معامل الاستبدال Sg (خشن/مركّز)
+                    </label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={
+                        formData.substitutionRate ??
+                        getDefaultSubstitutionRate(formData.nameFr || formData.name || "")
+                      }
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setFormData({ ...formData, substitutionRate: parseFloat(e.target.value) || 0 })
+                      }
+                    />
+                    <p className="text-xs text-gray-400 mt-1">
+                      قيمة تقريبية قابلة للتعديل - تُستخدم بحاسبة "خشن + مركّزين". دريس ≈0.44، سيلاج عشب ≈0.53، سيلاج ذرة ≈0.70
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 

@@ -7,6 +7,7 @@ import { Dashboard } from "@/components/pages/dashboard"
 import { HerdManagement } from "@/components/pages/herd-management"
 import { FeedLibrary } from "@/components/pages/feed-library"
 import { RationFormulation } from "@/components/ration-formulation"
+import { ThreeFeedCalculator } from "@/components/pages/three-feed-calculator"
 import { DryCowManagement } from "@/components/pages/dry-cow-management"
 import { HealthTracking } from "@/components/pages/health-tracking"
 import { AIAssistant } from "@/components/pages/ai-assistant"
@@ -59,6 +60,13 @@ export default function Home() {
             setFeedLibrary={setFeedLibrary}
             cows={cows}
             groups={productionGroups}
+          />
+        )
+      case "quickcalc":
+        return (
+          <ThreeFeedCalculator
+            cows={cows}
+            feedLibrary={feedLibrary}
           />
         )
       case "drycow":

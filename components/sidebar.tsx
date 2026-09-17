@@ -32,6 +32,7 @@ const menuItems = [
   { id: "calfnutrition", label: "Nutrition des veaux", icon: Wheat },
   { id: "feed", label: "Bibliothèque aliments", icon: Wheat },
   { id: "ration", label: "Formulation rations", icon: Calculator },
+  { id: "quickcalc", label: "Calcul rapide (F+C1+C2)", icon: Calculator },
   { id: "drycow", label: "Gestion du tarissement", icon: Moon },
   { id: "health", label: "Suivi sanitaire", icon: Heart },
   { id: "ai", label: "Assistant IA", icon: Brain },

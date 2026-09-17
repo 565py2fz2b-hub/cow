@@ -7,10 +7,8 @@ import type { Ration } from "@/types"
 import { toast } from "@/hooks/use-toast"
 import { generateId } from "@/lib/utils"
 import { normalizeFeedName, formulaTemplates } from "@/lib/formula-templates"
-import { getAggregateNeeds, validateRation } from "@/lib/calculations"
+import { getAggregateNeeds, optimizeRation, validateRation } from "@/lib/calculations"
 import { isDryCowAnimal, isHeiferAnimal, isLactatingCowAnimal } from "@/lib/calculations"
-import { calculateRation } from "@/rationCalculator"
-import type { FeedValues } from "@/rationCalculator"
 
 export interface RationFormulationHookInput {
   cows: Cow[]
@@ -82,15 +80,6 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
     return [feed.name, feed.nameAr, feed.nameFr].filter(Boolean).some((name) => name!.toLowerCase().includes(normalizedSearchQuery))
   })
 
-  const toRationCalculatorFeed = (feed: FeedIngredient): FeedValues => ({
-    UF: feed.ufl,
-    VE: feed.fillValue ?? 1,
-    PDIE: feed.digestibleProtein,
-    PDIN: feed.digestibleProtein,
-    Ca_abs: feed.calcium,
-    P_abs: feed.phosphorus,
-  })
-
   const handleAutoGenerate =
     () => {
       if (
@@ -131,104 +120,78 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
 
       setAnalyzing(true)
 
-      try {
-        const availableFeeds = feedLibrary.filter((feed) => feed.availability > 0)
-        const autoForage = availableFeeds.find((feed) => feed.type === "forage")
-        const availableConcentrates = availableFeeds.filter((feed) => feed.type === "concentrate")
-        const autoEnergyConcentrate = [...availableConcentrates]
-          .sort((left, right) => left.digestibleProtein - right.digestibleProtein)[0]
-        const autoProteinConcentrate = [...availableConcentrates]
-          .filter((feed) => feed.id !== autoEnergyConcentrate?.id)
-          .sort((left, right) => right.digestibleProtein - left.digestibleProtein)[0]
-        const calculationComponents = currentRation.length > 0
-          ? currentRation
-          : [autoForage, autoEnergyConcentrate, autoProteinConcentrate]
-              .filter((feed): feed is FeedIngredient => Boolean(feed))
-              .map((feed) => ({ ingredientId: feed.id, quantity: 0 }))
+      window.setTimeout(
+        () => {
+          try {
+            const optimized =
+              optimizeRation(
+                activeCows,
+                feedLibrary
+              )
 
-        const currentIngredients = calculationComponents
-          .map((component) => feedLibrary.find((feed) => feed.id === component.ingredientId))
-          .filter((feed): feed is FeedIngredient => Boolean(feed))
-        const forage = currentIngredients.find((feed) => feed.type === "forage")
-        const concentrates = currentIngredients.filter((feed) => feed.type === "concentrate")
-        const energyConcentrate = [...concentrates].sort((left, right) => left.digestibleProtein - right.digestibleProtein)[0]
-        const proteinConcentrate = [...concentrates].sort((left, right) => right.digestibleProtein - left.digestibleProtein)[0]
+            if (
+              optimized.length === 0
+            ) {
+              toast({
+                title:
+                  "❌ تعذر إنشاء العليقة / Échec",
+                description:
+                  "تحقق من توفر الأعلاف وأسعارها وقيمها الغذائية",
+                type: "error",
+              })
 
-        if (!forage || !energyConcentrate || !proteinConcentrate || energyConcentrate.id === proteinConcentrate.id) {
-          toast({
-            title: "أضف علفًا خشنًا ومركزًا للطاقة ومركزًا بروتينيًا / Ajoutez F, C1 et C2",
-            description: "يجب أن تحتوي العليقة الحالية على ثلاثة مكونات قابلة للتصنيف.",
-            type: "error",
-          })
-          return
-        }
-
-        const calculated = calculateRation({
-          requirements: {
-            CI: aggregateNeeds.intakeCapacity,
-            BesUF: aggregateNeeds.energy.total,
-            BesPDI: aggregateNeeds.protein.total,
-            BesCa_abs: aggregateNeeds.minerals.calcium,
-            BesP_abs: aggregateNeeds.minerals.phosphorus,
-            E: 0,
-          },
-          constants: { Sg: 1 },
-          forage: toRationCalculatorFeed(forage),
-          energyConcentrate: toRationCalculatorFeed(energyConcentrate),
-          proteinConcentrate: toRationCalculatorFeed(proteinConcentrate),
-        })
-
-        const quantities = new Map([
-          [forage.id, calculated.QIf],
-          [energyConcentrate.id, calculated.QIc1],
-          [proteinConcentrate.id, calculated.QIc2],
-        ])
-
-        const deficitCa = Math.max(0, aggregateNeeds.minerals.calcium - calculated.totalApportsCa_abs)
-        const deficitP = Math.max(0, aggregateNeeds.minerals.phosphorus - calculated.totalApportsP_abs)
-        const mineralFeed = feedLibrary.find((feed) => feed.type === "mineral" || feed.type === "supplement")
-        let componentsToUpdate = calculationComponents
-
-        if (mineralFeed && (deficitCa > 0 || deficitP > 0)) {
-          const safeCa = mineralFeed.calcium || 1
-          const safeP = mineralFeed.phosphorus || 1
-          const doseCa = deficitCa / safeCa
-          const doseP = deficitP / safeP
-          const mineralQuantity = Math.max(doseCa, doseP)
-          quantities.set(mineralFeed.id, mineralQuantity)
-
-          if (!componentsToUpdate.some((component) => component.ingredientId === mineralFeed.id)) {
-            componentsToUpdate = [
-              ...componentsToUpdate,
-              { ingredientId: mineralFeed.id, quantity: 0 },
-            ]
-          }
-        }
-
-        const updatedRation = componentsToUpdate
-          .map((component) => {
-            const calculatedQuantity = quantities.get(component.ingredientId)
-            if (calculatedQuantity === undefined) return component
-            return {
-              ...component,
-              quantity: Number.isFinite(calculatedQuantity) ? Math.max(0, calculatedQuantity) : 0,
+              return
             }
-          })
-          .filter((component) => component.quantity > 0)
 
-        setCurrentRation(updatedRation)
-        setAnalysisResult(validateRation(activeCows, updatedRation, feedLibrary) as AnalysisResult)
-        toast({
-          title: "✨ تم حساب العليقة / Ration calculée",
-          description: `QIf: ${calculated.QIf.toFixed(2)} كغ، QIc1: ${calculated.QIc1.toFixed(2)} كغ، QIc2: ${calculated.QIc2.toFixed(2)} كغ`,
-          type: "success",
-        })
-      } catch (error) {
-        console.error("Ration calculation error:", error)
-        toast({ title: "❌ خطأ في حساب العليقة / Erreur", type: "error" })
-      } finally {
-        setAnalyzing(false)
-      }
+            setCurrentRation(
+              optimized.map(
+                (component) => ({
+                  ...component,
+                })
+              )
+            )
+
+            const validation =
+              validateRation(
+                activeCows,
+                optimized,
+                feedLibrary
+              )
+
+            setAnalysisResult(
+              validation as AnalysisResult
+            )
+
+            toast({
+              title:
+                "✨ تم إنشاء العليقة / Ration générée",
+
+              description:
+                targetIsHeifer
+                  ? "عليقة مخصصة للعجلات"
+                  : targetIsDryCow
+                    ? "عليقة مخصصة للأبقار الجافة"
+                    : "عليقة مخصصة للأبقار الحلوب",
+
+              type: "success",
+            })
+          } catch (error) {
+            console.error(
+              "Ration generation error:",
+              error
+            )
+
+            toast({
+              title:
+                "❌ خطأ في إنشاء العليقة / Erreur",
+              type: "error",
+            })
+          } finally {
+            setAnalyzing(false)
+          }
+        },
+        250
+      )
     }
 // ========================================
   // تطبيق قالب جاهز
