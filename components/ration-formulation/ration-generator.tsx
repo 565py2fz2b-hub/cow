@@ -9,7 +9,7 @@ import { Input } from "@/components/ui/input"
 import { QuantityUnitInput } from "./quantity-unit-input"
 
 export function RationGenerator(props: any) {
-  const { setGenerationMode, generationMode, handleAutoGenerate, analyzing, targetIsMixed, targetIsLactating, selectedTemplateId, setSelectedTemplateId, formulaTemplates, templateTotalKg, setTemplateTotalKg, handleApplyTemplate, feedLibrary, setShowAddIngredient } = props
+  const { setGenerationMode, generationMode, handleAutoGenerate, analyzing, targetIsMixed, targetIsLactating, selectedTemplateId, setSelectedTemplateId, formulaTemplates, templateTotalKg, setTemplateTotalKg, handleApplyTemplate, feedLibrary, setShowAddIngredient, geminiApiKey, setGeminiApiKey, isGeminiGenerating, handleGenerateWithGemini } = props
 
   return (
     <>
@@ -39,7 +39,24 @@ export function RationGenerator(props: any) {
                         : "text-purple-700 hover:bg-purple-100"
                     }`}
                   >
-                    🤖 إنشاء ذكي
+                    🤖 محلي
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setGenerationMode(
+                        "gemini"
+                      )
+                    }
+                    className={`flex-1 rounded-md py-1.5 text-sm font-medium ${
+                      generationMode ===
+                      "gemini"
+                        ? "bg-purple-600 text-white"
+                        : "text-purple-700 hover:bg-purple-100"
+                    }`}
+                  >
+                    🧠 Gemini
                   </button>
 
                   <button
@@ -78,6 +95,40 @@ export function RationGenerator(props: any) {
                       ? "جاري الإنشاء..."
                       : "إنشاء تلقائي / Générer"}
                   </Button>
+                ) : generationMode === "gemini" ? (
+                  <div className="space-y-3">
+                    <div className="rounded-md border border-amber-200 bg-amber-50 p-2 text-xs text-amber-800">
+                      المفتاح يُستخدم بهذا الطلب فقط ولا يُحفظ بالمتصفح أو أي
+                      مكان آخر. Gemini يقترح كميات بس - العليقة ما تُحفظ إلا
+                      بعد ضغطك على "حفظ العليقة" بالأسفل.
+                    </div>
+
+                    <Input
+                      type="password"
+                      value={geminiApiKey}
+                      onChange={(event) =>
+                        setGeminiApiKey(event.target.value)
+                      }
+                      placeholder="مفتاح Gemini API"
+                      className="bg-white"
+                    />
+
+                    <Button
+                      onClick={handleGenerateWithGemini}
+                      disabled={
+                        isGeminiGenerating ||
+                        targetIsMixed ||
+                        !geminiApiKey?.trim()
+                      }
+                      className="w-full bg-gradient-to-r from-purple-500 to-indigo-600"
+                    >
+                      <Sparkles className="mr-2 h-4 w-4" />
+
+                      {isGeminiGenerating
+                        ? "جاري السؤال عن Gemini..."
+                        : "إنشاء بواسطة Gemini"}
+                    </Button>
+                  </div>
                 ) : (
                   <div className="space-y-3">
                     {!targetIsLactating && (

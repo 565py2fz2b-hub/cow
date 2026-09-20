@@ -173,7 +173,8 @@ export function RationFormulation({
     generationMode, setGenerationMode, selectedTemplateId, setSelectedTemplateId,
     templateTotalKg, setTemplateTotalKg, activeCows, headCount, safeHeadCount,
     targetIsHeifer, targetIsDryCow, targetIsLactating, targetIsMixed, filteredFeeds,
-    handleAutoGenerate, handleApplyTemplate, handleAddIngredient, handleRemoveIngredient,
+    geminiApiKey, setGeminiApiKey, isGeminiGenerating,
+    handleAutoGenerate, handleGenerateWithGemini, handleApplyTemplate, handleAddIngredient, handleRemoveIngredient,
     handleUpdateQuantity, handleChangeTarget, handleSaveRation,
   } = rationState
 
@@ -397,7 +398,7 @@ export function RationFormulation({
           <NutritionNeedsCard {...{ targetIsMixed, aggregateNeeds, headCount, safeHeadCount }} />
 
           {/* إنشاء العليقة */}
-          <RationGenerator {...{ setGenerationMode, generationMode, handleAutoGenerate, analyzing, targetIsMixed, targetIsLactating, selectedTemplateId, setSelectedTemplateId, formulaTemplates, templateTotalKg, setTemplateTotalKg, handleApplyTemplate, feedLibrary, setShowAddIngredient }} />
+          <RationGenerator {...{ setGenerationMode, generationMode, handleAutoGenerate, analyzing, targetIsMixed, targetIsLactating, selectedTemplateId, setSelectedTemplateId, formulaTemplates, templateTotalKg, setTemplateTotalKg, handleApplyTemplate, feedLibrary, setShowAddIngredient, geminiApiKey, setGeminiApiKey, isGeminiGenerating, handleGenerateWithGemini }} />
           {/* العليقة الحالية */}
           <CurrentRation {...{ currentRation, feedLibrary, formatFreshWeight, getComponentUnit, setComponentUnits, handleUpdateQuantity, handleRemoveIngredient }} />
 
