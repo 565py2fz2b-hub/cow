@@ -26,12 +26,23 @@ export const INRA_STANDARDS = {
     FAT_CORRECTION: 0.15, // تصحيح لكل 1% دهن فوق 4%
   },
   
-  ENERGY_PREGNANCY: {
-    // احتياجات الحمل (الشهرين الأخيرين)
-    // Pregnancy needs (last 2 months)
-    // Formula: +1.7 UFL/day for days > 190 of pregnancy
-    // Source: INRA 2018
-    LAST_2_MONTHS: 1.7,
+  // احتياجات الحمل تتغير حسب شهر الحمل (وليس رقماً ثابتاً)
+  // المصدر: INRA 1988، بقرة 600 كغ (الشهر 7: 0.9 | 8: 1.6 | 9: 2.6 UFL)
+  // وهو الجدول نفسه المذكور في المذكرات الجامعية الجزائرية (ENSV 2009)
+  // fromDay = اليوم الذي يبدأ بعده هذا الشهر (الشهر 7 يبدأ بعد اليوم 180)
+  PREGNANCY_STAGES: [
+    { month: 7, fromDay: 180, ufl: 0.9, pdi: 80,  ca: 9,  p: 3 },
+    { month: 8, fromDay: 210, ufl: 1.6, pdi: 130, ca: 16, p: 5 },
+    { month: 9, fromDay: 240, ufl: 2.6, pdi: 200, ca: 25, p: 8 },
+  ],
+
+  // نمو البقرة في الحلب الأول (INRA 1988، بقرة 600 كغ)
+  // أول ولادة قبل 28 شهراً: 0.7 UFL / 55 PDI / 11 Ca / 9 P
+  // أول ولادة بعد 28 شهراً: 0.35 UFL / 25 PDI / 7 Ca / 6 P
+  FIRST_LACTATION_GROWTH: {
+    AGE_LIMIT_MONTHS: 28,
+    YOUNG: { ufl: 0.7,  pdi: 55, ca: 11, p: 9 },
+    OLDER: { ufl: 0.35, pdi: 25, ca: 7,  p: 6 },
   },
   
   ENERGY_GROWTH: {
@@ -68,13 +79,6 @@ export const INRA_STANDARDS = {
     PER_KG_MILK: 48,
   },
   
-  PROTEIN_PREGNANCY: {
-    // احتياجات الحمل (الشهرين الأخيرين)
-    // Formula: +150 g PDI/day for last 2 months
-    // Source: INRA 2018
-    LAST_2_MONTHS: 150,
-  },
-  
   PROTEIN_GROWTH: {
     // احتياجات النمو
     // Formula: PDI_growth = 270 g/kg daily gain
@@ -109,16 +113,16 @@ export const INRA_STANDARDS = {
   
   MINERALS: {
     CALCIUM: {
-      // Formula: Ca = (0.04 × Weight) + (2.5 × Milk Production)
-      // Source: NRC 2001 & INRA 2018
-      MAINTENANCE: 0.04, // غرام/كغ وزن
-      PRODUCTION: 2.5,   // غرام/كغ حليب
+      // INRA 1988: الصيانة 6 غ لكل 100 كغ وزن (36 غ لبقرة 600 كغ)
+      // الإنتاج 4.15 غ لكل كغ حليب (المدى 3.5 - 4.2)
+      MAINTENANCE: 0.06, // غرام/كغ وزن
+      PRODUCTION: 4.15,  // غرام/كغ حليب
       GROWTH: 0.08,      // غرام/كغ وزن للعجلات
     },
     PHOSPHORUS: {
-      // Formula: P = (0.03 × Weight) + (1.5 × Milk Production)
-      MAINTENANCE: 0.03,
-      PRODUCTION: 1.5,
+      // INRA 1988: الصيانة 4.5 غ لكل 100 كغ وزن، الإنتاج 1.75 غ لكل كغ حليب
+      MAINTENANCE: 0.045,
+      PRODUCTION: 1.75,
       GROWTH: 0.06,
     },
     MAGNESIUM: {
@@ -142,19 +146,20 @@ export const INRA_STANDARDS = {
   // ==========================================
   
   INTAKE_CAPACITY: {
-    // معادلة مبسطة لتقدير سعة الاستهلاك من المادة الجافة، مبنية على وزن الجسم
-    // + تعديل حسب إنتاج الحليب وحالة الجسم ومرحلة الحلابة المبكرة
-    // DMI (kg MS/j) ≈ (3% × الوزن) + (0.2 × الحليب) + تصحيح NEC − عقوبة بداية الحلابة
-    // القيم مبنية على نطاقات عملية شائعة لأبقار الحليب (عادة 14-28 كغ MS/يوم)
-    BODY_WEIGHT_FACTOR: 0.03,  // 3% من وزن الجسم كأساس
-    MILK_FACTOR: 0.2,          // كغ MS إضافية لكل لتر حليب
+    // معادلة NRC 2001 للأبقار الحلوب:
+    // DMI = (0.372 × FCM + 0.0968 × PV^0.75) × (1 − e^(−0.192 × (أسابيع الحلابة + 3.67)))
+    // FCM = حليب مصحح على 4% دهن = 0.4 × حليب + 15 × كغ دهن الحليب
+    // (المعادلة القديمة 3% من الوزن + 0.2 × حليب كانت تبالغ بحوالي 20%)
+    NRC_FCM_FACTOR: 0.372,
+    NRC_METABOLIC_WEIGHT_FACTOR: 0.0968,
+    NRC_LACTATION_RATE: 0.192,
+    NRC_LACTATION_OFFSET: 3.67,
     BCS_FACTOR: 0.3,           // معامل حالة الجسم
-    DIM_PENALTY: 0.003,        // عقوبة الأيام الأولى من الحلابة
     MIN_DMI: 8,                // الحد الأدنى الواقعي (كغ MS/يوم)
     MAX_DMI: 28,               // الحد الأقصى الواقعي (كغ MS/يوم)
 
-    // للعجلات (حسب الوزن)
-    HEIFER_FACTOR: 0.025, // 2.5% من وزن الجسم
+    // للعجلات: 2.1% من الوزن (NRC 2001: بين 1.9% و 2.2% حسب الوزن)
+    HEIFER_FACTOR: 0.021,
   },
   
   // ==========================================

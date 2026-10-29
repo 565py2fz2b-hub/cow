@@ -34,13 +34,9 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
   const [ingredientQuantities, setIngredientQuantities] = useState<Record<string, number>>({})
   const [ingredientUnits, setIngredientUnits] = useState<Record<string, "kg" | "g">>({})
   const [componentUnits, setComponentUnits] = useState<Record<string, "kg" | "g">>({})
-  const [generationMode, setGenerationMode] = useState<"ai" | "gemini" | "template">("ai")
+  const [generationMode, setGenerationMode] = useState<"ai" | "template">("ai")
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(formulaTemplates[0]?.id ?? "")
   const [templateTotalKg, setTemplateTotalKg] = useState<number>(formulaTemplates[0]?.totalKg ?? 1000)
-
-  // مفتاح Gemini يبقى بالذاكرة فقط (مو localStorage ومو أي تخزين دائم) - نفس مبدأ صفحة المساعد الذكي
-  const [geminiApiKey, setGeminiApiKey] = useState("")
-  const [isGeminiGenerating, setIsGeminiGenerating] = useState(false)
 
   const activeCows = useMemo(() => {
     if (selectionMode === "group" && selectedGroup) {
@@ -196,126 +192,6 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
         },
         250
       )
-    }
-
-  // ========================================
-  // إنشاء تلقائي بمساعدة Gemini - يقترح كميات بس، ما يحفظ أي شيء
-  // نفس مبدأ الإنشاء التلقائي المحلي: النتيجة تعبّي "العليقة الحالية" فقط،
-  // والحفظ الفعلي يبقى يحتاج ضغطة "حفظ العليقة" المنفصلة كما هي
-  // ========================================
-
-  const handleGenerateWithGemini =
-    async () => {
-      if (activeCows.length === 0) {
-        toast({
-          title: "اختر هدفًا أولًا / Sélectionnez une cible",
-          type: "error",
-        })
-        return
-      }
-
-      if (feedLibrary.length === 0) {
-        toast({
-          title: "مكتبة الأعلاف فارغة / Bibliothèque vide",
-          type: "error",
-        })
-        return
-      }
-
-      if (targetIsMixed) {
-        toast({
-          title: "لا يمكن إنشاء عليقة موحدة لمجموعة مختلطة",
-          description: "افصل العجلات والجافة والحلوب في مجموعات مستقلة أولًا",
-          type: "error",
-        })
-        return
-      }
-
-      const trimmedKey = geminiApiKey.trim()
-
-      if (!trimmedKey) {
-        toast({
-          title: "أدخل مفتاح Gemini أولاً",
-          type: "error",
-        })
-        return
-      }
-
-      setIsGeminiGenerating(true)
-
-      try {
-        const needs = getAggregateNeeds(activeCows)
-
-        const targetDescription =
-          selectionMode === "group" && selectedGroup
-            ? `مجموعة: ${selectedGroup.name} (${activeCows.length} رأس)`
-            : selectedCow
-              ? `بقرة: ${selectedCow.name} (${selectedCow.earTag})`
-              : ""
-
-        const response = await fetch("/api/ration/generate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            apiKey: trimmedKey,
-            feedLibrary,
-            besoinUF: needs.energy.total,
-            besoinPDI: needs.protein.total,
-            capaciteIngestion: needs.intakeCapacity,
-            besoinCalcium: needs.minerals.calcium,
-            besoinPhosphorus: needs.minerals.phosphorus,
-            targetDescription,
-          }),
-        })
-
-        const data = await response.json().catch(() => null)
-
-        if (!response.ok || !data?.success) {
-          const message =
-            typeof data?.error === "string"
-              ? data.error
-              : "تعذر إنشاء العليقة عبر Gemini."
-
-          toast({
-            title: "❌ تعذر الإنشاء بواسطة Gemini",
-            description: message,
-            type: "error",
-          })
-          return
-        }
-
-        const components: RationComponent[] = Array.isArray(data.components)
-          ? data.components
-          : []
-
-        if (components.length === 0) {
-          toast({
-            title: "❌ لم يقترح Gemini أعلافاً صالحة",
-            type: "error",
-          })
-          return
-        }
-
-        setCurrentRation(components)
-
-        const validation = validateRation(activeCows, components, feedLibrary)
-        setAnalysisResult(validation as AnalysisResult)
-
-        toast({
-          title: "✨ اقترح Gemini عليقة / Ration proposée par Gemini",
-          description: "راجع النتيجة أدناه قبل الضغط على حفظ العليقة",
-          type: "success",
-        })
-      } catch (error) {
-        console.error("Gemini ration generation error:", error)
-
-        toast({
-          title: "❌ خطأ بالاتصال بـ Gemini",
-          type: "error",
-        })
-      } finally {
-        setIsGeminiGenerating(false)
-      }
     }
 // ========================================
   // تطبيق قالب جاهز
@@ -936,8 +812,7 @@ const handleRemoveIngredient =
     templateTotalKg, setTemplateTotalKg, activeCows, headCount, safeHeadCount,
     targetIsHeifer, targetIsDryCow, targetIsLactating, targetIsMixed, filteredFeeds,
     cows, groups, feedLibrary, aggregateNeeds,
-    geminiApiKey, setGeminiApiKey, isGeminiGenerating,
-    handleAutoGenerate, handleGenerateWithGemini, handleApplyTemplate, handleAddIngredient, handleRemoveIngredient,
+    handleAutoGenerate, handleApplyTemplate, handleAddIngredient, handleRemoveIngredient,
     handleUpdateQuantity, handleChangeTarget, handleSaveRation,
   }
 }

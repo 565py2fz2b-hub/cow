@@ -4,7 +4,13 @@ import { INRA_STANDARDS, BREED_FACTORS } from "@/data/nutrition"
 
 import { getSafeNumber, getSafeNonNegativeNumber, clampNumber } from "./numeric"
 import { isLactatingCowAnimal } from "./animal-classification"
-import { getSafeBodyConditionScore } from "./cow-needs"
+import {
+  getSafeBodyConditionScore,
+  calculateEnergyNeeds,
+  calculateProteinNeeds,
+  calculateIntakeCapacity,
+  calculateMineralNeeds,
+} from "./cow-needs"
 
 // ==========================================
 // كفاءة التغذية
@@ -201,17 +207,11 @@ export function calculatePreciseNeeds(cow: Cow) {
     energyProduction = cow.dailyMilkProduction * INRA_STANDARDS.ENERGY_PRODUCTION.PER_KG_MILK * (1 + fatCorrection)
   }
   
-  // احتياجات الحمل
-  let energyPregnancy = 0
-  if (cow.pregnancyStatus === "pregnant" && cow.daysPregnant && cow.daysPregnant > 190) {
-    energyPregnancy = INRA_STANDARDS.ENERGY_PREGNANCY.LAST_2_MONTHS
-  }
-  
-  // احتياجات النمو للعجلات
-  let energyGrowth = 0
-  if (cow.isHeifer && cow.targetDailyGain) {
-    energyGrowth = INRA_STANDARDS.ENERGY_GROWTH.PER_KG_GAIN * cow.targetDailyGain
-  }
+  // الحمل والنمو: نفس المصدر المستعمل في شاشة الاحتياجات (cow-needs)
+  // حتى لا تختلف أهداف العليقة عن الأرقام المعروضة
+  const sharedEnergy = calculateEnergyNeeds(cow)
+  const energyPregnancy = sharedEnergy.pregnancy
+  const energyGrowth = sharedEnergy.growth
   
   const totalEnergy = energyMaintenance + energyProduction + energyPregnancy + energyGrowth
   
@@ -221,49 +221,15 @@ export function calculatePreciseNeeds(cow: Cow) {
   
   const proteinProduction = cow.dailyMilkProduction * INRA_STANDARDS.PROTEIN_PRODUCTION.PER_KG_MILK
   
-  let proteinPregnancy = 0
-  if (cow.pregnancyStatus === "pregnant" && cow.daysPregnant && cow.daysPregnant > 190) {
-    proteinPregnancy = INRA_STANDARDS.PROTEIN_PREGNANCY.LAST_2_MONTHS
-  }
-  
-  let proteinGrowth = 0
-  if (cow.isHeifer && cow.targetDailyGain) {
-    proteinGrowth = INRA_STANDARDS.PROTEIN_GROWTH.PER_KG_GAIN * cow.targetDailyGain
-  }
+  const sharedProtein = calculateProteinNeeds(cow)
+  const proteinPregnancy = sharedProtein.pregnancy
+  const proteinGrowth = sharedProtein.growth
   
   const totalProtein = proteinMaintenance + proteinProduction + proteinPregnancy + proteinGrowth
   
-  // سعة الاستهلاك
-  let intakeCapacity
-  if (cow.isHeifer) {
-    intakeCapacity = cow.weight * INRA_STANDARDS.INTAKE_CAPACITY.HEIFER_FACTOR
-  } else {
-    const std = INRA_STANDARDS.INTAKE_CAPACITY
-    const bcsCorrection = (cow.bodyConditionScore - 3) * std.BCS_FACTOR
-    const earlyLactationPenalty = Math.max(0, 60 - cow.daysInMilk) * std.DIM_PENALTY
-    const rawDMI =
-      cow.weight * std.BODY_WEIGHT_FACTOR +
-      cow.dailyMilkProduction * std.MILK_FACTOR +
-      bcsCorrection
-    intakeCapacity = Math.min(std.MAX_DMI, Math.max(std.MIN_DMI, rawDMI * (1 - earlyLactationPenalty)))
-  }
-  // احتياجات المعادن
-  let calcium, phosphorus, magnesium
-  
-  if (cow.isHeifer) {
-    calcium = INRA_STANDARDS.MINERALS.CALCIUM.GROWTH * cow.weight
-    phosphorus = INRA_STANDARDS.MINERALS.PHOSPHORUS.GROWTH * cow.weight
-    magnesium = INRA_STANDARDS.MINERALS.MAGNESIUM.GROWTH * cow.weight
-  } else {
-    calcium = (INRA_STANDARDS.MINERALS.CALCIUM.MAINTENANCE * cow.weight) +
-      (INRA_STANDARDS.MINERALS.CALCIUM.PRODUCTION * cow.dailyMilkProduction)
-    
-    phosphorus = (INRA_STANDARDS.MINERALS.PHOSPHORUS.MAINTENANCE * cow.weight) +
-      (INRA_STANDARDS.MINERALS.PHOSPHORUS.PRODUCTION * cow.dailyMilkProduction)
-    
-    magnesium = INRA_STANDARDS.MINERALS.MAGNESIUM.MIN +
-      (INRA_STANDARDS.MINERALS.MAGNESIUM.PRODUCTION * cow.dailyMilkProduction)
-  }
+  // سعة الاستهلاك والمعادن: من cow-needs (معادلة NRC 2001 وجداول INRA)
+  const intakeCapacity = calculateIntakeCapacity(cow)
+  const { calcium, phosphorus, magnesium } = calculateMineralNeeds(cow)
   
   return {
     stage,

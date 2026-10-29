@@ -3,7 +3,7 @@ import type { Cow, NutritionNeeds } from "@/types"
 import { INRA_STANDARDS } from "@/data/nutrition"
 
 import { getSafeNumber, getSafeNonNegativeNumber, clampNumber } from "./numeric"
-import { calculateCowAgeInMonths } from "./dates"
+import { calculateCowAgeInMonths, parseLocalDate } from "./dates"
 import { isHeiferAnimal, isDryCowAnimal, isLactatingCowAnimal, isCloseUpAnimal, getEffectiveDaysPregnant } from "./animal-classification"
 
 const DEFAULT_BODY_CONDITION_SCORE =
@@ -50,6 +50,138 @@ export function getSafeBodyConditionScore(
     MAX_BODY_CONDITION_SCORE
   )
 }
+
+// ==========================================
+// احتياجات الحمل حسب شهر الحمل (INRA 1988)
+// الشهر 7: 0.9 UFL | الشهر 8: 1.6 UFL | الشهر 9: 2.6 UFL
+// ==========================================
+
+type PregnancyStage =
+  (typeof INRA_STANDARDS.PREGNANCY_STAGES)[number]
+
+export function getPregnancyStage(
+  daysPregnant?: number
+): PregnancyStage | undefined {
+  if (
+    daysPregnant === undefined ||
+    !Number.isFinite(daysPregnant)
+  ) {
+    return undefined
+  }
+
+  let current: PregnancyStage | undefined
+
+  for (const stage of INRA_STANDARDS.PREGNANCY_STAGES) {
+    if (daysPregnant > stage.fromDay) {
+      current = stage
+    }
+  }
+
+  return current
+}
+
+function resolvePregnancyStage(
+  cow: Cow
+): PregnancyStage | undefined {
+  const stage =
+    getPregnancyStage(
+      getEffectiveDaysPregnant(cow)
+    )
+
+  if (stage) {
+    return stage
+  }
+
+  /*
+   * التحضير للولادة بدون أيام حمل معروفة:
+   * نستعمل قيمة الشهر الأخير (الشهر 9).
+   */
+  if (isCloseUpAnimal(cow)) {
+    const stages =
+      INRA_STANDARDS.PREGNANCY_STAGES
+
+    return stages[stages.length - 1]
+  }
+
+  return undefined
+}
+
+// ==========================================
+// نمو البقرة في الحلب الأول (INRA 1988)
+// أول ولادة قبل 28 شهراً: 0.7 UFL / 55 PDI
+// أول ولادة بعد 28 شهراً: 0.35 UFL / 25 PDI
+// العجلات لها حساب نمو منفصل (حسب الزيادة اليومية)
+// ==========================================
+
+type FirstLactationGrowth = {
+  ufl: number
+  pdi: number
+  ca: number
+  p: number
+}
+
+const NO_GROWTH: FirstLactationGrowth = {
+  ufl: 0,
+  pdi: 0,
+  ca: 0,
+  p: 0,
+}
+
+function monthsBetween(
+  from: Date,
+  to: Date
+): number {
+  let months =
+    (to.getFullYear() - from.getFullYear()) * 12 +
+    (to.getMonth() - from.getMonth())
+
+  if (to.getDate() < from.getDate()) {
+    months -= 1
+  }
+
+  return Math.max(0, months)
+}
+
+export function getFirstLactationGrowth(
+  cow: Cow
+): FirstLactationGrowth {
+  if (isHeiferAnimal(cow)) {
+    return NO_GROWTH
+  }
+
+  if (
+    getSafeNumber(cow.lactationNumber, 0) !== 1
+  ) {
+    return NO_GROWTH
+  }
+
+  const standard =
+    INRA_STANDARDS.FIRST_LACTATION_GROWTH
+
+  const birth = parseLocalDate(cow.birthDate)
+  const firstCalving = parseLocalDate(cow.lastCalvingDate)
+
+  /*
+   * العمر عند أول ولادة إن توفر تاريخ الولادة،
+   * وإلا نستعمل العمر الحالي. إذا لم يتوفر أي منهما
+   * نستعمل القيمة الأقل (الأكثر تحفظاً).
+   */
+  const ageMonths =
+    birth && firstCalving && firstCalving > birth
+      ? monthsBetween(birth, firstCalving)
+      : calculateCowAgeInMonths(cow.birthDate)
+
+  if (
+    ageMonths !== undefined &&
+    ageMonths > 0 &&
+    ageMonths < standard.AGE_LIMIT_MONTHS
+  ) {
+    return standard.YOUNG
+  }
+
+  return standard.OLDER
+}
+
 // ==========================================
 // الزيادة اليومية المستهدفة للعجلة
 // ==========================================
@@ -119,16 +251,8 @@ export function calculateEnergyNeeds(
   const isLactating =
     isLactatingCowAnimal(cow)
 
-  const isCloseUp =
-    isCloseUpAnimal(cow)
-
   const weight =
     getSafeWeight(cow)
-
-  const effectiveDaysPregnant =
-    getEffectiveDaysPregnant(
-      cow
-    )
 
   const maintenance =
     getSafeNonNegativeNumber(
@@ -188,38 +312,9 @@ export function calculateEnergyNeeds(
       )
   }
 
-  let pregnancy = 0
-
-  if (
-    effectiveDaysPregnant !==
-      undefined &&
-    effectiveDaysPregnant > 190
-  ) {
-    pregnancy =
-      getSafeNonNegativeNumber(
-        INRA_STANDARDS
-          .ENERGY_PREGNANCY
-          .LAST_2_MONTHS
-      )
-  }
-
-  /*
-   * في مرحلة التحضير للولادة نحافظ على
-   * احتياج الحمل المسجل في المعايير.
-   * لا تتم إضافة معامل اصطناعي جديد حتى
-   * لا تُضاعف الاحتياجات بلا مرجع.
-   */
-  if (
-    isCloseUp &&
-    pregnancy <= 0
-  ) {
-    pregnancy =
-      getSafeNonNegativeNumber(
-        INRA_STANDARDS
-          .ENERGY_PREGNANCY
-          .LAST_2_MONTHS
-      )
-  }
+  // احتياج الحمل حسب شهر الحمل (جدول INRA)
+  const pregnancy =
+    resolvePregnancyStage(cow)?.ufl ?? 0
 
   const growth =
     isHeifer
@@ -231,7 +326,7 @@ export function calculateEnergyNeeds(
         getHeiferTargetDailyGain(
           cow
         )
-      : 0
+      : getFirstLactationGrowth(cow).ufl
 
   const total =
     maintenance +
@@ -264,16 +359,8 @@ export function calculateProteinNeeds(
   const isLactating =
     isLactatingCowAnimal(cow)
 
-  const isCloseUp =
-    isCloseUpAnimal(cow)
-
   const weight =
     getSafeWeight(cow)
-
-  const effectiveDaysPregnant =
-    getEffectiveDaysPregnant(
-      cow
-    )
 
   const maintenanceFactor =
     getSafeNonNegativeNumber(
@@ -312,32 +399,9 @@ export function calculateProteinNeeds(
         )
       : 0
 
-  let pregnancy = 0
-
-  if (
-    effectiveDaysPregnant !==
-      undefined &&
-    effectiveDaysPregnant > 190
-  ) {
-    pregnancy =
-      getSafeNonNegativeNumber(
-        INRA_STANDARDS
-          .PROTEIN_PREGNANCY
-          .LAST_2_MONTHS
-      )
-  }
-
-  if (
-    isCloseUp &&
-    pregnancy <= 0
-  ) {
-    pregnancy =
-      getSafeNonNegativeNumber(
-        INRA_STANDARDS
-          .PROTEIN_PREGNANCY
-          .LAST_2_MONTHS
-      )
-  }
+  // احتياج الحمل حسب شهر الحمل (جدول INRA)
+  const pregnancy =
+    resolvePregnancyStage(cow)?.pdi ?? 0
 
   const growth =
     isHeifer
@@ -349,7 +413,7 @@ export function calculateProteinNeeds(
         getHeiferTargetDailyGain(
           cow
         )
-      : 0
+      : getFirstLactationGrowth(cow).pdi
 
   const total =
     maintenance +
@@ -465,15 +529,50 @@ export function calculateIntakeCapacity(
 
   // ========================================
   // 3. الأبقار الحلوب
+  // معادلة NRC 2001:
+  // DMI = (0.372 × FCM + 0.0968 × PV^0.75) × (1 − e^(−0.192 × (WOL + 3.67)))
+  // WOL = أسابيع الحلابة، FCM = حليب مصحح على 4% دهن
   // ========================================
 
   const milkProduction =
     getSafeMilkProduction(cow)
 
+  const milkFat =
+    getSafeNonNegativeNumber(
+      cow.milkFat,
+      4
+    )
+
   const daysInMilk =
     getSafeNonNegativeNumber(
       cow.daysInMilk
     )
+
+  const fatCorrectedMilk =
+    0.4 * milkProduction +
+    15 * milkProduction * (milkFat / 100)
+
+  const weeksInMilk =
+    daysInMilk / 7
+
+  const lactationCurve =
+    1 -
+    Math.exp(
+      -standard.NRC_LACTATION_RATE *
+        (
+          weeksInMilk +
+          standard.NRC_LACTATION_OFFSET
+        )
+    )
+
+  const rawDryMatterIntake =
+    (
+      standard.NRC_FCM_FACTOR *
+        fatCorrectedMilk +
+      standard.NRC_METABOLIC_WEIGHT_FACTOR *
+        Math.pow(weight, 0.75)
+    ) *
+    lactationCurve
 
   const bodyConditionCorrection =
     (
@@ -482,48 +581,9 @@ export function calculateIntakeCapacity(
     ) *
     bodyConditionFactor
 
-  const bodyWeightContribution =
-    weight *
-    getSafeNonNegativeNumber(
-      standard.BODY_WEIGHT_FACTOR
-    )
-
-  const milkContribution =
-    milkProduction *
-    getSafeNonNegativeNumber(
-      standard.MILK_FACTOR
-    )
-
-  const rawDryMatterIntake =
-    bodyWeightContribution +
-    milkContribution +
-    bodyConditionCorrection
-
-  const earlyLactationPenalty =
-    Math.max(
-      0,
-      60 - daysInMilk
-    ) *
-    getSafeNonNegativeNumber(
-      standard.DIM_PENALTY
-    )
-
-  const safePenalty =
-    clampNumber(
-      earlyLactationPenalty,
-      0,
-      0.95
-    )
-
-  const correctedDryMatterIntake =
-    rawDryMatterIntake *
-    (
-      1 -
-      safePenalty
-    )
-
   return clampNumber(
-    correctedDryMatterIntake,
+    rawDryMatterIntake +
+      bodyConditionCorrection,
     minimumDMI,
     maximumDMI
   )
@@ -595,6 +655,7 @@ export function calculateMineralNeeds(
 
   // ========================================
   // احتياجات الأبقار الحلوب والجافة
+  // صيانة + إنتاج + حمل (حسب شهر الحمل) + نمو (الحلب الأول)
   // ========================================
 
   const milkProduction =
@@ -603,6 +664,12 @@ export function calculateMineralNeeds(
       : getSafeMilkProduction(
           cow
         )
+
+  const pregnancyStage =
+    resolvePregnancyStage(cow)
+
+  const growth =
+    getFirstLactationGrowth(cow)
 
   const calciumMaintenance =
     getSafeNonNegativeNumber(
@@ -654,15 +721,18 @@ export function calculateMineralNeeds(
   return {
     calcium:
       calciumMaintenance +
-      calciumProduction,
+      calciumProduction +
+      (pregnancyStage?.ca ?? 0) +
+      growth.ca,
 
     phosphorus:
       phosphorusMaintenance +
-      phosphorusProduction,
+      phosphorusProduction +
+      (pregnancyStage?.p ?? 0) +
+      growth.p,
 
     magnesium:
       magnesiumMinimum +
       magnesiumProduction,
   }
 }
-
