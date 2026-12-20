@@ -1,6 +1,8 @@
 import type { Cow, FeedIngredient, RationComponent } from "@/types"
 
 import { calculatePreciseNeeds } from "./production"
+import { getSafeNonNegativeNumber } from "./numeric"
+import { dedupeFeeds } from "./ration-totals"
 
 // ==========================================
 // تحسين العليقة تلقائياً بالذكاء الاصطناعي
@@ -20,11 +22,19 @@ export function optimizeRationAI(
   const needs = calculatePreciseNeeds(cow)
   const optimized: RationComponent[] = []
   
-  // فلترة الأعلاف المتوفرة فقط
-  const availableFeeds = feedLibrary.filter(f => f.availability > 0)
+  // فلترة الأعلاف المتوفرة فقط، مع رفض القيم غير المنتهية/السالبة
+  // (سعر ‎-0.1‎ مثلًا كان يجعل مقام نقاط الاختيار صفرًا)
+  const safeFeedLibrary = dedupeFeeds(Array.isArray(feedLibrary) ? feedLibrary.filter(Boolean) : [])
+  const availableFeeds = safeFeedLibrary
+    .filter(f => Number.isFinite(f.availability) && f.availability > 0)
+    .map(f => ({
+      ...f,
+      ufl: getSafeNonNegativeNumber(f.ufl),
+      digestibleProtein: getSafeNonNegativeNumber(f.digestibleProtein),
+      price: getSafeNonNegativeNumber(f.price),
+    }))
   
   if (availableFeeds.length === 0) {
-    console.error("No available feeds in library")
     return []
   }
   
@@ -33,15 +43,16 @@ export function optimizeRationAI(
   const minerals = availableFeeds.filter(f => f.type === "mineral")
   const supplements = availableFeeds.filter(f => f.type === "supplement")
   
-  console.log("Available feeds:", {
-    forages: forages.length,
-    concentrates: concentrates.length,
-    minerals: minerals.length,
-    supplements: supplements.length
-  })
   
   // 1. اختيار العلف الخشن الأساسي (50-70% من المادة الجافة)
-  const forageDMTarget = needs.intakeCapacity * 0.55 // 55% أعلاف خشنة
+  const forageShare = preferences.preferForage ? 0.65 : 0.55
+  const forageDMTarget = needs.intakeCapacity * forageShare
+  const maxConcentrateShare =
+    preferences.maxConcentratePercent !== undefined &&
+    Number.isFinite(preferences.maxConcentratePercent)
+      ? Math.min(1, Math.max(0, preferences.maxConcentratePercent / 100))
+      : 1
+  let concentrateDM = 0
   
   if (forages.length > 0) {
     // اختيار أفضل علف خشن (حسب UFL وتوفره)
@@ -53,12 +64,13 @@ export function optimizeRationAI(
     
     const forageQuantity = Math.min(forageDMTarget, bestForage.availability, needs.intakeCapacity * 0.7)
     
-    optimized.push({
-      ingredientId: bestForage.id,
-      quantity: parseFloat(forageQuantity.toFixed(2)),
-    })
+    if (forageQuantity > 0) {
+      optimized.push({
+        ingredientId: bestForage.id,
+        quantity: parseFloat(forageQuantity.toFixed(2)),
+      })
+    }
     
-    console.log("Added forage:", bestForage.name, forageQuantity, "kg")
   }
   
   // حساب ما تم توفيره من الأعلاف الخشنة
@@ -67,7 +79,7 @@ export function optimizeRationAI(
   let currentDM = 0
   
   optimized.forEach(comp => {
-    const ing = feedLibrary.find(f => f.id === comp.ingredientId)
+    const ing = availableFeeds.find(f => f.id === comp.ingredientId)
     if (ing) {
       currentEnergy += ing.ufl * comp.quantity
       currentProtein += ing.digestibleProtein * comp.quantity
@@ -75,8 +87,6 @@ export function optimizeRationAI(
     }
   })
   
-  console.log("After forage - Energy:", currentEnergy, "/", needs.energy.total)
-  console.log("After forage - Protein:", currentProtein, "/", needs.protein.total)
   
   // 2. إضافة مصدر بروتيني إذا كان هناك نقص
   const proteinDeficit = needs.protein.total - currentProtein
@@ -99,17 +109,21 @@ export function optimizeRationAI(
         needs.intakeCapacity - currentDM
       )
       
-      if (proteinQuantity > 0.1) {
+      const cappedProteinQuantity = Math.min(
+        proteinQuantity,
+        Math.max(0, needs.intakeCapacity * maxConcentrateShare - concentrateDM)
+      )
+      if (cappedProteinQuantity > 0.1) {
+        const rounded = parseFloat(cappedProteinQuantity.toFixed(2))
         optimized.push({
           ingredientId: proteinSource.id,
-          quantity: parseFloat(proteinQuantity.toFixed(2)),
+          quantity: rounded,
         })
+        concentrateDM += rounded
+        currentEnergy += proteinSource.ufl * rounded
+        currentProtein += proteinSource.digestibleProtein * rounded
+        currentDM += rounded
         
-        currentEnergy += proteinSource.ufl * proteinQuantity
-        currentProtein += proteinSource.digestibleProtein * proteinQuantity
-        currentDM += proteinQuantity
-        
-        console.log("Added protein source:", proteinSource.name, proteinQuantity, "kg")
       }
     }
   }
@@ -135,17 +149,21 @@ export function optimizeRationAI(
         energySource.availability
       )
       
-      if (energyQuantity > 0.1) {
+      const cappedEnergyQuantity = Math.min(
+        energyQuantity,
+        Math.max(0, needs.intakeCapacity * maxConcentrateShare - concentrateDM)
+      )
+      if (cappedEnergyQuantity > 0.1) {
+        const rounded = parseFloat(cappedEnergyQuantity.toFixed(2))
         optimized.push({
           ingredientId: energySource.id,
-          quantity: parseFloat(energyQuantity.toFixed(2)),
+          quantity: rounded,
         })
+        concentrateDM += rounded
+        currentEnergy += energySource.ufl * rounded
+        currentProtein += energySource.digestibleProtein * rounded
+        currentDM += rounded
         
-        currentEnergy += energySource.ufl * energyQuantity
-        currentProtein += energySource.digestibleProtein * energyQuantity
-        currentDM += energyQuantity
-        
-        console.log("Added energy source:", energySource.name, energyQuantity, "kg")
       }
     }
   }
@@ -153,28 +171,31 @@ export function optimizeRationAI(
   // 4. إضافة مكمل معدني (100-150g)
   if (minerals.length > 0) {
     const mineralSupplement = minerals[0]
-    optimized.push({
-      ingredientId: mineralSupplement.id,
-      quantity: 0.12, // 120 غرام
-    })
-    console.log("Added mineral:", mineralSupplement.name, "0.12 kg")
+    const mineralQuantity = Math.min(0.12, mineralSupplement.availability, Math.max(0, needs.intakeCapacity - currentDM))
+    if (mineralQuantity > 0) {
+      optimized.push({
+        ingredientId: mineralSupplement.id,
+        quantity: mineralQuantity, // حتى 120 غرامًا، دون تجاوز المتوفر أو سعة الاستهلاك
+      })
+      currentDM += mineralQuantity
+    }
   }
   
   // 5. إضافة بيكربونات صوديوم للوقاية من الحماض (إذا كانت مركزات عالية)
-  const concentratePercent = ((currentDM - (forages.length > 0 ? forageDMTarget : 0)) / currentDM) * 100
+  const concentratePercent = currentDM > 0 ? (concentrateDM / currentDM) * 100 : 0
   if (concentratePercent > 40 && supplements.length > 0) {
     const bicarb = supplements.find(s => s.name.toLowerCase().includes("bicarb"))
     if (bicarb) {
       optimized.push({
         ingredientId: bicarb.id,
-        quantity: 0.15, // 150 غرام
+        quantity: Math.min(0.15, bicarb.availability, Math.max(0, needs.intakeCapacity - currentDM)), // حتى 150 غرامًا
       })
-      console.log("Added bicarbonate: 0.15 kg")
     }
   }
   
   // 6. للإنتاج العالي: إضافة دهون محمية
-  if (cow.dailyMilkProduction > 35 && energyDeficit > 2 && supplements.length > 0) {
+  const remainingEnergyDeficit = needs.energy.total - currentEnergy
+  if (cow.dailyMilkProduction > 35 && remainingEnergyDeficit > 2 && supplements.length > 0) {
     const protectedFat = supplements.find(s => 
       s.name.toLowerCase().includes("gras") || 
       s.name.toLowerCase().includes("fat") ||
@@ -183,14 +204,28 @@ export function optimizeRationAI(
     if (protectedFat) {
       optimized.push({
         ingredientId: protectedFat.id,
-        quantity: 0.30, // 300 غرام
+        quantity: Math.min(0.30, protectedFat.availability, Math.max(0, needs.intakeCapacity - currentDM)), // حتى 300 غرام
       })
-      console.log("Added protected fat: 0.30 kg")
     }
   }
   
-  console.log("Final ration components:", optimized.length)
   
-  return optimized
+  if (Number.isFinite(maxCost) && maxCost >= 0) {
+    const totalCost = optimized.reduce((sum, component) => {
+      const ingredient = availableFeeds.find((f) => f.id === component.ingredientId)
+      return sum + (ingredient ? ingredient.price * component.quantity : 0)
+    }, 0)
+    if (totalCost > maxCost && totalCost > 0) {
+      const scale = maxCost / totalCost
+      return optimized
+        .map((component) => ({
+          ...component,
+          quantity: Math.floor(component.quantity * scale * 1000) / 1000,
+        }))
+        .filter((component) => component.quantity > 0)
+    }
+  }
+
+  return optimized.filter((component) => component.quantity > 0)
 }
 

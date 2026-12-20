@@ -407,7 +407,7 @@ export function Guide() {
 
                 {/* منحنى الحلابة */}
                 <div className="border-l-4 border-pink-500 pl-4">
-                  <h4 className="font-bold text-gray-900 mb-2">📈 منحنى الحلابة (Wood's Curve)</h4>
+                  <h4 className="font-bold text-gray-900 mb-2">📈 منحنى الحلابة (Wood&apos;s Curve)</h4>
                   <div className="bg-gray-50 p-3 rounded font-mono text-sm mb-2">
                     Milk = a × DIM<sup>b</sup> × e<sup>(-c×DIM)</sup>
                   </div>
@@ -703,9 +703,9 @@ export function Guide() {
                 <div className="bg-purple-50 border border-purple-200 p-4 rounded">
                   <h4 className="font-bold text-purple-900 mb-3">🧪 كيفية اختبار هذا المثال في النظام:</h4>
                   <ol className="space-y-2 text-sm text-purple-800 list-decimal list-inside">
-                    <li>اذهب إلى صفحة "إدارة القطيع" وأضف بقرة بالمواصفات المذكورة أعلاه</li>
-                    <li>انتقل إلى "صياغة العلائق" واختر هذه البقرة</li>
-                    <li>انظر إلى "الاحتياجات المحسوبة" وقارنها مع النتائج أعلاه</li>
+                    <li>اذهب إلى صفحة &quot;إدارة القطيع&quot; وأضف بقرة بالمواصفات المذكورة أعلاه</li>
+                    <li>انتقل إلى &quot;صياغة العلائق&quot; واختر هذه البقرة</li>
+                    <li>انظر إلى &quot;الاحتياجات المحسوبة&quot; وقارنها مع النتائج أعلاه</li>
                     <li>يجب أن تكون النتائج مطابقة تقريباً (±2%)</li>
                   </ol>
                 </div>

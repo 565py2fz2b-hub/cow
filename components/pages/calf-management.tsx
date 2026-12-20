@@ -1,6 +1,6 @@
 "use client"
 
-import { useState, useEffect } from "react"
+import { useState } from "react"
 import { motion } from "framer-motion"
 
 import {
@@ -460,7 +460,7 @@ export function CalfManagement({ calves, setCalves }: CalfManagementProps) {
             <div className="bg-green-50 border-l-4 border-green-500 p-4 rounded">
               <p className="text-sm text-green-900">
                 <strong>💡 Aide à la saisie:</strong> La date de naissance détermine automatiquement le gain quotidien cible selon les standards INRA/NRC.
-                Les objectifs de gain varient selon l'âge : nouveau-né (0-30 jours): 0.8-0.9 kg/jour, Jeune (30-60 jours): 0.7-0.8 kg/jour, Adulte (60-90 jours): 0.6-0.7 kg/jour.
+                Les objectifs de gain varient selon l&apos;âge : nouveau-né (0-30 jours): 0.8-0.9 kg/jour, Jeune (30-60 jours): 0.7-0.8 kg/jour, Adulte (60-90 jours): 0.6-0.7 kg/jour.
               </p>
             </div>
           </div>

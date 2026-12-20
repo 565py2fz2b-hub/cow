@@ -1,11 +1,10 @@
 "use client"
 
 import { AnimatePresence, motion } from "framer-motion"
-import { AlertCircle, Brain, Calculator, CheckCircle, ChevronDown, ChevronUp, Download, Info, Plus, Save, Sparkles, Trash2 } from "lucide-react"
+import { Calculator, Trash2 } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
 import { QuantityUnitInput } from "./quantity-unit-input"
 
 export function CurrentRation(props: any) {

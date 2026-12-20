@@ -45,10 +45,8 @@ export function getAggregateNeeds(
 
   let intakeCapacity = 0
 
-  if (
-    !Array.isArray(cows) ||
-    cows.length === 0
-  ) {
+  const safeCows = Array.isArray(cows) ? cows.filter(Boolean) : []
+  if (safeCows.length === 0) {
     return {
       energy,
       protein,
@@ -57,7 +55,7 @@ export function getAggregateNeeds(
     }
   }
 
-  cows.forEach((cow) => {
+  safeCows.forEach((cow) => {
     const cowEnergy =
       calculateEnergyNeeds(
         cow

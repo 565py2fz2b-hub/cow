@@ -1,5 +1,13 @@
+import { validateStoredRations } from "@/lib/storage-schema"
+
 export const runtime = "nodejs"
 export const dynamic = "force-dynamic"
+
+const MAX_BODY_BYTES = 1_000_000
+const MAX_COMPONENTS = 100
+const MAX_FEEDS = 500
+const MAX_CURRENT_RATIONS = 500
+const MAX_QUANTITY_KG = 200
 
 type RationAction =
   | "create_ration"
@@ -143,7 +151,7 @@ function cleanText(
     return fallback
   }
 
-  return value.trim()
+  return value.trim().slice(0, 500)
 }
 
 function cleanStringArray(
@@ -158,7 +166,7 @@ function cleanStringArray(
       (item): item is string =>
         typeof item === "string"
     )
-    .map((item) => item.trim())
+    .map((item) => item.trim().slice(0, 500))
     .filter(Boolean)
     .slice(0, 20)
 }
@@ -222,10 +230,8 @@ function parseNeeds(
     pregnancy +
     growth
 
-  const total =
-    isFiniteNumber(value.total)
-      ? Math.max(0, value.total)
-      : calculatedTotal
+  // المجموع يُشتق من أجزائه حتى لا يخفي total صفري احتياجًا فعليًا
+  const total = calculatedTotal
 
   return {
     maintenance:
@@ -251,7 +257,7 @@ function parseComponents(
   const merged =
     new Map<string, number>()
 
-  for (const item of value) {
+  for (const item of value.slice(0, MAX_COMPONENTS)) {
     if (!isRecord(item)) {
       continue
     }
@@ -267,7 +273,8 @@ function parseComponents(
     if (
       !ingredientId ||
       !isFiniteNumber(quantity) ||
-      quantity <= 0
+      quantity <= 0 ||
+      quantity > MAX_QUANTITY_KG
     ) {
       continue
     }
@@ -285,16 +292,18 @@ function parseComponents(
 
   return Array.from(
     merged.entries()
-  ).map(
-    ([
-      ingredientId,
-      quantity,
-    ]) => ({
-      ingredientId,
-      quantity:
-        round(quantity, 3),
-    })
   )
+    .map(
+      ([
+        ingredientId,
+        quantity,
+      ]) => ({
+        ingredientId,
+        quantity:
+          round(quantity, 3),
+      })
+    )
+    .filter((component) => component.quantity > 0)
 }
 
 function parseFeedLibrary(
@@ -307,13 +316,19 @@ function parseFeedLibrary(
   const feeds:
     FeedIngredient[] = []
 
-  for (const item of value) {
+  const seenFeedIds = new Set<string>()
+  for (const item of value.slice(0, MAX_FEEDS)) {
     if (!isRecord(item)) {
       continue
     }
 
     const id =
       cleanText(item.id)
+
+    if (id && seenFeedIds.has(id)) {
+      continue
+    }
+    seenFeedIds.add(id)
 
     const name =
       cleanText(item.name)
@@ -344,6 +359,27 @@ function parseFeedLibrary(
         isFiniteNumber
       )
     ) {
+      continue
+    }
+
+    // حدود معقولية تمنع فيض Infinity الذي يتحول إلى null في JSON
+    const withinCaps =
+      (item.dryMatter as number) <= 100 &&
+      (item.crudeProtein as number) <= 100 &&
+      (item.ndf as number) <= 100 &&
+      (item.adf as number) <= 100 &&
+      (item.digestibleProtein as number) <= 500 &&
+      (item.ufl as number) <= 3 &&
+      (item.ufv as number) <= 3 &&
+      (item.calcium as number) <= 1000 &&
+      (item.phosphorus as number) <= 1000 &&
+      (item.magnesium as number) <= 1000 &&
+      (item.potassium as number) <= 1000 &&
+      (item.sodium as number) <= 1000 &&
+      (item.price as number) <= 10000 &&
+      (item.availability as number) <= 10_000_000
+
+    if (!withinCaps) {
       continue
     }
 
@@ -481,17 +517,17 @@ function parseCurrentRations(
     return []
   }
 
-  return value.filter(
-    (item): item is Ration =>
-      isRecord(item) &&
-      typeof item.id ===
-        "string" &&
-      typeof item.name ===
-        "string" &&
-      Array.isArray(
-        item.components
-      )
-  )
+  const validated =
+    validateStoredRations(
+      value.slice(0, MAX_CURRENT_RATIONS)
+    ) ?? []
+
+  const seen = new Set<string>()
+  return validated.filter((ration) => {
+    if (seen.has(ration.id)) return false
+    seen.add(ration.id)
+    return true
+  }) as Ration[]
 }
 
 function calculateRation(
@@ -569,17 +605,10 @@ function calculateRation(
     totalUFL +=
       quantity * feed.ufl
 
-    /*
-     * digestibleProtein مخزن
-     * كنسبة مئوية في المشروع.
-     * التحويل التالي يعطي
-     * غرام PDI تقريبياً:
-     * الكمية كغ × النسبة % × 10.
-     */
+    // digestibleProtein بوحدة g PDI/kg DM كما في مكتبة الأعلاف
     totalPDI +=
       quantity *
-      feed.digestibleProtein *
-      10
+      feed.digestibleProtein
 
     totalNDFWeight +=
       quantity *
@@ -748,26 +777,27 @@ function calculateRation(
     "راجع كميات العليقة وتحليل الأعلاف قبل التطبيق الفعلي."
   )
 
+  // احتياج مجهول (صفر) لا يعني توازنًا مؤكدًا
   const energyBalanced =
-    energyNeeds.total === 0 ||
-    (
-      energyCoverage >= 90 &&
-      energyCoverage <= 115
-    )
+    energyNeeds.total > 0 &&
+    energyCoverage >= 90 &&
+    energyCoverage <= 115
 
   const proteinBalanced =
-    proteinNeeds.total === 0 ||
-    (
-      proteinCoverage >= 90 &&
-      proteinCoverage <= 115
-    )
+    proteinNeeds.total > 0 &&
+    proteinCoverage >= 90 &&
+    proteinCoverage <= 115
 
   const fiberBalanced =
-    totalNDF === 0 ||
-    (
-      totalNDF >= 28 &&
-      totalNDF <= 42
-    )
+    totalNDF >= 28 &&
+    totalNDF <= 42 &&
+    foragePercentage >= 40
+
+  const mineralBalanced =
+    totalCalcium > 0 &&
+    totalPhosphorus > 0 &&
+    totalCalcium / totalPhosphorus >= 1.2 &&
+    totalCalcium / totalPhosphorus <= 2.5
 
   const availabilityBalanced =
     validComponents.every(
@@ -788,9 +818,11 @@ function calculateRation(
   const isBalanced =
     validComponents.length > 0 &&
     totalDryMatter > 0 &&
+    totalDryMatter <= 60 &&
     energyBalanced &&
     proteinBalanced &&
     fiberBalanced &&
+    mineralBalanced &&
     availabilityBalanced
 
   const costPerLiter =
@@ -842,8 +874,23 @@ export async function POST(
   request: Request
 ) {
   try {
-    const rawBody: unknown =
-      await request.json()
+    const rawText = await request.text()
+    if (rawText.length > MAX_BODY_BYTES) {
+      return Response.json(
+        { success: false, error: "حجم الطلب أكبر من الحد المسموح." },
+        { status: 413 }
+      )
+    }
+
+    let rawBody: unknown
+    try {
+      rawBody = JSON.parse(rawText)
+    } catch {
+      return Response.json(
+        { success: false, error: "بيانات الطلب ليست JSON صالحًا." },
+        { status: 400 }
+      )
+    }
 
     if (!isRecord(rawBody)) {
       return Response.json(
@@ -1120,9 +1167,12 @@ export async function POST(
       isFiniteNumber(
         body.milkProduction
       )
-        ? Math.max(
-            0,
-            body.milkProduction
+        ? Math.min(
+            200,
+            Math.max(
+              0,
+              body.milkProduction
+            )
           )
         : 0
 
@@ -1152,10 +1202,13 @@ export async function POST(
       isFiniteNumber(
         body.headCount
       )
-        ? Math.max(
-            1,
-            Math.floor(
-              body.headCount
+        ? Math.min(
+            100_000,
+            Math.max(
+              1,
+              Math.floor(
+                body.headCount
+              )
             )
           )
         : existingRation
@@ -1267,10 +1320,6 @@ export async function POST(
         success: false,
         error:
           "حدث خطأ أثناء معالجة العليقة.",
-        details:
-          error instanceof Error
-            ? error.message
-            : "Unknown error",
       },
       {
         status: 500,

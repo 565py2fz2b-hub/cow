@@ -2,11 +2,11 @@ import type { Cow, FeedIngredient, RationComponent } from "@/types"
 
 import { INRA_STANDARDS } from "@/data/nutrition"
 
-import { getSafeNumber, getSafeNonNegativeNumber, clampNumber } from "./numeric"
+import { getSafeNonNegativeNumber, clampNumber } from "./numeric"
 import { isCloseUpAnimal } from "./animal-classification"
 import { getAggregateNeeds } from "./aggregate-needs"
 import { analyzeGroupAllotment } from "./group-allotment"
-import { calculateActualIntakeCapacity, calculateRationCost } from "./ration-totals"
+import { calculateActualIntakeCapacity, calculateRationCost, dedupeFeeds } from "./ration-totals"
 import type { RationValidationResult } from "./types"
 
 // ==========================================
@@ -23,18 +23,19 @@ export function validateRation(
 
   const safeTargetCows =
     Array.isArray(targetCows)
-      ? targetCows
+      ? targetCows.filter(Boolean)
       : []
 
   const safeComponents =
     Array.isArray(components)
-      ? components
+      ? components.filter(Boolean)
       : []
 
-  const safeFeedLibrary =
+  const safeFeedLibrary = dedupeFeeds(
     Array.isArray(feedLibrary)
-      ? feedLibrary
+      ? feedLibrary.filter(Boolean)
       : []
+  )
 
   let totalDM = 0
   let totalUFL = 0
@@ -650,8 +651,9 @@ export function validateRation(
     )
 
   const hasInvalidMineralRatio =
-    totalPhosphorus > 0 &&
+    totalDM > 0 &&
     (
+      totalPhosphorus <= 0 ||
       calciumToPhosphorus <
         minimumCaToP ||
       calciumToPhosphorus >
@@ -733,7 +735,9 @@ export function validateRation(
 
   const mineralsAreBalanced =
     calciumBalance >= -10 &&
+    calciumBalance <= 30 &&
     phosphorusBalance >= -10 &&
+    phosphorusBalance <= 30 &&
     !hasInvalidMineralRatio
 
   const allotmentIsAcceptable =

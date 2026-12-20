@@ -53,7 +53,7 @@ export interface FeedIngredient {
   // Composition nutritionnelle (base sèche - INRA)
   dryMatter: number // % Matière Sèche
   crudeProtein: number // % MAT (Matières Azotées Totales)
-  digestibleProtein: number // % PDI (Protéines Digestibles Intestinales)
+  digestibleProtein: number // g PDI/kg MS (Protéines Digestibles Intestinales)
   
   // Énergie (système INRA)
   ufl: number // UFL/kg MS (Unités Fourragères Lait)
@@ -109,7 +109,7 @@ export interface Ration {
   totalDryMatter: number
   totalUFL: number
   totalPDI: number
-  totalNDF: number
+  totalNDF: number // نسبة NDF % من المادة الجافة (ليست كغ)
   totalCalcium: number
   totalPhosphorus: number
   

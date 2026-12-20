@@ -160,11 +160,12 @@ export function analyzeGroupAllotment(
       )
     })
 
-  const pregnantHeifers =
+  // عجلة مسجلة "جافة" (Tarie) خطأ إدخال: العجلة عشار أو نامية، لا جافة
+  const dryHeifers =
     heifers.filter(
       (cow) =>
         cow.pregnancyStatus ===
-        "pregnant"
+        "dry"
     )
 
   const closeUpHeifers =
@@ -304,12 +305,7 @@ export function analyzeGroupAllotment(
   }
 
   if (
-    pregnantHeifers.length > 0 &&
-    pregnantHeifers.some(
-      (cow) =>
-        cow.pregnancyStatus ===
-        "dry"
-    )
+    dryHeifers.length > 0
   ) {
     warnings.push(
       "⚠️ توجد عجلة مسجلة بحالة جفاف غير دقيقة علميًا"
@@ -424,7 +420,7 @@ export function getGroupStageSummary(
 } {
   const safeCows =
     Array.isArray(cows)
-      ? cows
+      ? cows.filter(Boolean)
       : []
 
   let growingHeifers = 0

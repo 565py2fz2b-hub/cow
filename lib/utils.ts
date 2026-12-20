@@ -1,6 +1,8 @@
 import { type ClassValue, clsx } from "clsx"
 import { twMerge } from "tailwind-merge"
 
+import { parseLocalDate } from "@/lib/nutrition/dates"
+
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs))
 }
@@ -23,14 +25,25 @@ export function formatCurrency(amount: number): string {
 }
 
 export function calculateAge(birthDate: string): string {
-  const birth = new Date(birthDate)
+  const birth = parseLocalDate(birthDate)
+  if (!birth) return "—"
+
   const now = new Date()
-  const years = now.getFullYear() - birth.getFullYear()
-  const months = now.getMonth() - birth.getMonth()
-  
-  if (years > 0) {
-    return `${years} an${years > 1 ? "s" : ""}`
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate())
+  if (birth > today) return "—"
+
+  // أشهر مكتملة فعليًا، لا فرق سنوات تقويمية
+  let months =
+    (today.getFullYear() - birth.getFullYear()) * 12 +
+    (today.getMonth() - birth.getMonth())
+  if (today.getDate() < birth.getDate()) months -= 1
+  months = Math.max(0, months)
+
+  if (months >= 24) {
+    const years = Math.floor(months / 12)
+    return `${years} ans`
   }
+  if (months >= 12) return "1 an"
   return `${months} mois`
 }
 
@@ -38,7 +51,7 @@ export function generateId(): string {
   return Math.random().toString(36).substring(2) + Date.now().toString(36)
 }
 
-export function exportToCSV(data: any[], filename: string) {
+export function exportToCSV(data: Record<string, unknown>[], filename: string) {
   if (data.length === 0) return
   
   const headers = Object.keys(data[0])
@@ -47,9 +60,12 @@ export function exportToCSV(data: any[], filename: string) {
     ...data.map(row =>
       headers.map(header => {
         const value = row[header]
-        return typeof value === "string" && value.includes(",")
-          ? `"${value}"`
-          : value
+        if (value === null || value === undefined) return ""
+        const text = String(value)
+        // RFC 4180: اقتباس الحقول التي تحتوي فاصلة أو اقتباسًا أو سطرًا جديدًا
+        return /[",\n\r]/.test(text)
+          ? `"${text.replace(/"/g, '""')}"`
+          : text
       }).join(",")
     ),
   ].join("\n")
@@ -63,4 +79,5 @@ export function exportToCSV(data: any[], filename: string) {
   document.body.appendChild(link)
   link.click()
   document.body.removeChild(link)
+  URL.revokeObjectURL(url)
 }

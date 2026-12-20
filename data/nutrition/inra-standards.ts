@@ -186,6 +186,7 @@ export const INRA_STANDARDS = {
     MID: { min: 100, max: 200, name: "منتصف الحلابة / Milieu lactation" },
     LATE: { min: 200, max: 305, name: "نهاية الحلابة / Fin lactation" },
     DRY: { min: 305, max: 365, name: "فترة الجفاف / Tarissement" },
+    GROWTH: { min: 0, max: 0, name: "نمو العجلات / Croissance des génisses" },
   },
 }
 

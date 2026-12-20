@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist, Geist_Mono, Noto_Sans_Arabic } from "next/font/google";
 import "./globals.css";
 import { Toaster } from "@/components/ui/toaster";
 
@@ -13,9 +13,16 @@ const geistMono = Geist_Mono({
   subsets: ["latin"],
 });
 
+// Geist لا يغطي الحروف العربية؛ بدون هذا الخط تعتمد العربية على خطوط النظام
+const notoSansArabic = Noto_Sans_Arabic({
+  variable: "--font-noto-arabic",
+  subsets: ["arabic"],
+});
+
 export const metadata: Metadata = {
-  title: "Dairy Pro Suite V6",
-  description: "Built with ChatNow Playground",
+  title: "Dairy Pro Suite V7 | إدارة القطيع وتكوين العلائق",
+  description:
+    "تطبيق لإدارة قطيع الأبقار والعجول ومجموعات الإنتاج، وتكوين علائق متوازنة وفق نظام INRA، مع مكتبة أعلاف وحاسبات تغذية ومساعد ذكاء اصطناعي.",
   icons: {
     icon: "/favicon-mark.png",
     apple: "/favicon-mark.png",
@@ -28,9 +35,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en">
+    // الواجهة عربية أساسًا مع مصطلحات فرنسية. الاتجاه يبقى LTR عمدًا:
+    // هيكل الصفحة (الشريط الجانبي والهوامش) مبني بخصائص فيزيائية،
+    // وقلبه إلى RTL يحتاج ترحيلًا لخصائص منطقية ومراجعة بصرية شاملة.
+    <html lang="ar">
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
+        className={`${geistSans.variable} ${geistMono.variable} ${notoSansArabic.variable} antialiased`}
       >
         {children}
         <Toaster />

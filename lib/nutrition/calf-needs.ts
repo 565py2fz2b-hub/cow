@@ -3,7 +3,15 @@ import type { Calf } from "@/types"
 import { CALF_STANDARDS, DEFAULT_CALF_SETTINGS } from "@/data/nutrition"
 
 import { getSafeNonNegativeNumber } from "./numeric"
-import { calculateCalfAgeInDays } from "./dates"
+import { calculateCalfAgeInDays, parseLocalDate } from "./dates"
+
+function getCalfStandard(calf: Calf): (typeof CALF_STANDARDS)[keyof typeof CALF_STANDARDS] {
+  // معيار غير معروف من بيانات قديمة/تالفة لا يجب أن يُسقط الحساب
+  return (
+    CALF_STANDARDS[calf.nutritionStandard] ??
+    CALF_STANDARDS.INRA2018
+  )
+}
 
 // ==========================================
 // الزيادة اليومية المستهدفة حسب العمر
@@ -104,9 +112,7 @@ export function calculateCalfEnergyNeeds(
   total: number
 } {
   const standard =
-    CALF_STANDARDS[
-      calf.nutritionStandard
-    ]
+    getCalfStandard(calf)
 
   const currentWeight =
     getSafeNonNegativeNumber(
@@ -168,9 +174,7 @@ export function calculateCalfProteinNeeds(
   total: number
 } {
   const standard =
-    CALF_STANDARDS[
-      calf.nutritionStandard
-    ]
+    getCalfStandard(calf)
 
   const currentWeight =
     getSafeNonNegativeNumber(
@@ -246,14 +250,17 @@ export function calculateCalfMineralNeeds(
   }
 } {
   const standard =
-    CALF_STANDARDS[
-      calf.nutritionStandard
-    ]
+    getCalfStandard(calf)
 
   const currentWeight =
     getSafeNonNegativeNumber(
       calf.currentWeight
     )
+
+  if (currentWeight <= 0) {
+    const zero = { calcium: 0, phosphorus: 0, magnesium: 0 }
+    return { maintenance: zero, growth: zero, total: zero }
+  }
 
   const targetDailyGain =
     getSafeNonNegativeNumber(
@@ -274,6 +281,8 @@ export function calculateCalfMineralNeeds(
     )
 
   const isColostrumPeriod =
+    currentWeight > 0 &&
+    parseLocalDate(calf.birthDate) !== null &&
     ageInDays <= 3
 
   const maintenanceCalcium =
@@ -317,11 +326,13 @@ export function calculateCalfMineralNeeds(
     targetDailyGain
 
   const maintenanceMagnesium =
-    getSafeNonNegativeNumber(
-      standard.MINERALS
-        .MAGNESIUM
-        .BASE
-    )
+    currentWeight > 0
+      ? getSafeNonNegativeNumber(
+          standard.MINERALS
+            .MAGNESIUM
+            .BASE
+        )
+      : 0
 
   const growthMagnesium =
     getSafeNonNegativeNumber(
@@ -378,9 +389,7 @@ export function calculateCalfIntakeCapacity(
   calf: Calf
 ): number {
   const standard =
-    CALF_STANDARDS[
-      calf.nutritionStandard
-    ]
+    getCalfStandard(calf)
 
   const currentWeight =
     getSafeNonNegativeNumber(

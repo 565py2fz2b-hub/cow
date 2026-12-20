@@ -95,8 +95,13 @@ function resolvePregnancyStage(
   /*
    * التحضير للولادة بدون أيام حمل معروفة:
    * نستعمل قيمة الشهر الأخير (الشهر 9).
+   * أما إذا كانت أيام الحمل معروفة ومبكرة، فلا يفرض التجاوز اليدوي
+   * احتياجات الشهر التاسع.
    */
-  if (isCloseUpAnimal(cow)) {
+  if (
+    isCloseUpAnimal(cow) &&
+    getEffectiveDaysPregnant(cow) === undefined
+  ) {
     const stages =
       INRA_STANDARDS.PREGNANCY_STAGES
 
@@ -189,10 +194,12 @@ export function getFirstLactationGrowth(
 export function getHeiferTargetDailyGain(
   cow: Cow
 ): number {
-  const enteredDailyGain =
+  const enteredDailyGain = Math.min(
+    2,
     getSafeNonNegativeNumber(
       cow.targetDailyGain
     )
+  )
 
   if (
     enteredDailyGain > 0
@@ -255,17 +262,19 @@ export function calculateEnergyNeeds(
     getSafeWeight(cow)
 
   const maintenance =
-    getSafeNonNegativeNumber(
-      INRA_STANDARDS
-        .ENERGY_MAINTENANCE
-        .BASE
-    ) +
-    getSafeNonNegativeNumber(
-      INRA_STANDARDS
-        .ENERGY_MAINTENANCE
-        .WEIGHT_FACTOR
-    ) *
-      weight
+    weight > 0
+      ? getSafeNonNegativeNumber(
+          INRA_STANDARDS
+            .ENERGY_MAINTENANCE
+            .BASE
+        ) +
+        getSafeNonNegativeNumber(
+          INRA_STANDARDS
+            .ENERGY_MAINTENANCE
+            .WEIGHT_FACTOR
+        ) *
+          weight
+      : 0
 
   let production = 0
 
@@ -279,11 +288,13 @@ export function calculateEnergyNeeds(
         cow
       )
 
-    const milkFat =
+    const milkFat = Math.min(
+      10,
       getSafeNonNegativeNumber(
         cow.milkFat,
         4
       )
+    )
 
     const fatCorrection =
       Math.max(
@@ -519,7 +530,7 @@ export function calculateIntakeCapacity(
 
     return clampNumber(
       calculatedIntake,
-      minimumDMI,
+      Math.min(minimumDMI, calculatedIntake),
       Math.min(
         DRY_COW_MAX_DMI,
         maximumDMI
@@ -537,11 +548,13 @@ export function calculateIntakeCapacity(
   const milkProduction =
     getSafeMilkProduction(cow)
 
-  const milkFat =
+  const milkFat = Math.min(
+    10,
     getSafeNonNegativeNumber(
       cow.milkFat,
       4
     )
+  )
 
   const daysInMilk =
     getSafeNonNegativeNumber(
@@ -581,10 +594,11 @@ export function calculateIntakeCapacity(
     ) *
     bodyConditionFactor
 
+  const estimatedIntake =
+    rawDryMatterIntake + bodyConditionCorrection
   return clampNumber(
-    rawDryMatterIntake +
-      bodyConditionCorrection,
-    minimumDMI,
+    estimatedIntake,
+    Math.min(minimumDMI, Math.max(0, estimatedIntake)),
     maximumDMI
   )
 }
@@ -622,6 +636,9 @@ export function calculateMineralNeeds(
   // ========================================
 
   if (isHeifer) {
+    const pregnancyStage =
+      resolvePregnancyStage(cow)
+
     const calcium =
       getSafeNonNegativeNumber(
         INRA_STANDARDS
@@ -647,8 +664,12 @@ export function calculateMineralNeeds(
       weight
 
     return {
-      calcium,
-      phosphorus,
+      calcium:
+        calcium +
+        (pregnancyStage?.ca ?? 0),
+      phosphorus:
+        phosphorus +
+        (pregnancyStage?.p ?? 0),
       magnesium,
     }
   }

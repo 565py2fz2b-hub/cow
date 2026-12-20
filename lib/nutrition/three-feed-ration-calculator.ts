@@ -123,12 +123,42 @@ export function calculateThreeFeedRation(
     capaciteIngestion: CI,
   } = input
 
-  if (forageUFL <= 0 || forageVE <= 0) {
+  // تحقق شامل: NaN لا يجتاز مقارنات <=، وقسمة على CI=0 تعطي Infinity،
+  // فبدون هذا الفحص كانت النتيجة success=true بكميات NaN/سالبة.
+  const requiredPositive = [forageUFL, forageVE, BesUF, BesPDI, CI]
+  const requiredNonNegative = [
+    foragePDIE,
+    Sg,
+    concentrate1UFL,
+    concentrate1PDIE,
+    concentrate2UFL,
+    concentrate2PDIE,
+  ]
+  const optionalNonNegative = [
+    input.forageCalcium,
+    input.foragePhosphorus,
+    input.concentrate1Calcium,
+    input.concentrate1Phosphorus,
+    input.concentrate2Calcium,
+    input.concentrate2Phosphorus,
+    input.besoinCalcium,
+    input.besoinPhosphorus,
+    ufThreshold,
+  ]
+  const invalidInput =
+    requiredPositive.some((v) => !Number.isFinite(v) || v <= 0) ||
+    requiredNonNegative.some((v) => !Number.isFinite(v) || v < 0) ||
+    optionalNonNegative.some(
+      (v) => v !== undefined && (!Number.isFinite(v) || v < 0)
+    ) ||
+    !Number.isFinite(E)
+
+  if (invalidInput) {
     return {
       success: false,
       steps: [],
       warnings: [
-        "قيم العلف الخشن (UFL أو قيمة الإشغال) غير صالحة.",
+        "قيم مدخلة غير صالحة: يجب أن تكون الاحتياجات وسعة الاستهلاك وقيم العلف الخشن أرقامًا موجبة، وبقية القيم أرقامًا غير سالبة.",
       ],
       qiForage: 0,
       qiConcentrate1: 0,
@@ -203,6 +233,7 @@ export function calculateThreeFeedRation(
   // ========================================
 
   let qiConcentrate2 = 0
+  let infeasible = false
 
   const apportsPDIEBeforeC2 =
     qiForage * foragePDIE +
@@ -216,14 +247,17 @@ export function calculateThreeFeedRation(
     const denominator =
       concentrate2PDIE - Sg * foragePDIE
 
-    if (Math.abs(denominator) < 1e-9) {
+    if (denominator <= 1e-9) {
+      infeasible = true
       warnings.push(
-        "تعذر حساب المركّز الثاني - قيمه البروتينية قريبة جداً من العلف الخشن المصحح."
+        "تعذر حساب المركّز الثاني - قيمته البروتينية لا تتجاوز العلف الخشن المصحح بالاستبدال."
       )
     } else {
       qiConcentrate2 =
         (BesPDI - apportsPDIEBeforeC2) /
         denominator
+      // الاستبدال: كل كغ C2 يزيح Sg كغ علف خشن
+      qiForage = Math.max(0, qiForage - Sg * qiConcentrate2)
     }
   } else if (
     Math.abs(
@@ -235,9 +269,10 @@ export function calculateThreeFeedRation(
     const denominator =
       concentrate2PDIE - concentrate1PDIE
 
-    if (Math.abs(denominator) < 1e-9) {
+    if (denominator <= 1e-9) {
+      infeasible = true
       warnings.push(
-        "تعذر حساب المركّز الثاني - المركّزان متطابقان تقريباً بالقيمة البروتينية."
+        "تعذر حساب المركّز الثاني - قيمته البروتينية لا تتجاوز المركّز الأول، فالاستبدال لا يغطي العجز."
       )
     } else {
       qiConcentrate2 =
@@ -274,6 +309,7 @@ export function calculateThreeFeedRation(
     )
 
     if (!solution) {
+      infeasible = true
       steps.push(
         "protein_case_no_unique_solution"
       )
@@ -285,6 +321,7 @@ export function calculateThreeFeedRation(
       qiConcentrate2 = solution.y
 
       if (qiConcentrate1 < 0 || qiConcentrate2 < 0) {
+        infeasible = true
         warnings.push(
           "⚠️ الحل الرياضي أعطى كمية سالبة لأحد المركّزات - النتيجة غير قابلة للتطبيق عملياً بهذا التوليف من الأعلاف."
         )
@@ -312,10 +349,12 @@ export function calculateThreeFeedRation(
     qiConcentrate1 * concentrate1PDIE +
     qiConcentrate2 * concentrate2PDIE
 
-  const totalQuantity =
-    qiForage + qiConcentrate1 + qiConcentrate2
+  // مقارنة بوحدات الإشغال: العلف الخشن بقيمته، والمركزات بمعامل الاستبدال
+  const totalFillUnits =
+    qiForage * forageVE +
+    (qiConcentrate1 + qiConcentrate2) * Sg * forageVE
 
-  if (totalQuantity > CI * 1.05) {
+  if (totalFillUnits > CI * 1.05) {
     warnings.push(
       "⚠️ إجمالي الكمية المحسوبة يتجاوز سعة الاستهلاك التقريبية - راجع القيم المدخلة."
     )
@@ -349,7 +388,7 @@ export function calculateThreeFeedRation(
       input.besoinPhosphorus -
       apportsPhosphorus
 
-    if (deficitPhosphorus > 0.01) {
+    if (deficitPhosphorus > 0.01 && deficitCalcium > 0.01) {
       const rMineral =
         deficitCalcium / deficitPhosphorus
       const caToP = 1.6 * rMineral
@@ -359,6 +398,12 @@ export function calculateThreeFeedRation(
       )} (بناءً على العجز المتبقي: Ca ${deficitCalcium.toFixed(
         1
       )}g، P ${deficitPhosphorus.toFixed(1)}g)`
+    } else if (deficitPhosphorus > 0.01) {
+      mineralRatioNote =
+        "يوجد عجز فوسفور دون عجز كالسيوم - اختر مصدر فوسفور منخفض الكالسيوم."
+    } else if (deficitCalcium > 0.01) {
+      mineralRatioNote =
+        "يوجد عجز كالسيوم دون عجز فوسفور - اختر مصدر كالسيوم دون فوسفور إضافي."
     } else if (
       deficitCalcium <= 0 &&
       deficitPhosphorus <= 0
@@ -380,7 +425,7 @@ export function calculateThreeFeedRation(
       : 0
 
   return {
-    success: true,
+    success: !infeasible,
     steps,
     warnings,
     qiForage,

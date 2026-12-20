@@ -1,53 +1,25 @@
 "use client"
 
-import {
-  useEffect,
-  useMemo,
-  useState,
-} from "react"
+
+
 
 import {
-  AnimatePresence,
   motion,
 } from "framer-motion"
 
 import {
   Calculator,
-  Plus,
-  Trash2,
-  Sparkles,
-  AlertCircle,
-  CheckCircle,
-  Brain,
-  Save,
-  Info,
-  ChevronDown,
-  ChevronUp,
-  Download,
 } from "lucide-react"
 
-import {
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card"
 
-import { Button } from "@/components/ui/button"
-import { Badge } from "@/components/ui/badge"
-import { Input } from "@/components/ui/input"
 
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog"
 
-import type { Cow, FeedIngredient, ProductionGroup, Ration, RationComponent } from "@/types"
-import type { RationFormulationProps, AnalysisResult } from "./types"
-import { QuantityUnitInput } from "./quantity-unit-input"
+
+
+
+
+import type { Cow, Ration } from "@/types"
+import type { RationFormulationProps } from "./types"
 import { TargetSelector } from "./target-selector"
 import { SaveRationCard } from "./save-ration-card"
 import { SavedRations } from "./saved-rations"
@@ -59,23 +31,17 @@ import { RationAnalysis } from "./ration-analysis"
 import { RationPrintView } from "./ration-print-view"
 import { useRationFormulation } from "@/hooks/use-ration-formulation"
 import { useRationAnalysis } from "@/hooks/use-ration-analysis"
-import { useRationPrint } from "@/hooks/use-ration-print"
 
 import { toast } from "@/hooks/use-toast"
-import { generateId } from "@/lib/utils"
 
 import {
-  getAggregateNeeds,
   isDryCowAnimal,
   isHeiferAnimal,
   isLactatingCowAnimal,
-  optimizeRation,
-  validateRation,
 } from "@/lib/calculations"
 
 import {
   formulaTemplates,
-  normalizeFeedName,
 } from "@/lib/formula-templates"
 
 // ==========================================

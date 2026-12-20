@@ -1,7 +1,7 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { Users, Droplet, TrendingUp, AlertCircle, Calendar } from "lucide-react"
+import { Users, Droplet, AlertCircle, Calendar } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import type { Cow, Ration, HealthRecord } from "@/types"
@@ -86,7 +86,7 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
         className="space-y-2"
       >
         <h1 className="text-3xl font-bold text-gray-900">Tableau de bord</h1>
-        <p className="text-gray-600">Vue d'ensemble de votre exploitation laitière</p>
+        <p className="text-gray-600">Vue d&apos;ensemble de votre exploitation laitière</p>
       </motion.div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -259,7 +259,7 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
           </CardHeader>
           <CardContent>
             <p className="text-green-800">
-              L'efficacité de conversion alimentaire (FCE) mesure combien de litres de lait sont produits par kg de matière sèche consommée. Un bon FCE est généralement supérieur à 1.3 L/kg MS.
+              L&apos;efficacité de conversion alimentaire (FCE) mesure combien de litres de lait sont produits par kg de matière sèche consommée. Un bon FCE est généralement supérieur à 1.3 L/kg MS.
             </p>
           </CardContent>
         </Card>
