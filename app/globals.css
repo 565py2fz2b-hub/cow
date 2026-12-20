@@ -110,4 +110,141 @@
     -ms-overflow-style: none;
     scrollbar-width: none;
   }
+
+  /* ===== هوية ديناميكية: لوغو واسم التطبيق ===== */
+  .brand-tile {
+    background: linear-gradient(
+      135deg,
+      #065f46 0%,
+      #047857 30%,
+      #0b3d2c 55%,
+      #b45309 115%
+    );
+    background-size: 220% 220%;
+    animation: brand-tile-flow 9s ease-in-out infinite;
+  }
+  @keyframes brand-tile-flow {
+    0%,
+    100% {
+      background-position: 0% 40%;
+    }
+    50% {
+      background-position: 90% 60%;
+    }
+  }
+  /* لمعة تمر فوق البلاطة كل بضع ثوانٍ */
+  .brand-sweep {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      115deg,
+      transparent 30%,
+      rgb(255 255 255 / 0.35) 50%,
+      transparent 70%
+    );
+    transform: translateX(-130%);
+    animation: brand-sweep 5.5s ease-in-out infinite;
+  }
+  @keyframes brand-sweep {
+    0%,
+    55% {
+      transform: translateX(-130%);
+    }
+    85%,
+    100% {
+      transform: translateX(130%);
+    }
+  }
+  /* تموّج قطرة خفيف جدًا */
+  .brand-drop {
+    display: inline-flex;
+    animation: brand-drop-bob 4.5s ease-in-out infinite;
+  }
+  @keyframes brand-drop-bob {
+    0%,
+    100% {
+      transform: translateY(0) scale(1);
+    }
+    50% {
+      transform: translateY(-1.5px) scale(1.04);
+    }
+  }
+  /* اسم بتدرج زمردي/كهرماني منساب */
+  .brand-name {
+    background: linear-gradient(
+      100deg,
+      #064e3b 20%,
+      #059669 42%,
+      #d97706 58%,
+      #064e3b 80%
+    );
+    background-size: 220% 100%;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    animation: brand-name-flow 8s ease-in-out infinite;
+  }
+  .brand-name-dark {
+    background-image: linear-gradient(
+      100deg,
+      #ffffff 20%,
+      #a7f3d0 42%,
+      #fcd34d 58%,
+      #ffffff 80%
+    );
+  }
+  @keyframes brand-name-flow {
+    0%,
+    100% {
+      background-position: 0% 50%;
+    }
+    50% {
+      background-position: 95% 50%;
+    }
+  }
+  /* شارة V7 نابضة بخفة */
+  .brand-badge {
+    display: inline-block;
+    animation: brand-badge-pulse 3.2s ease-in-out infinite;
+  }
+  @keyframes brand-badge-pulse {
+    0%,
+    100% {
+      transform: scale(1);
+      box-shadow: 0 0 0 0 rgb(251 191 36 / 0.45);
+    }
+    50% {
+      transform: scale(1.07);
+      box-shadow: 0 0 0 4px rgb(251 191 36 / 0);
+    }
+  }
+  /* دخول ناعم للعنوان الفرعي عند تبديله */
+  .brand-subtitle {
+    animation: brand-subtitle-in 0.6s ease both;
+  }
+  @keyframes brand-subtitle-in {
+    from {
+      opacity: 0;
+      transform: translateY(3px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .brand-tile,
+    .brand-sweep,
+    .brand-drop,
+    .brand-name,
+    .brand-badge,
+    .brand-subtitle {
+      animation: none;
+    }
+    .brand-sweep {
+      display: none;
+    }
+  }
 }
