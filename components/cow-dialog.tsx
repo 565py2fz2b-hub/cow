@@ -84,6 +84,9 @@ const EMPTY_COW: Partial<Cow> = {
   animalCategory: "lactatingCow",
   isHeifer: false,
   healthStatus: "healthy",
+  housingSystem: undefined,
+  calvingBodyConditionScore: undefined,
+  potential305MilkKg: undefined,
 }
 
 function startOfLocalDay(date = new Date()) {
@@ -475,6 +478,10 @@ export function CowDialog({
         ? formData.dryPhaseOverride
         : undefined,
       healthStatus: formData.healthStatus ?? "healthy",
+      housingSystem: formData.housingSystem,
+      calvingBodyConditionScore:
+        formData.calvingBodyConditionScore,
+      potential305MilkKg: formData.potential305MilkKg,
     }
 
     onSave(completeCow)
@@ -687,6 +694,42 @@ export function CowDialog({
                   }
                 />
               </Field>
+
+              <Field label="الإسكان / النشاط — Logement (A1/A2/A3)">
+                <select
+                  value={formData.housingSystem ?? "A1"}
+                  onChange={(event) =>
+                    updateField(
+                      "housingSystem",
+                      event.target.value as Cow["housingSystem"]
+                    )
+                  }
+                  className="h-10 w-full rounded-md border border-gray-300 px-3"
+                >
+                  <option value="A1">A1 — حركة قليلة / Peu de déplacements</option>
+                  <option value="A2">A2 — حظيرة حرة / Stabulation libre</option>
+                  <option value="A3">A3 — رعي / Pâturage</option>
+                </select>
+              </Field>
+
+              <Field label="Note عند الولادة (اختياري، لتعبئة الاحتياطي)">
+                <Input
+                  type="number"
+                  min={1}
+                  max={5}
+                  step={0.25}
+                  value={formData.calvingBodyConditionScore ?? ""}
+                  onChange={(event) =>
+                    updateField(
+                      "calvingBodyConditionScore",
+                      event.target.value
+                        ? Number(event.target.value)
+                        : undefined
+                    )
+                  }
+                  placeholder="Optionnel"
+                />
+              </Field>
             </div>
           )}
 
@@ -794,6 +837,24 @@ export function CowDialog({
                           Number(event.target.value)
                         )
                       }
+                    />
+                  </Field>
+
+                  <Field label="الإنتاج الكامن 305 أيام كغ (اختياري)">
+                    <Input
+                      type="number"
+                      min={0}
+                      step={100}
+                      value={formData.potential305MilkKg ?? ""}
+                      onChange={(event) =>
+                        updateField(
+                          "potential305MilkKg",
+                          event.target.value
+                            ? Number(event.target.value)
+                            : undefined
+                        )
+                      }
+                      placeholder="Potentiel 305 j — optionnel"
                     />
                   </Field>
                 </>

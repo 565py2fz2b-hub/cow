@@ -658,43 +658,8 @@ export function calculateThreeFeedRation(
   }
 }
 
-// قيمة Sg افتراضية حسب نوع العلف الخشن (تقريب عملي من نطاقات INRA الملاحظة فعلياً)
-// المرجع: دريس ≈0.44، سيلاج عشب ≈0.53، سيلاج ذرة ≈0.70 (Faverdin et al., productions-animales.org)
-// هذي قيم افتراضية قابلة للتعديل يدوياً لكل علف - مو أرقام جامدة
-export function getDefaultSubstitutionRate(
-  feedName: string
-): number {
-  const normalized = feedName
-    .toLowerCase()
-    .trim()
-
-  const isCornSilage =
-    normalized.includes("maïs") ||
-    normalized.includes("mais") ||
-    normalized.includes("ذرة")
-
-  const isGrassSilage =
-    normalized.includes("ensilage") &&
-    (normalized.includes("herbe") ||
-      normalized.includes("عشب"))
-
-  const isHay =
-    normalized.includes("foin") ||
-    normalized.includes("دريس") ||
-    normalized.includes("paille") ||
-    normalized.includes("تبن")
-
-  if (isCornSilage) {
-    return 0.7
-  }
-
-  if (isGrassSilage) {
-    return 0.53
-  }
-
-  if (isHay) {
-    return 0.44
-  }
-
-  return 0.55
-}
+// قيمة Sg افتراضية حسب نوع العلف الخشن: تعريفها في ration-totals
+// (يستعملها التحقق العام والمحسّن أيضًا) وتُعاد تصديرها من هنا
+// لتوافق المستوردات الحالية. المرجع: دريس ≈0.44، سيلاج عشب
+// ≈0.53، سيلاج ذرة ≈0.70 (Faverdin et al.) — افتراضيات قابلة للتعديل.
+export { getDefaultSubstitutionRate } from "./ration-totals"

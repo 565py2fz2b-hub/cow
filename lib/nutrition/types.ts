@@ -11,6 +11,25 @@ export interface RationValidationResult {
   totalCalcium: number
   totalPhosphorus: number
   totalMagnesium: number
+  // bilan PDIN/PDIE (Agabriel 2007): PDIE هو totalPDI، وPDIN
+  // null عند غياب pdin عن أي مكوّن مستعمل (فحص ناقص مصرّح به)
+  totalPDIN: number | null
+  totalPDIE: number
+  limitingProtein: number | null
+  limitingProteinSource: "PDIN" | "PDIE" | null
+  pdinBalance: number | null
+  // apports Ca_abs/P_abs: null عند غياب البيانات الامتصاصية
+  totalCalciumAbsorbable: number | null
+  totalPhosphorusAbsorbable: number | null
+  absorbableMineralNeeds: {
+    calciumAbsorbable: number
+    phosphorusAbsorbable: number
+  }
+  calciumAbsorbableBalance: number | null
+  phosphorusAbsorbableBalance: number | null
+  // الاستبدال: سعة الخشن بعد إزاحة المركّز ومعامل Sg المستعمل
+  forageCapacityKg: number
+  substitutionRate: number
   foragePercent: number
   energyDensity: number
   proteinDensity: number
@@ -38,6 +57,9 @@ export interface RationValidationResult {
     calcium: number
     phosphorus: number
     magnesium: number
+    calciumAbsorbable: number | null
+    phosphorusAbsorbable: number | null
+    pdin: number | null
     intakeCapacity: number
     rationCost: number
   }

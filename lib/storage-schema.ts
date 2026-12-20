@@ -86,10 +86,18 @@ function isCow(value: unknown): value is Cow {
       isOneOf(value.dryPhaseOverride, ["far-off", "close-up"])) &&
     (value.healthStatus === undefined ||
       isOneOf(value.healthStatus, ["healthy", "sick", "treatment"])) &&
+    (value.housingSystem === undefined ||
+      isOneOf(value.housingSystem, ["A1", "A2", "A3"])) &&
     optionalFieldsValid(
       value,
       ["calvingDate", "lastCalvingDate", "notes", "groupId"],
-      ["daysPregnant", "geneticIndex", "targetDailyGain"],
+      [
+        "daysPregnant",
+        "geneticIndex",
+        "targetDailyGain",
+        "calvingBodyConditionScore",
+        "potential305MilkKg",
+      ],
       ["isHeifer"]
     )
   )

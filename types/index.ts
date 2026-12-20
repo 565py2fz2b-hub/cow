@@ -3,6 +3,11 @@ export type AnimalCategory =
   | "lactatingCow"
   | "dryCow"
 
+// نظام الإسكان/النشاط في منهجية Agabriel/INRA 2007 (جدول الاحتياجات):
+// A1 حركة قليلة (peu de déplacements)، A2 حظيرة حرة (stabulation libre)،
+// A3 رعي (pâturage). غيابه = A1 حتى لا تتغير بيانات قديمة.
+export type HousingSystem = "A1" | "A2" | "A3"
+
 export interface Cow {
   id: string
   name: string
@@ -28,6 +33,9 @@ export interface Cow {
   groupId?: string // مجموعة الإنتاج المنتمية لها البقرة (Groupe 1, Groupe 2...)
   dryPhaseOverride?: "far-off" | "close-up" // تحكم يدوي بمرحلة الجفاف (بداية الجفاف BACA+ أو Close-up BACA-) بدل الحساب التلقائي حسب التاريخ
   healthStatus?: "healthy" | "sick" | "treatment" // الحالة الصحية للبقرة
+  housingSystem?: HousingSystem // إسكان/نشاط A1/A2/A3 — يعدّل صيانة الطاقة
+  calvingBodyConditionScore?: number // note d'état عند الولادة — لتعبئة الاحتياطي؛ غيابها = BCS الحالي
+  potential305MilkKg?: number // الإنتاج الكامن على 305 أيام (كغ) — للتعبئة؛ غيابه يُقدَّر من الإنتاج اليومي
 }
 
 // مجموعة إنتاج - لتصنيف الأبقار حسب مستوى الإنتاج وتغذية كل مجموعة بنفس الوجبة
@@ -191,6 +199,11 @@ export interface NutritionNeeds {
   production: number
   pregnancy: number
   growth: number
+  // بنود طاقة منهجية الدروس (Agabriel 2007) — اختيارية لتوافق
+  // الكائنات المحفوظة/المبنية في أماكن أخرى:
+  // correctionE تُضاف، وmobilisation مقدار موجب يُخصم من total.
+  correctionE?: number
+  mobilisation?: number
   total: number
 }
 

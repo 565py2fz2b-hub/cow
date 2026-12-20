@@ -4,7 +4,7 @@ import { getSafeNumber, getSafeNonNegativeNumber } from "./numeric"
 import { isHeiferAnimal, isDryCowAnimal, isLactatingCowAnimal, isCloseUpAnimal } from "./animal-classification"
 import { getAggregateNeeds } from "./aggregate-needs"
 import { analyzeGroupAllotment } from "./group-allotment"
-import { calculateRationCost, dedupeFeeds } from "./ration-totals"
+import { analyzeSubstitution, calculateRationCost, dedupeFeeds } from "./ration-totals"
 import { validateRation } from "./ration-validation"
 
 // ==========================================
@@ -52,14 +52,49 @@ export function optimizeRation(
     return []
   }
 
+  // تصحيح E في احتياج المحسّن: بأفضل خشن مرشح (نفس معيار
+  // الاختيار أدناه تقريبًا) حتى لا يبني عليقة ثم يفاجئه التحقق
+  // باحتياج أعلى. التحقق النهائي يستعمل الخشن الأساسي الفعلي.
+  const candidateForage = availableFeeds
+    .filter(
+      (feed) =>
+        feed.type === "forage" &&
+        getSafeNonNegativeNumber(feed.ufl) > 0
+    )
+    .sort((first, second) => {
+      const score = (feed: FeedIngredient) =>
+        (getSafeNonNegativeNumber(feed.ufl) * 100) /
+        (Math.max(
+          0.01,
+          getSafeNumber(feed.fillValue, 1)
+        ) *
+          Math.max(
+            0.01,
+            getSafeNonNegativeNumber(feed.price, 0.01)
+          ))
+      return score(second) - score(first)
+    })[0]
+
   const {
     energy: energyNeeds,
     protein: proteinNeeds,
     minerals: mineralNeeds,
     intakeCapacity:
       theoreticalIntakeCapacity,
+    intakeCapacityUEL: theoreticalIntakeCapacityUEL,
   } = getAggregateNeeds(
-    safeTargetCows
+    safeTargetCows,
+    undefined,
+    candidateForage
+      ? {
+          forageFillValue:
+            candidateForage.fillValue !== undefined &&
+            Number.isFinite(candidateForage.fillValue)
+              ? candidateForage.fillValue
+              : 1,
+          forageUfl: candidateForage.ufl,
+        }
+      : undefined
   )
 
   if (
@@ -787,6 +822,48 @@ export function optimizeRation(
           maximumMineralQuantity
         )
       )
+    }
+  }
+
+  // ========================================
+  // قيد الاستبدال مركّز–خشن (درس ingestibilité):
+  // سعة الخشن = CI/VEF − Sg×مركّز؛ إن تجاوزها الخشن المبني
+  // خُفّض الخشن تناسبيًا بدل قصّ العليقة كلها لاحقًا.
+  // حدوده: Sg ثابت للخشن الأساسي، ولا يعيد توزيع المركّز.
+  // ========================================
+
+  if (theoreticalIntakeCapacityUEL > 0) {
+    const substitution = analyzeSubstitution(
+      optimized,
+      availableFeeds
+    )
+
+    if (
+      substitution.forageDryMatter > 0 &&
+      substitution.concentrateDryMatter > 0
+    ) {
+      const forageCapacityKg = Math.max(
+        0,
+        theoreticalIntakeCapacityUEL /
+          substitution.forageFillValue -
+          substitution.substitutionRate *
+            substitution.concentrateDryMatter
+      )
+
+      if (substitution.forageDryMatter > forageCapacityKg) {
+        const forageScale =
+          forageCapacityKg / substitution.forageDryMatter
+
+        optimized.forEach((component) => {
+          const ingredient = getIngredient(component.ingredientId)
+          if (ingredient?.type === "forage") {
+            component.quantity = Math.max(
+              0,
+              component.quantity * forageScale
+            )
+          }
+        })
+      }
     }
   }
 

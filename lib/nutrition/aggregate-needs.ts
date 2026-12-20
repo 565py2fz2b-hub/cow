@@ -1,7 +1,7 @@
 import type { Cow, NutritionNeeds } from "@/types"
 
 import { getSafeNonNegativeNumber } from "./numeric"
-import { calculateEnergyNeeds, calculateProteinNeeds, calculateMineralNeeds, calculateIntakeCapacity, calculateIntakeCapacityUEL } from "./cow-needs"
+import { calculateEnergyNeeds, calculateProteinNeeds, calculateMineralNeeds, calculateAbsorbableMineralNeeds, calculateIntakeCapacity, calculateIntakeCapacityUEL, type EnergyNeedsOptions } from "./cow-needs"
 
 // ==========================================
 // تجميع احتياجات المجموعة
@@ -11,7 +11,9 @@ export function getAggregateNeeds(
   cows: Cow[],
   // نسبة PDI/UFL في العليقة (غ/UFL) لمؤشر Ind_PDI في CI 2018؛
   // غيابها يعني Ind_PDI=1 (نسبة ≈100)
-  dietPdiPerUfl?: number
+  dietPdiPerUfl?: number,
+  // قيم العلف الخشن الأساسي لتصحيح E في سياق عليقة معلومة
+  energyOptions?: EnergyNeedsOptions
 ): {
   energy: NutritionNeeds
   protein: NutritionNeeds
@@ -20,6 +22,12 @@ export function getAggregateNeeds(
     calcium: number
     phosphorus: number
     magnesium: number
+  }
+
+  // احتياجات Ca_abs/P_abs على الأساس الامتصاصي (Agabriel 2007)
+  mineralsAbsorbable: {
+    calciumAbsorbable: number
+    phosphorusAbsorbable: number
   }
 
   // سعة متوقعة كغ مادة جافة/يوم (NRC) — للمحسّن/الفجوات/العرض
@@ -33,6 +41,8 @@ export function getAggregateNeeds(
     production: 0,
     pregnancy: 0,
     growth: 0,
+    correctionE: 0,
+    mobilisation: 0,
     total: 0,
   }
 
@@ -50,6 +60,11 @@ export function getAggregateNeeds(
     magnesium: 0,
   }
 
+  const mineralsAbsorbable = {
+    calciumAbsorbable: 0,
+    phosphorusAbsorbable: 0,
+  }
+
   let intakeCapacity = 0
   let intakeCapacityUEL = 0
 
@@ -59,6 +74,7 @@ export function getAggregateNeeds(
       energy,
       protein,
       minerals,
+      mineralsAbsorbable,
       intakeCapacity,
       intakeCapacityUEL,
     }
@@ -67,7 +83,8 @@ export function getAggregateNeeds(
   safeCows.forEach((cow) => {
     const cowEnergy =
       calculateEnergyNeeds(
-        cow
+        cow,
+        energyOptions
       )
 
     const cowProtein =
@@ -98,6 +115,18 @@ export function getAggregateNeeds(
     energy.growth +=
       getSafeNonNegativeNumber(
         cowEnergy.growth
+      )
+
+    energy.correctionE =
+      (energy.correctionE ?? 0) +
+      getSafeNonNegativeNumber(
+        cowEnergy.correctionE
+      )
+
+    energy.mobilisation =
+      (energy.mobilisation ?? 0) +
+      getSafeNonNegativeNumber(
+        cowEnergy.mobilisation
       )
 
     energy.total +=
@@ -145,6 +174,19 @@ export function getAggregateNeeds(
         cowMinerals.magnesium
       )
 
+    const cowAbsorbable =
+      calculateAbsorbableMineralNeeds(cow)
+
+    mineralsAbsorbable.calciumAbsorbable +=
+      getSafeNonNegativeNumber(
+        cowAbsorbable.calciumAbsorbable
+      )
+
+    mineralsAbsorbable.phosphorusAbsorbable +=
+      getSafeNonNegativeNumber(
+        cowAbsorbable.phosphorusAbsorbable
+      )
+
     intakeCapacity +=
       getSafeNonNegativeNumber(
         calculateIntakeCapacity(
@@ -165,6 +207,7 @@ export function getAggregateNeeds(
     energy,
     protein,
     minerals,
+    mineralsAbsorbable,
     intakeCapacity,
     intakeCapacityUEL,
   }
