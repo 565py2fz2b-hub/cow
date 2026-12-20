@@ -15,6 +15,8 @@
         "pregnancy": 0,
         "growth": 0,
         "correctionE": 1.39104,
+        "baseTotal": 18.0252,
+        "correctionENote": "تصحيح E تقدير خطي تقريبي مرتبط بكمية الحليب وخشن نموذجي، لا جدول TD الكامل",
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
         "growthGainMerged": false,
@@ -40,10 +42,12 @@
           "pregnancy": 0,
           "growth": 0,
           "correctionE": 1.39104,
+          "baseTotal": 18.0252,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
           "growthGainMerged": false,
-          "total": 19.41624
+          "total": 19.41624,
+          "correctionENote": "تصحيح E تقدير خطي تقريبي مرتبط بكمية الحليب وخشن نموذجي، لا جدول TD الكامل"
         },
         "protein": {
           "maintenance": 403.810054338246,
@@ -82,6 +86,7 @@
         "pregnancy": 0,
         "growth": 0,
         "correctionE": 0,
+        "baseTotal": 5.48,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
         "growthGainMerged": false,
@@ -107,6 +112,7 @@
           "pregnancy": 0,
           "growth": 0,
           "correctionE": 0,
+          "baseTotal": 5.48,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
           "growthGainMerged": false,
@@ -149,6 +155,7 @@
         "pregnancy": 0,
         "growth": 3.45,
         "correctionE": 0,
+        "baseTotal": 6.89,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
         "growthGainMerged": false,
@@ -174,6 +181,7 @@
           "pregnancy": 0,
           "growth": 3.45,
           "correctionE": 0,
+          "baseTotal": 6.89,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
           "growthGainMerged": false,
@@ -216,6 +224,7 @@
         "pregnancy": 2.6,
         "growth": 1.15,
         "correctionE": 0,
+        "baseTotal": 8.27,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
         "growthGainMerged": false,
@@ -241,6 +250,7 @@
           "pregnancy": 2.6,
           "growth": 1.15,
           "correctionE": 0,
+          "baseTotal": 8.27,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
           "growthGainMerged": false,
@@ -280,10 +290,12 @@
           "pregnancy": 0,
           "growth": 0,
           "correctionE": 2.58336,
+          "baseTotal": 34.2068,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
           "growthGainMerged": false,
-          "total": 36.79016
+          "total": 36.79016,
+          "correctionENote": "تصحيح E تقدير خطي تقريبي مرتبط بكمية الحليب وخشن نموذجي، لا جدول TD الكامل"
         },
         "protein": {
           "maintenance": 807.620108676493,
@@ -343,13 +355,14 @@
         "energy": {
           "maintenance": 11.2,
           "production": 0,
-          "pregnancy": 4.914285714286,
+          "pregnancy": 4.971428571429,
           "growth": 0,
           "correctionE": 0,
+          "baseTotal": 16.171428571429,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
           "growthGainMerged": false,
-          "total": 16.114285714286
+          "total": 16.171428571429
         },
         "protein": {
           "maintenance": 884.579533025354,
@@ -454,6 +467,7 @@
         "pregnancy": 0,
         "growth": 0,
         "correctionE": 0,
+        "baseTotal": 18.0252,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
         "growthGainMerged": false,
@@ -480,6 +494,25 @@
       "phosphorusBalance": -100,
       "magnesiumBalance": -100,
       "calciumToPhosphorus": 0,
+      "calciumToPhosphorusBasis": "total",
+      "calciumToPhosphorusAbsorbable": null,
+      "totalPotassium": 0,
+      "potassiumPercent": 0,
+      "rumenCoverage": {
+        "pdinPercent": 0,
+        "starchPercent": 0,
+        "rumenDegradableStarchPercent": 0,
+        "sugarsPercent": 0,
+        "etherExtractPercent": 0,
+        "forageNdfPercent": 0
+      },
+      "rumenLowerBounds": {
+        "pdinGrams": 0,
+        "starchPercent": 0,
+        "rumenDegradableStarchPercent": 0,
+        "sugarsPercent": 0,
+        "etherExtractPercent": 0
+      },
       "headCount": 1,
       "averagePerHead": {
         "dryMatter": 0,
@@ -594,10 +627,12 @@
         "pregnancy": 0,
         "growth": 0,
         "correctionE": 1.2768,
+        "baseTotal": 18.0252,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
         "growthGainMerged": false,
-        "total": 19.302
+        "total": 19.302,
+        "correctionENote": "تصحيح E تقدير خطي تقريبي مرتبط بكمية الحليب وخشن نموذجي، لا جدول TD الكامل"
       },
       "proteinNeeds": {
         "maintenance": 403.810054338246,
@@ -620,6 +655,25 @@
       "phosphorusBalance": -36.996098829649,
       "magnesiumBalance": -42.381903954304,
       "calciumToPhosphorus": 1.302373581011,
+      "calciumToPhosphorusBasis": "total",
+      "calciumToPhosphorusAbsorbable": null,
+      "totalPotassium": 148.7,
+      "potassiumPercent": 1,
+      "rumenCoverage": {
+        "pdinPercent": 0,
+        "starchPercent": 0,
+        "rumenDegradableStarchPercent": 0,
+        "sugarsPercent": 0,
+        "etherExtractPercent": 0,
+        "forageNdfPercent": 57.162071284465
+      },
+      "rumenLowerBounds": {
+        "pdinGrams": 0,
+        "starchPercent": 0,
+        "rumenDegradableStarchPercent": 0,
+        "sugarsPercent": 0,
+        "etherExtractPercent": 0
+      },
       "headCount": 1,
       "averagePerHead": {
         "dryMatter": 14.87,
@@ -663,7 +717,7 @@
         "استغلال سعة الاستهلاك 77% (14.9 من 19.3 كغ MS، المطلوب 85–110% للحلوب)",
         "طاقة 13.79 UFL مقابل صافي 19.30 وإجمالي قبل التعبئة 19.30 (توازن مقابل الإجمالي -28.6%، المطلوب ≥−5% مقابل الصافي ودون الإجمالي+10%)",
         "بروتين 1294 مقابل 1891 g PDI (توازن -31.6%، المطلوب −5% إلى +15%)",
-        "معادن: Ca -58.9%، P -37.0%، Mg -42.4% (0.17% MS، سقف 0.50%)، Ca:P 1.30 (المطلوب 1.5–2.5)"
+        "معادن (أساس إجمالي): Ca -58.9%، P -37.0%، Mg -42.4% (0.17% MS، سقف 0.50%)، Ca:P إجمالي 1.30 (المطلوب 1.5–2.5)"
       ],
       "grossEnergyNeed": 19.302,
       "energyBalanceVsGrossPercent": -28.569578282043,
@@ -680,11 +734,15 @@
         "⚠️ نقص في الكالسيوم (63.1 مقابل 153.4 g)",
         "⚠️ نقص في الفوسفور (48.5 مقابل 76.9 g)",
         "⚠️ نقص في المغنيسيوم (25.1 مقابل 43.6 g)",
-        "⚠️ نسبة Ca:P غير متوازنة (1.30 مقابل المثلى 2)"
+        "⚠️ نسبة Ca:P إجمالي غير متوازنة (1.30 مقابل المثلى 2)"
       ],
       "dataQualityNotices": [
-        "ℹ️ فحص PDIN/PDIE ناقص: بعض المكونات بلا قيمة PDIN، فيُعرض PDIE فقط وقد يكون PDIN هو المحدِّد فعليًا",
+        "ℹ️ فحص PDIN/PDIE ناقص التغطية (0% من DM): المعروف حد أدنى 0 غ، وقد يكون PDIN هو المحدِّد فعليًا",
         "ℹ️ فحص Ca_abs/P_abs ناقص: بعض المكونات بلا قيم امتصاصية، فيُعرض أساس Ca/P الإجمالي فقط",
+        "ℹ️ النشا: حد أدنى معروف 0.0% DM — ناقص التغطية (0% من DM)، فلا يُحسم بقاؤه دون سقف 28%",
+        "ℹ️ النشا المتحلل كرشيًا: حد أدنى معروف 0.0% DM — ناقص التغطية (0% من DM)، فلا يُحسم بقاؤه دون سقف 20%",
+        "ℹ️ السكريات: حد أدنى معروف 0.0% DM — ناقص التغطية (0% من DM)، فلا يُحسم بقاؤه دون سقف 8%",
+        "ℹ️ الدهن الخام: حد أدنى معروف 0.0% DM — ناقص التغطية (0% من DM)، فلا يُحسم بقاؤه دون سقف 6%",
         "ℹ️ فحص DCAD ناقص: تعذّر حساب DCAD لعدم اكتمال Na/K/Cl/S (Test Hay: ينقص Cl الكلور، S الكبريت؛ Test Grain: ينقص Cl الكلور، S الكبريت؛ Test Mineral: ينقص Cl الكلور، S الكبريت) — لا يُفترض صفر لأي عنصر",
         "ℹ️ فحص النشا/النشا السريع ناقص: تعذّر حساب النشا الكلي/المتحلل كرشيًا (Test Hay: ينقص starch النشا؛ Test Grain: ينقص starch النشا) — لا يُفترض صفر"
       ],

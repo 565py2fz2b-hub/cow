@@ -55,13 +55,20 @@ export function validateRation(
   let totalPhosphorus = 0
   let totalMagnesium = 0
   let totalSodium = 0
+  let totalPotassium = 0
+  // تغطية بيانات الكرش (PR #27): DM معروف لكل مؤشر
+  let pdinKnownDm = 0
+  let starchKnownDm = 0
+  let rumenStarchKnownDm = 0
+  let sugarsKnownDm = 0
+  let etherKnownDm = 0
+  let forageNdfKnownDm = 0
   let totalAsFedKg = 0
   let totalCrudeProteinKg = 0
   let forageDryMatter = 0
   // PDIN وCa_abs/P_abs: تُجمع فقط إن توفرت لكل مكوّن مستعمل،
   // وإلا null مع تصريح بأن الفحص ناقص (لا تخمين قيم)
   let totalPDIN = 0
-  let pdinComplete = true
   let forageNdfKg = 0
   let starchKg = 0
   let rumenDegradableStarchKg = 0
@@ -213,6 +220,9 @@ export function validateRation(
         getSafeNonNegativeNumber(
           ingredient.sodium
         )
+      totalPotassium +=
+        quantity *
+        getSafeNonNegativeNumber(ingredient.potassium)
 
       if (
         ingredient.pdin !== undefined &&
@@ -221,8 +231,8 @@ export function validateRation(
         totalPDIN +=
           quantity *
           getSafeNonNegativeNumber(ingredient.pdin)
+        pdinKnownDm += quantity
       } else {
-        pdinComplete = false
       }
 
       if (
@@ -251,6 +261,12 @@ export function validateRation(
       ) {
         forageDryMatter +=
           quantity
+        if (
+          ingredient.ndf !== undefined &&
+          Number.isFinite(ingredient.ndf)
+        ) {
+          forageNdfKnownDm += quantity
+        }
         forageNdfKg += quantity * (ndfPercent / 100)
         if (ingredient.forageForm === "ground") {
           groundForageKg += quantity
@@ -275,6 +291,7 @@ export function validateRation(
         starchComplete = false
         rumenStarchComplete = false
       } else {
+        starchKnownDm += quantity
         starchKg += starchPart
         // نشا متحلل كرشيًا: يحتاج معامل تحلل الحبة؛
         // نشا صفري لا يحتاج معاملًا
@@ -289,16 +306,23 @@ export function validateRation(
             "معامل تحلل النشا كرشيًا"
           )
         } else {
+          rumenStarchKnownDm += quantity
           rumenDegradableStarchKg +=
             starchPart * (degradability ?? 0)
         }
       }
       const sugarsPart = nutrientKg(ingredient.sugars)
       if (sugarsPart === null) sugarsComplete = false
-      else sugarsKg += sugarsPart
+      else {
+        sugarsKnownDm += quantity
+        sugarsKg += sugarsPart
+      }
       const etherPart = nutrientKg(ingredient.etherExtract)
       if (etherPart === null) etherExtractComplete = false
-      else etherExtractKg += etherPart
+      else {
+        etherKnownDm += quantity
+        etherExtractKg += etherPart
+      }
 
       if (isMolassesFeed(ingredient)) molassesKg += quantity
       if (isCottonseedFeed(ingredient)) cottonseedKg += quantity
@@ -327,6 +351,29 @@ export function validateRation(
     ? percentOfDm(etherExtractKg)
     : null
   const forageNdfPercent = percentOfDm(forageNdfKg)
+  // تغطية DM لكل مؤشر كرش وحدود دنيا معروفة (PR #27):
+  // الناقص لا يُعامل صفرًا؛ المعروف حد أدنى مصرّح به
+  const coverageOf = (knownDm: number) =>
+    totalDM > 0 ? Math.min(100, (knownDm / totalDM) * 100) : 0
+  const rumenCoverage = {
+    pdinPercent: coverageOf(pdinKnownDm),
+    starchPercent: coverageOf(starchKnownDm),
+    rumenDegradableStarchPercent: coverageOf(rumenStarchKnownDm),
+    sugarsPercent: coverageOf(sugarsKnownDm),
+    etherExtractPercent: coverageOf(etherKnownDm),
+    forageNdfPercent: coverageOf(forageNdfKnownDm),
+  }
+  const rumenLowerBounds = {
+    pdinGrams: totalPDIN,
+    starchPercent: percentOfDm(starchKg),
+    rumenDegradableStarchPercent: percentOfDm(
+      rumenDegradableStarchKg
+    ),
+    sugarsPercent: percentOfDm(sugarsKg),
+    etherExtractPercent: percentOfDm(etherExtractKg),
+  }
+  const potassiumPercent =
+    totalDM > 0 ? totalPotassium / (totalDM * 10) : 0
   const molassesPercent = percentOfDm(molassesKg)
   const cottonseedPercent = percentOfDm(cottonseedKg)
   const saltPercent = percentOfDm(saltKg)
@@ -763,57 +810,72 @@ export function validateRation(
     )
   }
 
-  // تنبيها كيتوزية سريعان (أول 60 يومًا): TB/TP فوق 1.40
-  // وهبوط BCS من الولادة ≥0.75 — تحذيران لا يغيّران الحكم
+  // عتبات FPR موحدة حسب المرجع (PR #27): طبيعي
+  // 1.20–1.40، أصفر >1.40–1.50 أول 100 يوم (وترقية
+  // 1.33–1.40 لمراقبة صفراء إن اجتمعت مع هبوط BCS
+  // >0.5)، أحمر >1.50 مع فحص BHB. هبوط BCS وحده
+  // يبقى تنبيهًا أول 60 يومًا كما كان.
   for (const cow of safeTargetCows) {
-    if (
-      !isLactatingCowAnimal(cow) ||
-      getSafeNonNegativeNumber(cow.daysInMilk) >
-        INRA_STANDARDS.MOBILISATION.EARLY_LACTATION_DAYS
-    ) {
-      continue
-    }
+    if (!isLactatingCowAnimal(cow)) continue
+    const dim = getSafeNonNegativeNumber(cow.daysInMilk)
     const label = cow.name || cow.earTag || "بقرة"
     const tb = getSafeNonNegativeNumber(cow.milkFat)
     const tp = getSafeNonNegativeNumber(cow.milkProtein)
-    if (tb > 0 && tp > 0) {
-      const ratio = tb / tp
-      if (ratio >= INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO) {
-        warnings.push(
-          `🟡 اشتباه كيتوزية تحت سريرية (${label}): TB/TP = ${ratio.toFixed(2)} عند/فوق عتبة ${INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO.toFixed(2)} في أول 60 يومًا`
-        )
-        recommendations.push(
-          "افحص كيتونات الدم/الحليب (BHB) وراجع كثافة طاقة عليقة بداية الإدرار"
-        )
-      } else if (
-        ratio >= INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_EARLY_MIN
-      ) {
-        warnings.push(
-          `🟡 تنبيه كيتوز مبكر خفيف (${label}): TB/TP = ${ratio.toFixed(2)} في مجال المراقبة ${INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_EARLY_MIN.toFixed(2)}–${INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO.toFixed(2)} في أول 60 يومًا — دون عتبة الاشتباه القوية لكنه يستحق المتابعة`
-        )
-        recommendations.push(
-          "راقب BHB وBCS والابتلاع أسبوعيًا، وكثّف طاقة بداية الإدرار ضمن حدود الألياف إن استمر الارتفاع"
-        )
-      }
-    }
     const calvingBcs = getSafeNumber(
       cow.calvingBodyConditionScore,
       Number.NaN
     )
     const currentBcs = getSafeNumber(cow.bodyConditionScore, Number.NaN)
+    const bcsDrop =
+      Number.isFinite(calvingBcs) && Number.isFinite(currentBcs)
+        ? calvingBcs - currentBcs
+        : 0
     if (
-      Number.isFinite(calvingBcs) &&
-      Number.isFinite(currentBcs) &&
-      calvingBcs - currentBcs >
-        INRA_STANDARDS.MOBILISATION.BCS_DROP_WARN
+      tb > 0 &&
+      tp > 0 &&
+      dim <= INRA_STANDARDS.MOBILISATION.KETOSIS_FPR_WINDOW_DAYS
     ) {
-      const drop = calvingBcs - currentBcs
+      const ratio = tb / tp
+      const high = INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_HIGH
+      const watch = INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO
+      const earlyMin =
+        INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_EARLY_MIN
+      if (ratio > high) {
+        warnings.push(
+          `🔴 خطر كيتوزية مرتفع (${label}): TB/TP = ${ratio.toFixed(2)} فوق ${high.toFixed(2)} في أول 100 يوم — افحص BHB بالدم فورًا وراجع طاقة بداية الإدرار`
+        )
+        recommendations.push(
+          "فحص BHB بالدم اليوم، وكثافة طاقة أعلى ضمن حدود الألياف، ومراقبة ابتلاع/BCS يوميًا"
+        )
+      } else if (ratio > watch) {
+        warnings.push(
+          `🟡 مراقبة كيتوزية (${label}): TB/TP = ${ratio.toFixed(2)} في مجال ${watch.toFixed(2)}–${high.toFixed(2)} في أول 100 يوم (الطبيعي 1.20–1.40)`
+        )
+        recommendations.push(
+          "راقب BHB وBCS والابتلاع أسبوعيًا، وكثّف طاقة بداية الإدرار ضمن حدود الألياف إن استمر الارتفاع"
+        )
+      } else if (
+        ratio >= earlyMin &&
+        bcsDrop > INRA_STANDARDS.MOBILISATION.BCS_DROP_WARN
+      ) {
+        warnings.push(
+          `🟡 مراقبة كيتوزية مرقّاة (${label}): TB/TP = ${ratio.toFixed(2)} مع هبوط BCS ‏${bcsDrop.toFixed(2)} نقطة (>0.5) في أول 100 يوم`
+        )
+        recommendations.push(
+          "افحص BHB وراقب BCS والابتلاع أسبوعيًا رغم بقاء النسبة داخل الطبيعي"
+        )
+      }
+    }
+    if (
+      dim <= INRA_STANDARDS.MOBILISATION.EARLY_LACTATION_DAYS &&
+      bcsDrop > INRA_STANDARDS.MOBILISATION.BCS_DROP_WARN
+    ) {
       const strong =
-        drop >= INRA_STANDARDS.MOBILISATION.KETOSIS_BCS_DROP
+        bcsDrop >= INRA_STANDARDS.MOBILISATION.KETOSIS_BCS_DROP
       warnings.push(
         strong
-          ? `🔴 هبوط حالة جسم سريع (${label}): من ${calvingBcs.toFixed(2)} عند الولادة إلى ${currentBcs.toFixed(2)} (−${drop.toFixed(2)} نقطة) خلال أول 60 يومًا — عند/فوق 0.75، وتيرة تعبئة خطرة مرتبطة بفرط الكيتونيات`
-          : `🟡 فقدان حالة جسم (${label}): من ${calvingBcs.toFixed(2)} عند الولادة إلى ${currentBcs.toFixed(2)} (−${drop.toFixed(2)} نقطة) خلال أول 60 يومًا — فوق 0.5، راقب الكيتونات والابتلاع`
+          ? `🔴 هبوط حالة جسم سريع (${label}): من ${calvingBcs.toFixed(2)} عند الولادة إلى ${currentBcs.toFixed(2)} (−${bcsDrop.toFixed(2)} نقطة) خلال أول 60 يومًا — عند/فوق 0.75، وتيرة تعبئة خطرة مرتبطة بفرط الكيتونيات`
+          : `🟡 فقدان حالة جسم (${label}): من ${calvingBcs.toFixed(2)} عند الولادة إلى ${currentBcs.toFixed(2)} (−${bcsDrop.toFixed(2)} نقطة) خلال أول 60 يومًا — فوق 0.5، راقب الكيتونات والابتلاع`
       )
       recommendations.push(
         "قلّل تعبئة الاحتياطي برفع سحب الطاقة من العليقة وراقب BCS وBHB أسبوعيًا"
@@ -907,6 +969,27 @@ export function validateRation(
           )
           recommendations.push(
             "عليقة جفاف مخففة مضبوطة الطاقة بلا تسمين، ومراقبة BCS حتى الولادة؛ لا تنحيف قسري في الجفاف"
+          )
+        }
+      }
+
+      // قصّ ΔBW جافة بالغة آخر شهر (PR #27، X14)
+      if (
+        isDryCowAnimal(cow) &&
+        !isHeiferAnimal(cow) &&
+        daysPregnant !== undefined &&
+        daysPregnant >= INRA_STANDARDS.GESTATION.LENGTH_DAYS - 30
+      ) {
+        const rawGain = getSafeNumber(
+          cow.dailyWeightChangeKg,
+          Number.NaN
+        )
+        if (Number.isFinite(rawGain) && rawGain > 0.25) {
+          warnings.push(
+            `🟡 زيادة وزن عالية آخر شهر جفاف (${label}): ΔBW مدخل +${rawGain.toFixed(2)} كغ/يوم عند حمل ${Math.round(daysPregnant)} يومًا — قُصّ حسابيًا عند +0.25 كغ/يوم؛ لا دفعة وزن في آخر 30 يومًا، ركّز على كثافة متوازنة ومراقبة ولادة`
+          )
+          recommendations.push(
+            "لا تستهدف كسب وزن سريعًا في آخر شهر؛ استرجاع الحالة مبكرًا في الموسم القادم أأمن"
           )
         }
       }
@@ -1084,7 +1167,13 @@ export function validateRation(
   // القيمة الفعلية هي الأصغر (المحدِّد) بينهما
   // ========================================
 
-  const pdinAvailable = totalDM > 0 && pdinComplete
+  // قيد PDIN يعمل عند تغطية ≥90% DM (PR #27): المعروف
+  // حد أدنى، فكسره مؤكد إن نزل حتى الحد الأدنى عن
+  // الاحتياج؛ دون 90% حكم مبدئي لا متوازنة بالكامل
+  const pdinCoverageSufficient =
+    rumenCoverage.pdinPercent >=
+    INRA_STANDARDS.RATION_CONSTRAINTS.RUMEN_COVERAGE_MIN_PERCENT
+  const pdinAvailable = totalDM > 0 && pdinCoverageSufficient
   const totalPDINValue = pdinAvailable ? totalPDIN : null
   const limitingProtein = pdinAvailable
     ? Math.min(totalPDIN, totalPDI)
@@ -1099,9 +1188,9 @@ export function validateRation(
       ? ((totalPDIN - proteinNeeds.total) / proteinNeeds.total) * 100
       : null
 
-  if (totalDM > 0 && !pdinComplete) {
+  if (totalDM > 0 && !pdinCoverageSufficient) {
     dataQualityNotices.push(
-      "ℹ️ فحص PDIN/PDIE ناقص: بعض المكونات بلا قيمة PDIN، فيُعرض PDIE فقط وقد يكون PDIN هو المحدِّد فعليًا"
+      `ℹ️ فحص PDIN/PDIE ناقص التغطية (${rumenCoverage.pdinPercent.toFixed(0)}% من DM): المعروف حد أدنى ${totalPDIN.toFixed(0)} غ، وقد يكون PDIN هو المحدِّد فعليًا`
     )
     recommendations.push(
       "أدخل قيم PDIN من جداول INRA في مكتبة الأعلاف لإكمال bilan البروتين"
@@ -1268,49 +1357,54 @@ export function validateRation(
       )
     }
   }
+  const confirmedRumenCapBreaches: string[] = []
   // قيود مكوّنات/مغذيات عملية (دبس/قطن/نشا/سكريات/دهن/NDF خشن)
   if (totalDM > 0) {
-    const capWarnings: Array<[number | null, number, string]> = [
-      [
-        molassesPercent,
-        rationConstraints.MOLASSES_MAX_PERCENT,
-        "الدبس",
-      ],
-      [
-        cottonseedPercent,
-        rationConstraints.COTTONSEED_MAX_PERCENT,
-        "كسبة القطن",
-      ],
-      [
-        starchPercent,
-        rationConstraints.STARCH_MAX_PERCENT,
-        "النشا",
-      ],
-      [
-        rumenDegradableStarchPercent,
-        rationConstraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT,
-        "النشا المتحلل كرشيًا",
-      ],
-      [
-        sugarsPercent,
-        rationConstraints.SUGARS_MAX_PERCENT,
-        "السكريات",
-      ],
-      [
-        etherExtractPercent,
-        rationConstraints.ETHER_EXTRACT_MAX_PERCENT,
-        "الدهن الخام",
-      ],
+    // سقوف كرش بحدود دنيا معروفة (PR #27): تجاوز الحد
+    // الأدنى وحده للسقف تجاوز مؤكد يُسقط «متوازنة
+    // بالكامل»؛ ودون السقف مع تغطية ناقصة يُعرض حدًا
+    // أدنى/ناقص التغطية لا قيمة مكتملة صامتة
+    const capWarnings: Array<
+      [number, number, string, number]
+    > = [
+      [molassesPercent, rationConstraints.MOLASSES_MAX_PERCENT, "الدبس", 100],
+      [cottonseedPercent, rationConstraints.COTTONSEED_MAX_PERCENT, "كسبة القطن", 100],
+      [rumenLowerBounds.starchPercent, rationConstraints.STARCH_MAX_PERCENT, "النشا", rumenCoverage.starchPercent],
+      [rumenLowerBounds.rumenDegradableStarchPercent, rationConstraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT, "النشا المتحلل كرشيًا", rumenCoverage.rumenDegradableStarchPercent],
+      [rumenLowerBounds.sugarsPercent, rationConstraints.SUGARS_MAX_PERCENT, "السكريات", rumenCoverage.sugarsPercent],
+      [rumenLowerBounds.etherExtractPercent, rationConstraints.ETHER_EXTRACT_MAX_PERCENT, "الدهن الخام", rumenCoverage.etherExtractPercent],
     ]
-    for (const [percent, cap, label] of capWarnings) {
-      if (percent !== null && percent > cap) {
+    for (const [percent, cap, label, coverage] of capWarnings) {
+      if (percent > cap) {
+        confirmedRumenCapBreaches.push(
+          `${label} حد أدنى معروف ${percent.toFixed(1)}% DM (تغطية ${coverage.toFixed(0)}%) فوق سقف ${cap}%`
+        )
         warnings.push(
-          `⚠️ ${label} مرتفع: ${percent.toFixed(1)}% من المادة الجافة مقابل حد عملي ${cap}%`
+          `⚠️ ${label} مرتفع مؤكدًا: حد أدنى معروف ${percent.toFixed(1)}% من المادة الجافة (تغطية بيانات ${coverage.toFixed(0)}%) مقابل حد عملي ${cap}%`
         )
         recommendations.push(
           `خفّض ${label} أو استبدله بمصدر طاقة/بروتين أأمن للكرش`
         )
+      } else if (
+        coverage <
+        rationConstraints.RUMEN_COVERAGE_MIN_PERCENT
+      ) {
+        dataQualityNotices.push(
+          `ℹ️ ${label}: حد أدنى معروف ${percent.toFixed(1)}% DM — ناقص التغطية (${coverage.toFixed(0)}% من DM)، فلا يُحسم بقاؤه دون سقف ${cap}%`
+        )
       }
+    }
+    // تضاد K×Mg (PR #27): بوتاسيوم مرتفع يضعف امتصاص Mg
+    if (
+      potassiumPercent >
+      rationConstraints.POTASSIUM_MG_WARN_PERCENT
+    ) {
+      warnings.push(
+        `🟡 تضاد K×Mg: بوتاسيوم العليقة ${potassiumPercent.toFixed(2)}% DM فوق ${rationConstraints.POTASSIUM_MG_WARN_PERCENT.toFixed(1)}% — امتصاص المغنيسيوم الكرشي أضعف، فراقب Mg الفعلي وأعراض نقصه خاصة مع خشن غني بالبوتاسيوم`
+      )
+      recommendations.push(
+        "ارفع هامش Mg ضمن سقف الحذر أو خفّض مصادر البوتاسيوم (سيلاج/بقوليات غنية بـK) في فترة الخطر"
+      )
     }
     if (
       forageNdfPercent <
@@ -1668,7 +1762,7 @@ export function validateRation(
     hasInvalidMineralRatio
   ) {
     warnings.push(
-      `⚠️ نسبة Ca:P غير متوازنة (${calciumToPhosphorus.toFixed(
+      `⚠️ نسبة Ca:P إجمالي غير متوازنة (${calciumToPhosphorus.toFixed(
         2
       )} مقابل المثلى ${optimalCaToP})`
     )
@@ -1864,11 +1958,14 @@ export function validateRation(
   }
   if (!mineralsAreBalanced && totalDM > 0) {
     balanceReasons.push(
-      `معادن: Ca ${calciumBalance.toFixed(1)}%، P ${phosphorusBalance.toFixed(1)}%، Mg ${magnesiumBalance.toFixed(1)}% (${magnesiumPercent.toFixed(2)}% MS، سقف ${magnesiumCeilingPercent.toFixed(2)}%)، Ca:P ${calciumToPhosphorus.toFixed(2)} (المطلوب ${minimumCaToP}–${maximumCaToP})`
+      `معادن (أساس إجمالي): Ca ${calciumBalance.toFixed(1)}%، P ${phosphorusBalance.toFixed(1)}%، Mg ${magnesiumBalance.toFixed(1)}% (${magnesiumPercent.toFixed(2)}% MS، سقف ${magnesiumCeilingPercent.toFixed(2)}%)، Ca:P إجمالي ${calciumToPhosphorus.toFixed(2)} (المطلوب ${minimumCaToP}–${maximumCaToP})`
     )
   }
   if (!allotmentIsAcceptable) {
     balanceReasons.push("مجموعة غير متجانسة المراحل الفسيولوجية")
+  }
+  for (const breach of confirmedRumenCapBreaches) {
+    balanceReasons.push(`سقف كرش منكسر مؤكدًا: ${breach}`)
   }
 
   const isBalanced =
@@ -1879,7 +1976,23 @@ export function validateRation(
     proteinIsBalanced &&
     fiberIsBalanced &&
     mineralsAreBalanced &&
-    allotmentIsAcceptable
+    allotmentIsAcceptable &&
+    confirmedRumenCapBreaches.length === 0
+
+  // بيانات كرش ناقصة جوهرية (PR #27): تغطية PDIN أو
+  // نشا دون 90% DM تمنع «متوازنة بالكامل» ولو مرّت
+  // قيود التركيب — حكم مبدئي مصرّح به
+  const rumenDataIncomplete =
+    totalDM > 0 &&
+    (rumenCoverage.pdinPercent <
+      rationConstraints.RUMEN_COVERAGE_MIN_PERCENT ||
+      rumenCoverage.starchPercent <
+        rationConstraints.RUMEN_COVERAGE_MIN_PERCENT)
+  if (isBalanced && rumenDataIncomplete && !criticalEnergyDeficit) {
+    balanceReasons.push(
+      `بيانات كرش ناقصة: تغطية PDIN ‏${rumenCoverage.pdinPercent.toFixed(0)}% ونشا ${rumenCoverage.starchPercent.toFixed(0)}% من DM (العتبة ${rationConstraints.RUMEN_COVERAGE_MIN_PERCENT}%)`
+    )
+  }
 
   // حكم العرض الموحد: عجز حرج يتقدم على «متوازنة» حتى
   // لو مرّت قيود التركيب مقابل الصافي (تعبئة تلقائية)،
@@ -1888,15 +2001,19 @@ export function validateRation(
   const verdict: RationValidationResult["verdict"] =
     criticalEnergyDeficit
       ? "critical_deficit"
-      : isBalanced
-        ? "balanced"
-        : "unbalanced"
+      : isBalanced && rumenDataIncomplete
+        ? "balanced_provisional"
+        : isBalanced
+          ? "balanced"
+          : "unbalanced"
   const verdictLabel =
     verdict === "critical_deficit"
       ? "أفضل ممكن ضمن السعة — عجز حرج"
-      : verdict === "balanced"
-        ? "متوازنة بالكامل"
-        : "غير متوازنة"
+      : verdict === "balanced_provisional"
+        ? "متوازنة مبدئيًا — بيانات كرش ناقصة"
+        : verdict === "balanced"
+          ? "متوازنة بالكامل"
+          : "غير متوازنة"
 
   // MS جافات/تحضير دون 1.5% من الوزن رغم توازن الطاقة:
   // مادة مادية قليلة قد تسبب جوعًا وتنافس معلف؛ اقتراح
@@ -2182,6 +2299,18 @@ export function validateRation(
     phosphorusBalance,
     magnesiumBalance,
     calciumToPhosphorus,
+    calciumToPhosphorusBasis: "total" as const,
+    calciumToPhosphorusAbsorbable:
+      totalCalciumAbsorbableValue !== null &&
+      totalPhosphorusAbsorbableValue !== null &&
+      totalPhosphorusAbsorbableValue > 0
+        ? totalCalciumAbsorbableValue /
+          totalPhosphorusAbsorbableValue
+        : null,
+    totalPotassium,
+    potassiumPercent,
+    rumenCoverage,
+    rumenLowerBounds,
 
     headCount,
     averagePerHead,

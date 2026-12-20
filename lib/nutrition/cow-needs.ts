@@ -116,8 +116,38 @@ export function getMilkProteinGPerKg(
 type PregnancyStage =
   (typeof INRA_STANDARDS.PREGNANCY_STAGES)[number]
 
+export type PregnancyTier = "light" | "standard" | "heavy"
+
+/**
+ * شريحة وزن المولود للحمل (PR #27): Jersey أو وزن
+ * ≤480كغ خفيف، سلالة ثقيلة أو وزن ≥780كغ ثقيل، غير
+ * ذلك قياسي. وسيط سلالة/وزن موثق لغياب حقل وزن مولود
+ * متوقع؛ يزيل تساوي Jersey ‏340كغ مع Holstein ‏700كغ.
+ */
+export function getPregnancyTier(cow?: Cow): PregnancyTier {
+  if (!cow) return "standard"
+  const breed = (cow.breed ?? "").toLowerCase()
+  const weight = getSafeWeight(cow)
+  if (
+    breed.includes("jersey") ||
+    (weight > 0 && weight <= 480)
+  ) {
+    return "light"
+  }
+  if (
+    breed.includes("simmental") ||
+    breed.includes("fleckvieh") ||
+    breed.includes("charolais") ||
+    weight >= 780
+  ) {
+    return "heavy"
+  }
+  return "standard"
+}
+
 export function getPregnancyStage(
-  daysPregnant?: number
+  daysPregnant?: number,
+  cow?: Cow
 ): PregnancyStage | undefined {
   if (
     daysPregnant === undefined ||
@@ -126,7 +156,8 @@ export function getPregnancyStage(
     return undefined
   }
 
-  const stages = INRA_STANDARDS.PREGNANCY_STAGES
+  const stages =
+    INRA_STANDARDS.PREGNANCY_TIERS[getPregnancyTier(cow)]
   const halfWindow =
     INRA_STANDARDS.GESTATION.STAGE_SMOOTHING_HALF_WINDOW_DAYS
 
@@ -183,10 +214,10 @@ export function getPregnancyStage(
 function resolvePregnancyStage(
   cow: Cow
 ): PregnancyStage | undefined {
-  const stage =
-    getPregnancyStage(
-      getEffectiveDaysPregnant(cow)
-    )
+  const stage = getPregnancyStage(
+    getEffectiveDaysPregnant(cow),
+    cow
+  )
 
   if (stage) {
     return stage
@@ -203,7 +234,7 @@ function resolvePregnancyStage(
     getEffectiveDaysPregnant(cow) === undefined
   ) {
     const stages =
-      INRA_STANDARDS.PREGNANCY_STAGES
+      INRA_STANDARDS.PREGNANCY_TIERS[getPregnancyTier(cow)]
 
     return stages[stages.length - 1]
   }
@@ -558,6 +589,85 @@ export interface EnergyNeedsOptions {
   // قيم العلف الخشن الأساسي في العليقة لتصحيح E (اختياري)
   forageFillValue?: number
   forageUfl?: number
+  // مدة حمل المزرعة (يوم، افتراضي 280) لمرجع IG في CI
+  farmGestationDays?: number
+}
+
+
+/**
+ * ΔBW الفعّال حسابيًا: في آخر شهر حمل للجافة البالغة
+ * (≥ مدة الحمل−30) يُقصّ الكسب الصريح عند 0.25 كغ/يوم
+ * (PR #27، X14: ‏+0.4 عند حمل268) — دفعة وزن في آخر
+ * شهر لا تُترجم حالة جسم آمنة وتخاطر بعسر ولادة/كبد
+ * دهني؛ القصّ موثق ويُعلن بتنبيه في التحقق، والقيمة
+ * المدخلة نفسها لا تتغير في البيانات.
+ */
+export function getEffectiveWeightChangeKg(
+  cow: Cow,
+  farmGestationDays: number = INRA_STANDARDS.GESTATION.LENGTH_DAYS
+): number {
+  const raw = getSafeNumber(cow.dailyWeightChangeKg, Number.NaN)
+  if (!Number.isFinite(raw)) return Number.NaN
+  const clamped = clampNumber(
+    raw,
+    -INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY,
+    INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY
+  )
+  const daysPregnant = getEffectiveDaysPregnant(cow)
+  if (
+    clamped > 0.25 &&
+    isDryCowAnimal(cow) &&
+    !isHeiferAnimal(cow) &&
+    daysPregnant !== undefined &&
+    daysPregnant >= farmGestationDays - 30
+  ) {
+    return 0.25
+  }
+  return clamped
+}
+
+/**
+ * قرار دمج واحد مشترك بين UFL وPDI لنمو أول إدرار
+ * وكسب ΔBW>0 (PR #27): المقارنة بالكيلوغرام — كسب
+ * صريح ≥ كغ النمو الضمني (نمو UFL ÷ كلفة كسب الكغ)
+ * يعني فرع ΔBW للبندين معًا، وإلا فرع النمو للبندين
+ * معًا. سابقًا max مستقل لكل بند أعطى Lina طاقة من
+ * فرع الكسب وبروتينًا من فرع النمو في آن واحد.
+ */
+export function resolveGrowthGain(cow: Cow): {
+  ufl: number
+  pdi: number
+  merged: boolean
+  branch: "growth" | "gain" | "none"
+} {
+  const growth = getFirstLactationGrowth(cow)
+  const weightChange = getEffectiveWeightChangeKg(cow)
+  const gainKg =
+    Number.isFinite(weightChange) && weightChange > 0
+      ? weightChange
+      : 0
+  if (growth.ufl <= 0) {
+    return {
+      ufl: gainKg * INRA_STANDARDS.WEIGHT_CHANGE.GAIN_COST_UFL_PER_KG,
+      pdi: gainKg * INRA_STANDARDS.WEIGHT_CHANGE.GAIN_PDI_PER_KG,
+      merged: false,
+      branch: gainKg > 0 ? "gain" : "none",
+    }
+  }
+  if (gainKg <= 0) {
+    return { ufl: growth.ufl, pdi: growth.pdi, merged: false, branch: "growth" }
+  }
+  const impliedGrowthKg =
+    growth.ufl / INRA_STANDARDS.WEIGHT_CHANGE.GAIN_COST_UFL_PER_KG
+  if (gainKg >= impliedGrowthKg) {
+    return {
+      ufl: gainKg * INRA_STANDARDS.WEIGHT_CHANGE.GAIN_COST_UFL_PER_KG,
+      pdi: gainKg * INRA_STANDARDS.WEIGHT_CHANGE.GAIN_PDI_PER_KG,
+      merged: true,
+      branch: "gain",
+    }
+  }
+  return { ufl: growth.ufl, pdi: growth.pdi, merged: true, branch: "growth" }
 }
 
 // ==========================================
@@ -679,11 +789,7 @@ export function calculateEnergyNeeds(
   const hasExplicitWeightChange =
     Number.isFinite(weightChangeRaw)
   const weightChange = hasExplicitWeightChange
-    ? clampNumber(
-        weightChangeRaw,
-        -INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY,
-        INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY
-      )
+    ? getEffectiveWeightChangeKg(cow, options?.farmGestationDays)
     : 0
   let effectiveMobilisation = hasExplicitWeightChange
     ? 0
@@ -701,14 +807,19 @@ export function calculateEnergyNeeds(
       -weightChange *
       INRA_STANDARDS.WEIGHT_CHANGE.LOSS_CREDIT_UFL_PER_KG
   } else if (weightChange > 0) {
-    const gainCost =
-      weightChange *
-      INRA_STANDARDS.WEIGHT_CHANGE.GAIN_COST_UFL_PER_KG
     if (!isHeifer && baseGrowth > 0) {
-      growth = Math.max(baseGrowth, gainCost)
-      growthGainMerged = true
+      // قرار واحد مشترك UFL+PDI (resolveGrowthGain)
+      const resolved = resolveGrowthGain(cow)
+      growth = resolved.ufl
+      growthGainMerged = resolved.merged
+    } else if (!isHeifer) {
+      weightChangeAdjustment =
+        weightChange *
+        INRA_STANDARDS.WEIGHT_CHANGE.GAIN_COST_UFL_PER_KG
     } else {
-      weightChangeAdjustment = gainCost
+      weightChangeAdjustment =
+        weightChange *
+        INRA_STANDARDS.WEIGHT_CHANGE.GAIN_COST_UFL_PER_KG
     }
   }
 
@@ -738,6 +849,15 @@ export function calculateEnergyNeeds(
     pregnancy,
     growth,
     correctionE,
+    // فصل E (PR #27): الاحتياج الأساسي قبل تصحيح E
+    // التقديري (T01: ‏19.45 أساسي +1.74 E = 21.19).
+    // E تقدير خطي تقريبي مرتبط بالحليب وخشن نموذجي،
+    // لا جدول TD الكامل — يُعرض منفصلًا لا مدمجًا صامتًا
+    baseTotal: total - correctionE,
+    correctionENote:
+      correctionE > 0
+        ? "تصحيح E تقدير خطي تقريبي مرتبط بكمية الحليب وخشن نموذجي، لا جدول TD الكامل"
+        : undefined,
     mobilisation,
     weightChangeAdjustment,
     growthGainMerged,
@@ -808,32 +928,12 @@ export function calculateProteinNeeds(
   // الأكبر بين نمو أول إدرار وPDI كسب الوزن الصريح ΔBW>0
   // (~130 غ/كغ، انظر WEIGHT_CHANGE) حتى لا يزدوج البندان
   // على الكسب نفسه؛ ΔBW≤0 لا يضيف شيئًا.
-  const weightChangeRaw = getSafeNumber(
-    cow.dailyWeightChangeKg,
-    Number.NaN
-  )
-  const weightGainKg = Number.isFinite(weightChangeRaw)
-    ? clampNumber(
-        weightChangeRaw,
-        0,
-        INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY
-      )
-    : 0
-  const growth =
-    isHeifer
-      ? getSafeNonNegativeNumber(
-          INRA_STANDARDS
-            .PROTEIN_GROWTH
-            .PER_KG_GAIN
-        ) *
-        getHeiferEffectiveDailyGain(
-          cow
-        )
-      : Math.max(
-          getFirstLactationGrowth(cow).pdi,
-          weightGainKg *
-            INRA_STANDARDS.WEIGHT_CHANGE.GAIN_PDI_PER_KG
-        )
+  const growth = isHeifer
+    ? getSafeNonNegativeNumber(
+        INRA_STANDARDS.PROTEIN_GROWTH.PER_KG_GAIN
+      ) * getHeiferEffectiveDailyGain(cow)
+    : // نفس قرار الدمج الواحد المستعمل في الطاقة
+      resolveGrowthGain(cow).pdi
 
   const total =
     maintenance +
@@ -1073,18 +1173,22 @@ export function calculateLactationIntakeIndex(
  * أسبوع40=0.800. هو Ind_gest نفسه في CI أدناه.
  */
 export function calculateGestationIntakeIndex(
-  weekPregnant: number
+  weekPregnant: number,
+  farmGestationDays: number = INRA_STANDARDS.GESTATION.LENGTH_DAYS
 ): number {
   const standard = INRA_STANDARDS.INTAKE_CAPACITY_EARLY_LACTATION
   const week = getSafeNonNegativeNumber(weekPregnant)
+  const referenceWeek =
+    Number.isFinite(farmGestationDays) && farmGestationDays > 0
+      ? farmGestationDays / 7
+      : standard.IG_REFERENCE_WEEK
+  // تقييد الأس (PR #27): الصيغة تنتهي عند أسبوع الولادة
+  // المرجعي؛ ما بعده IG=0.800 ثابت لا استقراء هابط
+  // (X10 يوم282 كان 0.785 ويوم294 ‏0.670 بلا تقييد)
+  const weeksToCalving = Math.max(0, referenceWeek - week)
   return (
     0.8 +
-    0.2 *
-      (1 -
-        Math.exp(
-          -standard.IG_RATE *
-            (standard.IG_REFERENCE_WEEK - week)
-        ))
+    0.2 * (1 - Math.exp(-standard.IG_RATE * weeksToCalving))
   )
 }
 
@@ -1132,7 +1236,8 @@ export function getEarlyLactationIntakeFactor(cow: Cow): number {
 
 export function calculateIntakeCapacityUEL(
   cow: Cow,
-  dietPdiPerUfl?: number
+  dietPdiPerUfl?: number,
+  farmGestationDays?: number
 ): number {
   const weight = getSafeWeight(cow)
 
@@ -1171,10 +1276,10 @@ export function calculateIntakeCapacityUEL(
     const gestationWeek = daysPregnant / 7
 
     gestationIndex =
-      calculateGestationIntakeIndex(gestationWeek)
+      calculateGestationIntakeIndex(gestationWeek, farmGestationDays)
   } else if (isCloseUpAnimal(cow)) {
     // Close-up دون أيام حمل معروفة: نفترض الأسبوع 37
-    gestationIndex = calculateGestationIntakeIndex(37)
+    gestationIndex = calculateGestationIntakeIndex(37, farmGestationDays)
   }
 
   // Ind_mat — مؤشر النضج

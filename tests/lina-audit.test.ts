@@ -44,8 +44,9 @@ test("ازدواج النمو: طاقة البكرة بالأكبر لا بال�
   assert.ok(Math.abs(energy.growth - 0.7525) < 0.001)
   assert.equal(energy.weightChangeAdjustment, 0)
   assert.equal(energy.growthGainMerged, true)
-  // PDI: max(55، 0.25×130=32.5) = 55
-  assert.ok(Math.abs(calculateProteinNeeds(lina).growth - 55) < 0.001)
+  // PR #27 قرار واحد: ΔBW ‏0.25 ≥ كغ نمو ضمني 0.233
+  // ففرع الكسب للبندين: PDI ‏0.25×130=32.5 لا 55
+  assert.ok(Math.abs(calculateProteinNeeds(lina).growth - 32.5) < 0.001)
 
   // بالغة ΔBW>0 بلا نمو أول إدرار: كلفة كسب فقط
   const adult = calculateEnergyNeeds(

@@ -23,7 +23,8 @@ export function RationAnalysis(props: any) {
                 analysisResult.verdict === "balanced" ||
                 (!analysisResult.verdict && analysisResult.isBalanced)
                   ? "border-green-300"
-                  : analysisResult.verdict === "critical_deficit"
+                  : analysisResult.verdict === "critical_deficit" ||
+                      analysisResult.verdict === "balanced_provisional"
                     ? "border-amber-400"
                     : "border-orange-300"
               }
@@ -37,6 +38,13 @@ export function RationAnalysis(props: any) {
                       <CheckCircle className="h-5 w-5 text-green-600" />
 
                       عليقة متوازنة بالكامل
+                    </>
+                  ) : analysisResult.verdict ===
+                    "balanced_provisional" ? (
+                    <>
+                      <AlertCircle className="h-5 w-5 text-amber-600" />
+
+                      متوازنة مبدئيًا — بيانات كرش ناقصة
                     </>
                   ) : analysisResult.verdict ===
                     "critical_deficit" ? (
@@ -56,10 +64,11 @@ export function RationAnalysis(props: any) {
               </CardHeader>
 
               <CardContent className="space-y-4">
-                {!analysisResult.isBalanced &&
+                {(!analysisResult.isBalanced ||
+                  analysisResult.verdict === "balanced_provisional") &&
                   (analysisResult.balanceReasons?.length ?? 0) > 0 && (
                     <div className="space-y-1 rounded bg-orange-50 p-3 text-sm text-orange-900">
-                      <p className="font-medium">أسباب عدم التوازن:</p>
+                      <p className="font-medium">{analysisResult.verdict === "balanced_provisional" ? "سبب الحكم المبدئي:" : "أسباب عدم التوازن:"}</p>
                       {analysisResult.balanceReasons.map(
                         (reason: string, index: number) => (
                           <p key={`reason-${index}`}>• {reason}</p>
@@ -488,7 +497,7 @@ export function RationAnalysis(props: any) {
 
                     <div className="rounded-lg bg-white p-3">
                       <p className="text-xs text-gray-500">
-                        Ca:P
+                        Ca:P إجمالي
                       </p>
 
                       <p className="font-bold text-gray-900">

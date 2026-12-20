@@ -297,6 +297,15 @@ export function optimizeRation(
               ingredient.ufl
             )
 
+          if (
+            ingredient.pdin !== undefined &&
+            Number.isFinite(ingredient.pdin)
+          ) {
+            totals.pdin +=
+              quantity *
+              getSafeNonNegativeNumber(ingredient.pdin)
+            totals.pdinKnownDm += quantity
+          }
           totals.protein +=
             quantity *
             getSafeNonNegativeNumber(
@@ -383,6 +392,8 @@ export function optimizeRation(
           dryMatter: 0,
           energy: 0,
           protein: 0,
+          pdin: 0,
+          pdinKnownDm: 0,
           calcium: 0,
           phosphorus: 0,
           magnesium: 0,
@@ -527,6 +538,20 @@ export function optimizeRation(
   // منع ازدواج نسخ العلف نفسه تلقائيًا: لكل مفتاح أساسي
   // نسخة واحدة هي الأفضل درجة (مخبري/جدولي) — انظر
   // feed-classification لتوثيق القاعدة وحدودها.
+  // أمان كرش (PR #27): بروتين فعّال = الأصغر
+  // PDIE/PDIN عند معرفة PDIN (قيد توازن PDIN مقابل
+  // PDIE في الاختيار)، وخصم 8% عند غيابه بدل معاملته
+  // كاملًا — حارس ضد استغلال النقص دون معاقبة نسخة
+  // التحليل المخبري في اختيار العلف
+  const effectiveProteinDensity = (
+    feed: FeedIngredient
+  ): number => {
+    const pdie = getSafeNonNegativeNumber(feed.digestibleProtein)
+    return feed.pdin !== undefined && Number.isFinite(feed.pdin)
+      ? Math.min(pdie, getSafeNonNegativeNumber(feed.pdin))
+      : pdie * 0.92
+  }
+
   const selectableFeeds = (() => {
     const byKey = new Map<string, FeedIngredient>()
     const score = (feed: FeedIngredient) =>
@@ -534,7 +559,7 @@ export function optimizeRation(
         ? (getSafeNonNegativeNumber(feed.ufl) * 100) /
           (getFillValue(feed) * getPriceDenominator(feed))
         : (getSafeNonNegativeNumber(feed.ufl) +
-            getSafeNonNegativeNumber(feed.digestibleProtein) / 200) /
+            effectiveProteinDensity(feed) / 200) /
           getPriceDenominator(feed)
     for (const feed of availableFeeds) {
       if (feed.type !== "forage" && feed.type !== "concentrate") {
@@ -917,7 +942,18 @@ export function optimizeRation(
       guard += 1
       const totals = calculateTotals()
       const energyDeficit = energyTarget - totals.energy
-      const proteinDeficit = proteinTarget - totals.protein
+      // قيد PDIN مقابل PDIE عند تغطية ≥90% DM: العجز
+      // على المحدِّد بينهما لا PDIE وحده (PR #27)
+      const pdinCoverage =
+        totals.dryMatter > 0
+          ? (totals.pdinKnownDm / totals.dryMatter) * 100
+          : 0
+      const limitingProteinSupply =
+        pdinCoverage >=
+        constraints.RUMEN_COVERAGE_MIN_PERCENT
+          ? Math.min(totals.protein, totals.pdin)
+          : totals.protein
+      const proteinDeficit = proteinTarget - limitingProteinSupply
       const energyDone =
         energyTarget <= 0 ||
         energyDeficit <= energyTarget * 0.005
@@ -1061,10 +1097,7 @@ export function optimizeRation(
               : (effectiveEnergyWeight *
                   getSafeNonNegativeNumber(feed.ufl) +
                   effectiveProteinWeight *
-                    (getSafeNonNegativeNumber(
-                      feed.digestibleProtein
-                    ) /
-                      100)) /
+                    (effectiveProteinDensity(feed) / 100)) /
                 (getPriceDenominator(feed) *
                   mineralPenaltyDivisor(feed, totals) *
                   fastStarchPenaltyDivisor(feed))
@@ -1571,14 +1604,14 @@ export function optimizeRation(
           trialValidation.calciumBalance <= 32 &&
           trialValidation.phosphorusBalance <= 32 &&
           trialValidation.magnesiumPercent <= 0.52 &&
-          (trialValidation.starchPercent ?? 0) <=
+          trialValidation.rumenLowerBounds.starchPercent <=
             constraints.STARCH_MAX_PERCENT + 0.1 &&
-          (trialValidation.rumenDegradableStarchPercent ?? 0) <=
+          trialValidation.rumenLowerBounds.rumenDegradableStarchPercent <=
             constraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT +
               0.1 &&
-          (trialValidation.sugarsPercent ?? 0) <=
+          trialValidation.rumenLowerBounds.sugarsPercent <=
             constraints.SUGARS_MAX_PERCENT + 0.1 &&
-          (trialValidation.etherExtractPercent ?? 0) <=
+          trialValidation.rumenLowerBounds.etherExtractPercent <=
             constraints.ETHER_EXTRACT_MAX_PERCENT + 0.1 &&
           trialValidation.molassesPercent <=
             constraints.MOLASSES_MAX_PERCENT + 0.1 &&
@@ -1842,18 +1875,18 @@ export function optimizeRation(
               trialValidation.phosphorusBalance <= 32 &&
               trialValidation.magnesiumPercent <= 0.52 &&
               Math.max(
-                trialValidation.starchPercent ?? 0,
+                trialValidation.rumenLowerBounds.starchPercent,
                 knownStarch
               ) <=
                 constraints.STARCH_MAX_PERCENT + 0.1 &&
               Math.max(
-                trialValidation.rumenDegradableStarchPercent ?? 0,
+                trialValidation.rumenLowerBounds.rumenDegradableStarchPercent,
                 knownRumenStarch
               ) <=
                 constraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT +
                   0.1 &&
               Math.max(
-                trialValidation.sugarsPercent ?? 0,
+                trialValidation.rumenLowerBounds.sugarsPercent,
                 knownSugars
               ) <=
                 constraints.SUGARS_MAX_PERCENT + 0.1 &&
@@ -2022,8 +2055,10 @@ export function optimizeRation(
 
   {
     const headCount = safeTargetCows.length
+    // هامش أمان 0.5% فوق أرضية 1.5% حتى لا تستقر
+    // الجافة عند 1.4999% بغرام واحد دون الحد (C15)
     const dryDmTargetKg =
-      constraints.DRY_DM_MIN_FRACTION_OF_WEIGHT *
+      constraints.DRY_DM_MIN_FRACTION_OF_WEIGHT * 1.005 *
       safeTargetCows.reduce(
         (sum, cow) => sum + getSafeNonNegativeNumber(cow.weight),
         0

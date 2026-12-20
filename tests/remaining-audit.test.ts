@@ -141,13 +141,19 @@ test("حكم موحد: تعبئة تلقائية وΔBW صريح بعجز حرج
     ) < 0.01
   )
   assert.ok(reemV.residualMobilisationUflPerHead > 0)
-  // بقرة متوازنة فعلًا بلا عجز: حكم كامل
+  // بقرة متوازنة تركيبيًا بلا عجز: مبدئية لبيانات كرش
+  // ناقصة في المكتبة (PR #27) لا «متوازنة بالكامل»
   const calm = validateRation(
     [base],
     optimizeRation([base], library),
     library
   )
-  assert.equal(calm.verdict, "balanced", calm.balanceReasons.join("; "))
+  assert.equal(calm.isBalanced, true)
+  assert.equal(
+    calm.verdict,
+    "balanced_provisional",
+    calm.balanceReasons.join("; ")
+  )
   assert.equal(calm.criticalEnergyDeficit, false)
 })
 
@@ -362,8 +368,8 @@ test("P2 قرب ولادة: 277=280-3 ينبّه و276 صامت", () => {
 
 test("P2 نعومة حمل: لا قفزة عند 210/211 و240/241 وقيم المنتصف ثابتة", () => {
   const ufl = (d: number) => getPregnancyStage(d)?.ufl ?? 0
-  assert.equal(ufl(200), 0.9)
-  assert.equal(ufl(230), 1.6)
+  assert.equal(ufl(200), 1.1)
+  assert.equal(ufl(230), 1.8)
   assert.equal(ufl(260), 2.6)
   assert.ok(Math.abs(ufl(211) - ufl(210)) < 0.1, `${ufl(210)}→${ufl(211)}`)
   assert.ok(Math.abs(ufl(241) - ufl(240)) < 0.1, `${ufl(240)}→${ufl(241)}`)

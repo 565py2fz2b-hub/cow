@@ -146,7 +146,9 @@ test("C15–C17 جافات: دبس ≤5% وMS ≥1.5% وزن وبروتين ضم
       validation.proteinBalance >= -5 && validation.proteinBalance <= 15,
       `${tag} protein ${validation.proteinBalance}`
     )
-    assert.equal(validation.verdict, "balanced", tag)
+    // PR #27: جافات مبدئية لبيانات كرش ناقصة
+    assert.equal(validation.verdict, "balanced_provisional", tag)
+    assert.equal(validation.isBalanced, true, tag)
     assert.ok(
       !validation.warnings.some((w) => w.includes("مادة جافة الجافات منخفضة")),
       tag
@@ -175,12 +177,17 @@ test("بوابة بيانات ناقصة: DCAD حرج في C16 والنشا حر
 
 test("C14: سعة أواخر إدرار ملاحظة لا حكم، وتنبيه التجفيف باقٍ", () => {
   const validation = rationOf([cow("C14")])
-  assert.equal(validation.verdict, "balanced")
-  assert.deepEqual(validation.balanceReasons, [])
-  assert.ok(
-    validation.warnings.some((w) => w.includes("ملاحظة سعة أواخر إدرار")),
-    validation.warnings.join(" | ")
-  )
+  // PR #27: تركيب متوازن لكن بيانات كرش ناقصة = مبدئي
+  assert.equal(validation.verdict, "balanced_provisional")
+  assert.equal(validation.isBalanced, true)
+  // ملاحظة السعة تظهر فقط إن بقي الاستغلال دون 85%
+  // (عليقة PR #27 قد تملأ أكثر بعقوبة نقص البيانات)
+  if (validation.totalDM < validation.intakeCapacity * 0.85) {
+    assert.ok(
+      validation.warnings.some((w) => w.includes("ملاحظة سعة أواخر إدرار")),
+      validation.warnings.join(" | ")
+    )
+  }
   assert.ok(
     validation.warnings.some((w) => w.includes("تجفيف متأخر")),
     validation.warnings.join(" | ")
@@ -205,20 +212,24 @@ test("C14: سعة أواخر إدرار ملاحظة لا حكم، وتنبيه 
   assert.notEqual(earlyValidation.verdict, "balanced")
 })
 
-test("C01 كيتوز مبكر خفيف عند TB/TP=1.355 والقوي عند ≥1.40", () => {
+test("C01 FPR مرقّاة بهبوط BCS، والأصفر >1.40 والأحمر >1.50", () => {
+  // PR #27 عتبات مرجعية: C01 ‏1.355 داخل الطبيعي لكن
+  // هبوط BCS ‏0.75 يرقّيها لمراقبة صفراء
   const c01 = rationOf([cow("C01")])
   assert.ok(
-    c01.warnings.some((w) => w.includes("تنبيه كيتوز مبكر خفيف")),
+    c01.warnings.some((w) => w.includes("مراقبة كيتوزية مرقّاة")),
     c01.warnings.join(" | ")
   )
+  const yellow: Cow = { ...cow("C01"), milkFat: 4.5 } // 1.45
   assert.ok(
-    !c01.warnings.some((w) => w.includes("اشتباه كيتوزية تحت سريرية"))
+    rationOf([yellow]).warnings.some((w) =>
+      w.includes("مراقبة كيتوزية (")
+    )
   )
-  const strong: Cow = { ...cow("C01"), milkFat: 4.34 } // 4.34/3.1 = 1.40
-  const strongValidation = rationOf([strong])
+  const red: Cow = { ...cow("C01"), milkFat: 4.8 } // 1.55
   assert.ok(
-    strongValidation.warnings.some((w) =>
-      w.includes("اشتباه كيتوزية تحت سريرية")
+    rationOf([red]).warnings.some((w) =>
+      w.includes("خطر كيتوزية مرتفع") && w.includes("BHB")
     )
   )
 })

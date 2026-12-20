@@ -59,6 +59,7 @@ export function getAggregateNeeds(
     pregnancy: 0,
     growth: 0,
     correctionE: 0,
+    baseTotal: 0,
     mobilisation: 0,
     weightChangeAdjustment: 0,
     growthGainMerged: false,
@@ -157,6 +158,12 @@ export function getAggregateNeeds(
       getSafeNonNegativeNumber(
         cowEnergy.correctionE
       )
+    energy.baseTotal =
+      (energy.baseTotal ?? 0) +
+      getSafeNonNegativeNumber(cowEnergy.baseTotal)
+    if (cowEnergy.correctionENote) {
+      energy.correctionENote = cowEnergy.correctionENote
+    }
 
     energy.mobilisation =
       (energy.mobilisation ?? 0) +
@@ -243,7 +250,8 @@ export function getAggregateNeeds(
       getSafeNonNegativeNumber(
         calculateIntakeCapacityUEL(
           cow,
-          dietPdiPerUfl
+          dietPdiPerUfl,
+          energyOptions?.farmGestationDays
         )
       )
 
