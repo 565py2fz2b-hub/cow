@@ -2099,7 +2099,13 @@ export function optimizeRation(
             constraints.MAGNESIUM_MAX_FRACTION_OF_DM * 100
         )
       // الألياف/الخشن/السعة
-      score += 0.8 * Math.max(0, result.totalNDF - 55)
+      score +=
+        0.8 *
+        Math.max(
+          0,
+          result.totalNDF -
+            INRA_STANDARDS.FIBER.NDF_MAX_NON_LACTATING
+        )
       score += 0.8 * Math.max(0, 45 - result.foragePercent)
       if (result.intakeCapacity > 0) {
         score +=
@@ -2113,7 +2119,7 @@ export function optimizeRation(
       if (allDryCows) {
         // أرضية المادة المادية للجافات
         score +=
-          25 * Math.max(0, (dryDmTargetKg - result.totalDM) / headCount)
+          40 * Math.max(0, (dryDmTargetKg - result.totalDM) / headCount)
       }
       score += 0.02 * (result.rationCost / headCount)
       if (result.isBalanced) score -= 1.5
@@ -2129,7 +2135,13 @@ export function optimizeRation(
           constraints.MOLASSES_MAX_PERCENT + 1e-9 ||
         (allDryCows &&
           (result.totalDM < dryDmTargetKg - 1e-9 ||
-            result.proteinBalance > 15))
+            result.proteinBalance > 15 ||
+            // MT-08C: DM والبروتين ضمن الحدود لكن Ca
+            // ‏+39.7% من سيلاج غني + بريمكس ثابت؛ بلا
+            // هذا المشغّل لا يبدأ الإصلاح أصلًا فيبقى
+            // الحكم غير متوازنة رغم وجود بديل (سيلاج ذرة)
+            result.calciumBalance > 30 ||
+            result.phosphorusBalance > 30))
       if (hardViolation) repairStarted = true
       // بعد بدء إصلاح جافة لا نتوقف عند أول رضا للقيود
       // الصلبة إن بقيت الطاقة خارج ±5%: خطوة تخفيف أخيرة
