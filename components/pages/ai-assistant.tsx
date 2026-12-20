@@ -648,7 +648,7 @@ export function AIAssistant({
         }}
         className="flex flex-col gap-2"
       >
-        <h1 className="flex items-center gap-3 text-3xl font-bold text-gray-900">
+        <h1 className="flex items-center gap-3 text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-3xl">
           <Brain className="h-8 w-8 text-purple-600" />
 
           <span>

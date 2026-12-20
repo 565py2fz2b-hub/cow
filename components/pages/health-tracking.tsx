@@ -23,7 +23,7 @@ export function HealthTracking({
         animate={{ opacity: 1, y: 0 }}
         className="space-y-2"
       >
-        <h1 className="text-3xl font-bold text-gray-900">Suivi Sanitaire</h1>
+        <h1 className="text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-3xl">Suivi Sanitaire</h1>
         <p className="text-gray-600">Gérez la santé de votre troupeau</p>
       </motion.div>
 

@@ -151,7 +151,7 @@ export function ThreeFeedCalculator({
         animate={{ opacity: 1, y: 0 }}
         className="space-y-2"
       >
-        <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+        <h1 className="text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-3xl flex items-center gap-3">
           <Calculator className="h-8 w-8 text-teal-600" />
           حاسبة خشن + مركّزين / Calcul rapide (F + C1 + C2)
         </h1>
