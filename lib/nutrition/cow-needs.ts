@@ -300,6 +300,41 @@ export function getHeiferTargetDailyGain(
   )
 }
 
+/**
+ * الزيادة اليومية الفعلية المستعملة في نمو العجلة (طاقة/
+ * بروتين/Ca_abs/P_abs): في آخر الحمل (≥250 يومًا) تُقصّ
+ * عند هدف النمو الأمومي الهيكلي 0.25 كغ/يوم، لأن زيادة
+ * الوزن عندها جنين/مشيمة/سوائل محسوبة في بند الحمل —
+ * تكديس النمو الكامل 0.6 فوق حمل الشهر التاسع عدّ مزدوج
+ * (Nora-G: 10.06 UFL لعجلة 550كغ مقابل 7.9 لجافة 650كغ).
+ * خارج آخر الحمل الهدف الكامل كما هو، ولو أدخل المستخدم
+ * targetDailyGain أكبر يُقصّ أيضًا في هذه الفترة.
+ */
+export function getHeiferEffectiveDailyGain(
+  cow: Cow
+): number {
+  const targetGain = getHeiferTargetDailyGain(cow)
+
+  if (!isHeiferAnimal(cow)) {
+    return targetGain
+  }
+
+  const daysPregnant = getEffectiveDaysPregnant(cow)
+  const standard = INRA_STANDARDS.ENERGY_GROWTH
+
+  if (
+    daysPregnant !== undefined &&
+    daysPregnant >= standard.LATE_GESTATION_FROM_DAY
+  ) {
+    return Math.min(
+      targetGain,
+      standard.LATE_GESTATION_TARGET_DAILY_GAIN
+    )
+  }
+
+  return targetGain
+}
+
 // ==========================================
 // منهجية الدروس (Agabriel 2007): إسكان/نشاط، تعبئة احتياطي،
 // تصحيح طاقي E — الثوابت والمصادر في inra-standards.ts
@@ -526,7 +561,7 @@ export function calculateEnergyNeeds(
             .ENERGY_GROWTH
             .PER_KG_GAIN
         ) *
-        getHeiferTargetDailyGain(
+        getHeiferEffectiveDailyGain(
           cow
         )
       : getFirstLactationGrowth(cow).ufl
@@ -707,7 +742,7 @@ export function calculateProteinNeeds(
             .PROTEIN_GROWTH
             .PER_KG_GAIN
         ) *
-        getHeiferTargetDailyGain(
+        getHeiferEffectiveDailyGain(
           cow
         )
       : Math.max(
@@ -913,8 +948,11 @@ export function calculateIntakeCapacity(
 //   نسبة ≈100 غ PDI/UFL (عليقة متوازنة نموذجية).
 // تقريبات موثقة باقية: «حليب» هنا إنتاج كامن/وهمي في 2018،
 // نقرّبه بالإنتاج اليومي الحالي للحلوب وبصفر للجافة (لا حقل
-// إنتاج كامن في البيانات). العجلة: CI ≈ 0.022×BW UEL
-// (جدول INRA الكلاسيكي: 300 kg ← 6.6 UEB) حتى مرحلة لاحقة.
+// إنتاج كامن في البيانات). العجلة: CI ≈ 0.022×BW، وهي
+// وحدة تقريبية لمرحلة النمو أقرب إلى UEB (وحدة إشغال
+// الأبقار غير الحلوب في النظام الكلاسيكي؛ جدول INRA:
+// 300 kg ← 6.6 UEB) لا UEL حلوب حقيقية — تُعرض موسومة
+// كتقريب UEB في بطاقة الاحتياجات حتى مرحلة لاحقة.
 // هذه الكمية UEL/day، وسعة الكغ الفعلية = CI ÷ إشغال العليقة.
 // ==========================================
 
@@ -929,6 +967,7 @@ export function calculateIntakeCapacityUEL(
   }
 
   if (isHeiferAnimal(cow)) {
+    // تقريب UEB للعجلة النامية (انظر الترويسة أعلاه)
     return 0.022 * weight
   }
 
@@ -1011,6 +1050,29 @@ export function calculateIntakeCapacityUEL(
     : 0
 }
 
+/**
+ * كسر Mg المستهدف من المادة الجافة المتوقعة حسب المرحلة:
+ * Close-up ‏0.35% MS، جافة/عجلة خارج التحضير 0.22% MS،
+ * حلوب 0.20% MS (الأرضية القائمة). انظر MINERALS.MAGNESIUM.
+ */
+export function getMagnesiumFractionOfDmi(cow: Cow): number {
+  const standard = INRA_STANDARDS.MINERALS.MAGNESIUM
+
+  if (isCloseUpAnimal(cow)) {
+    return standard.CLOSE_UP_MIN_FRACTION_OF_DMI
+  }
+
+  if (
+    isHeiferAnimal(cow) ||
+    isDryCowAnimal(cow) ||
+    getSafeMilkProduction(cow) <= 0
+  ) {
+    return standard.FAR_OFF_MIN_FRACTION_OF_DMI
+  }
+
+  return standard.MIN_FRACTION_OF_DMI
+}
+
 // ==========================================
 // احتياجات المعادن الإجمالية (Ca/P: INRA 1988؛ Mg: انظر الثوابت)
 // ==========================================
@@ -1063,13 +1125,20 @@ export function calculateMineralNeeds(
       ) *
       weight
 
-    const magnesium =
+    // Mg العجلة: الأكبر بين أرضية الوزن القديمة وهدف
+    // نسبة MS المتوقعة (Far-off ‏0.22%، Close-up ‏0.35%)؛
+    // أرضية الوزن وحدها 11غ عند 550كغ أي 0.10% MS زائفة
+    const magnesium = Math.max(
       getSafeNonNegativeNumber(
         INRA_STANDARDS
           .MINERALS.MAGNESIUM
           .GROWTH
       ) *
-      weight
+        weight,
+      getMagnesiumFractionOfDmi(cow) *
+        calculateIntakeCapacity(cow) *
+        1000
+    )
 
     return {
       calcium:
@@ -1147,15 +1216,13 @@ export function calculateMineralNeeds(
     ) *
     milkProduction
 
-  // حد أدنى عملي للحلوب: 0.20% من DMI المتوقع (NRC، كغ MS/يوم).
+  // حد أدنى عملي كنسبة من DMI المتوقع (NRC، كغ MS/يوم):
+  // حلوب 0.20%، جافة Far-off ‏0.22%، Close-up ‏0.35%.
   // calculateIntakeCapacity لا تعتمد على المعادن، فلا دورة اعتماد.
   const magnesiumDmiFloor =
-    isDryCow || milkProduction <= 0
-      ? 0
-      : INRA_STANDARDS.MINERALS.MAGNESIUM
-        .MIN_FRACTION_OF_DMI *
-      calculateIntakeCapacity(cow) *
-      1000
+    getMagnesiumFractionOfDmi(cow) *
+    calculateIntakeCapacity(cow) *
+    1000
 
   const magnesium = Math.max(
     magnesiumMinimum + magnesiumProduction,
@@ -1252,10 +1319,10 @@ export function calculateAbsorbableMineralNeeds(
     ? {
         calciumAbsorbable:
           standard.CA_GROWTH_PER_KG_GAIN *
-          getHeiferTargetDailyGain(cow),
+          getHeiferEffectiveDailyGain(cow),
         phosphorusAbsorbable:
           standard.P_GROWTH_PER_KG_GAIN *
-          getHeiferTargetDailyGain(cow),
+          getHeiferEffectiveDailyGain(cow),
       }
     : {
         calciumAbsorbable:

@@ -96,7 +96,7 @@
       "minerals": {
         "calcium": 40.8,
         "phosphorus": 30.6,
-        "magnesium": 20
+        "magnesium": 29.92
       },
       "intakeCapacity": 13.6,
       "aggregateNeeds": {
@@ -121,7 +121,7 @@
         "minerals": {
           "calcium": 40.8,
           "phosphorus": 30.6,
-          "magnesium": 20
+          "magnesium": 29.92
         },
         "mineralsAbsorbable": {
           "calciumAbsorbable": 13.696,
@@ -162,7 +162,7 @@
       "minerals": {
         "calcium": 27.2,
         "phosphorus": 20.4,
-        "magnesium": 6.8
+        "magnesium": 15.708
       },
       "intakeCapacity": 7.14,
       "aggregateNeeds": {
@@ -187,7 +187,7 @@
         "minerals": {
           "calcium": 27.2,
           "phosphorus": 20.4,
-          "magnesium": 6.8
+          "magnesium": 15.708
         },
         "mineralsAbsorbable": {
           "calciumAbsorbable": 13.7744,
@@ -211,24 +211,24 @@
         "maintenance": 4.52,
         "production": 0,
         "pregnancy": 2.6,
-        "growth": 2.07,
+        "growth": 1.15,
         "correctionE": 0,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
         "growthGainMerged": false,
-        "total": 9.19
+        "total": 8.27
       },
       "protein": {
         "maintenance": 353.904323860475,
         "production": 0,
         "pregnancy": 200,
-        "growth": 121.5,
-        "total": 675.404323860475
+        "growth": 67.5,
+        "total": 621.404323860475
       },
       "minerals": {
         "calcium": 66.6,
         "phosphorus": 39.2,
-        "magnesium": 10.4
+        "magnesium": 38.22
       },
       "intakeCapacity": 10.92,
       "aggregateNeeds": {
@@ -236,28 +236,28 @@
           "maintenance": 4.52,
           "production": 0,
           "pregnancy": 2.6,
-          "growth": 2.07,
+          "growth": 1.15,
           "correctionE": 0,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
           "growthGainMerged": false,
-          "total": 9.19
+          "total": 8.27
         },
         "protein": {
           "maintenance": 353.904323860475,
           "production": 0,
           "pregnancy": 200,
-          "growth": 121.5,
-          "total": 675.404323860475
+          "growth": 67.5,
+          "total": 621.404323860475
         },
         "minerals": {
           "calcium": 66.6,
           "phosphorus": 39.2,
-          "magnesium": 10.4
+          "magnesium": 38.22
         },
         "mineralsAbsorbable": {
-          "calciumAbsorbable": 26.5432,
-          "phosphorusAbsorbable": 18.5272
+          "calciumAbsorbable": 24.1432,
+          "phosphorusAbsorbable": 17.1272
         },
         "intakeCapacity": 10.92,
         "intakeCapacityUEL": 11.44,
@@ -356,7 +356,7 @@
         "minerals": {
           "calcium": 134,
           "phosphorus": 79,
-          "magnesium": 40
+          "magnesium": 56.897281519166
         },
         "mineralsAbsorbable": {
           "calciumAbsorbable": 49.027904662909,
@@ -435,7 +435,10 @@
       "molassesPercent": 0,
       "cottonseedPercent": 0,
       "saltPercent": 0,
+      "saltKg": 0,
+      "premixKg": 0,
       "hasPremix": false,
+      "magnesiumPercent": 0,
       "energyDensity": 0,
       "proteinDensity": 0,
       "energyNeeds": {
@@ -558,7 +561,10 @@
       "molassesPercent": 0,
       "cottonseedPercent": 0,
       "saltPercent": 0,
+      "saltKg": 0,
+      "premixKg": 0,
       "hasPremix": false,
+      "magnesiumPercent": 0.168964357767,
       "energyDensity": 0.927202420982,
       "proteinDensity": 87.004034969738,
       "energyNeeds": {

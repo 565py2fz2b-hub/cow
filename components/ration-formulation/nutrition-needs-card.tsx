@@ -77,7 +77,17 @@ export function NutritionNeedsCard(props: any) {
                     {aggregateNeeds.intakeCapacityUEL.toFixed(
                       1
                     )}{" "}
-                    UEL
+                    {(activeCows ?? []).length > 0 &&
+                    (activeCows ?? []).every(
+                      (cow: {
+                        animalCategory?: string
+                        isHeifer?: boolean
+                      }) =>
+                        cow.animalCategory === "heifer" ||
+                        cow.isHeifer === true
+                    )
+                      ? "UEL (تقريب UEB للعجلة)"
+                      : "UEL"}
                   </p>
                 </div>
 

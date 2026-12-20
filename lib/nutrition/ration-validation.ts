@@ -73,6 +73,7 @@ export function validateRation(
   let molassesKg = 0
   let cottonseedKg = 0
   let saltKg = 0
+  let premixKg = 0
   let hasPremix = false
   let totalCalciumAbsorbable = 0
   let totalPhosphorusAbsorbable = 0
@@ -257,7 +258,10 @@ export function validateRation(
       if (isMolassesFeed(ingredient)) molassesKg += quantity
       if (isCottonseedFeed(ingredient)) cottonseedKg += quantity
       if (isSaltFeed(ingredient)) saltKg += quantity
-      if (isPremixFeed(ingredient)) hasPremix = true
+      if (isPremixFeed(ingredient)) {
+        hasPremix = true
+        premixKg += quantity
+      }
     }
   )
 
@@ -478,6 +482,11 @@ export function validateRation(
         "قلل الأعلاف مرتفعة الإشغال أو ارفع الكثافة الغذائية تدريجيًا"
       )
     } else if (
+      // للجافة/العجلة السعة حد أقصى لا هدف استهلاك:
+      // عليقة تحضير مقيدة الطاقة تكتمل دون ملء السعة،
+      // فلا تحذير «غير مستغلة» ما دامت الاحتياجات تُحكم
+      // بتوازنات الطاقة/البروتين/المعادن نفسها
+      safeTargetCows.some(isLactatingCowAnimal) &&
       totalDM <
       actualIntakeCapacity *
         0.85
@@ -949,6 +958,41 @@ export function validateRation(
         )
       }
     }
+    // أساسيات التحضير للولادة: بريمكس جفاف وملح مقنَّن
+    // (فيتامين E/Se/A/D لمنع احتباس المشيمة ودعم مناعة
+    // اللبأ؛ ملح أقل من الحلوب لحد وذمة ضرع البكائر)
+    const allCloseUp =
+      safeTargetCows.length > 0 &&
+      safeTargetCows.every(isCloseUpAnimal)
+    if (allCloseUp) {
+      const headCountForBasics = safeTargetCows.length
+      if (
+        saltKg <
+        rationConstraints.DRY_SALT_KG_PER_HEAD *
+          0.8 *
+          headCountForBasics
+      ) {
+        warnings.push(
+          "⚠️ ملح التحضير للولادة ناقص أو غائب: الهدف نحو 25غ/رأس/يوم مقنَّنًا"
+        )
+        recommendations.push(
+          "أضف ملحًا مقنَّنًا (~20–30غ/رأس/يوم) دون إفراط يزيد وذمة الضرع في البكائر"
+        )
+      }
+      if (
+        premixKg <
+        rationConstraints.DRY_PREMIX_KG_PER_HEAD *
+          0.8 *
+          headCountForBasics
+      ) {
+        warnings.push(
+          "⚠️ لا بريمكس جفاف/تحضير كافٍ في عليقة Close-up: الهدف نحو 75غ/رأس/يوم"
+        )
+        recommendations.push(
+          "أضف بريمكس تحضير (فيتامينات E/A/D والسيلينيوم والنحاس والزنك) بنحو 50–100غ/رأس/يوم"
+        )
+      }
+    }
   }
 
 // ========================================
@@ -1060,6 +1104,18 @@ export function validateRation(
         100
       : 0
 
+  // تركيز Mg في العليقة % MS: فائضه فوق الاحتياج بهامش
+  // يبقى تحذيرًا، ولا يُسقط حكم التوازن إلا فوق سقف
+  // الحذر 0.50% MS (انظر RATION_CONSTRAINTS) — نسبة
+  // مئوية فوق احتياج منخفض وحدها حكم زائف (Nora-G)
+  const magnesiumPercent =
+    totalDM > 0
+      ? (totalMagnesium / (totalDM * 1000)) * 100
+      : 0
+  const magnesiumCeilingPercent =
+    INRA_STANDARDS.RATION_CONSTRAINTS
+      .MAGNESIUM_MAX_FRACTION_OF_DM * 100
+
   if (
     mineralNeeds.magnesium > 0 &&
     magnesiumBalance < -10
@@ -1077,16 +1133,41 @@ export function validateRation(
     )
   } else if (
     mineralNeeds.magnesium > 0 &&
-    magnesiumBalance > 50
+    magnesiumPercent > magnesiumCeilingPercent
   ) {
     warnings.push(
-      `⚠️ فائض في المغنيسيوم ${magnesiumBalance.toFixed(
-        1
+      `⚠️ مغنيسيوم فوق سقف الحذر: ${magnesiumPercent.toFixed(
+        2
+      )}% من المادة الجافة مقابل سقف ${magnesiumCeilingPercent.toFixed(
+        2
       )}% (${totalMagnesium.toFixed(
         1
       )} مقابل ${mineralNeeds.magnesium.toFixed(
         1
       )} g)`
+    )
+
+    recommendations.push(
+      "خفّض مصادر المغنيسيوم المرتفعة (أكسيد المغنيسيوم/CMV) قبل إضافة مكمل معدني جديد"
+    )
+  } else if (
+    mineralNeeds.magnesium > 0 &&
+    magnesiumBalance > 50
+  ) {
+    // فائض نسبي فوق الاحتياج لكن التركيز ضمن سقف الحذر:
+    // تحذير فقط، لا إسقاط لحكم التوازن
+    warnings.push(
+      `⚠️ فائض في المغنيسيوم ${magnesiumBalance.toFixed(
+        1
+      )}% فوق الاحتياج (${totalMagnesium.toFixed(
+        1
+      )} مقابل ${mineralNeeds.magnesium.toFixed(
+        1
+      )} g، أي ${magnesiumPercent.toFixed(
+        2
+      )}% MS ضمن سقف الحذر ${magnesiumCeilingPercent.toFixed(
+        2
+      )}%)`
     )
 
     recommendations.push(
@@ -1180,11 +1261,17 @@ export function validateRation(
   // حالة التوازن النهائية
   // ========================================
 
+  // حد السعة الأدنى (85%) للحلوب فقط؛ للجافة/العجلة
+  // السعة سقف لا هدف (طاقة مقيدة في التحضير)، فيكفي
+  // عدم تجاوزها ويُحكم بالتوازنات الغذائية نفسها
   const intakeIsBalanced =
     actualIntakeCapacity > 0 &&
-    totalDM >=
-      actualIntakeCapacity *
-        0.85 &&
+    (safeTargetCows.every(
+      (cow) => !isLactatingCowAnimal(cow)
+    ) ||
+      totalDM >=
+        actualIntakeCapacity *
+          0.85) &&
     totalDM <=
       actualIntakeCapacity *
         1.1
@@ -1219,7 +1306,9 @@ export function validateRation(
     phosphorusBalance >= -10 &&
     phosphorusBalance <= 30 &&
     magnesiumBalance >= -10 &&
-    magnesiumBalance <= 50 &&
+    // فائض Mg يُسقط الحكم فقط فوق سقف 0.50% MS، لا بنسبة
+    // فوق الاحتياج وحدها (انظر magnesiumPercent أعلاه)
+    magnesiumPercent <= magnesiumCeilingPercent &&
     !hasInvalidMineralRatio &&
     (calciumAbsorbableBalance === null ||
       calciumAbsorbableBalance >= -10) &&
@@ -1367,7 +1456,10 @@ export function validateRation(
     molassesPercent,
     cottonseedPercent,
     saltPercent,
+    saltKg,
+    premixKg,
     hasPremix,
+    magnesiumPercent,
 
     energyDensity,
     proteinDensity,
