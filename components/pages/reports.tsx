@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import type { FarmSettings } from "@/types"
+import { CommercialP1Panel } from "@/components/commercial-p1-panel"
 import {
   BACKUP_LABELS,
   downloadBackup,
@@ -196,6 +197,16 @@ export function Reports({ farmSettings, backupData, onRestore }: ReportsProps) {
           </CardContent>
         </Card>
       </div>
+
+      <CommercialP1Panel
+        cows={backupData.cows ?? []}
+        feedLibrary={backupData.feedLibrary ?? []}
+        rations={backupData.rations ?? []}
+        farmSettings={farmSettings}
+        onImportCows={(imported) =>
+          onRestore({ ...backupData, cows: [...(backupData.cows ?? []), ...imported] })
+        }
+      />
 
       <Card className="border-gray-200 bg-gradient-to-r from-gray-50 to-slate-50">
         <CardContent className="flex items-start gap-3 p-5">
