@@ -115,17 +115,20 @@ test("المحسّن يملأ السعة نحو الإجمالي والتعبئ�
     `gross ${validation.grossEnergyNeed}`
   )
   assert.equal(validation.maxMobilisationUfl, 5.5)
-  // عجز متبقٍّ واقعي ~3.7 بعد عامل IL: فوق عتبة التنبيه
-  // 3.5 فيشتغل التنبيه كما يجب ميدانيًا، ودون أقصى تعبئة
+  // عجز متبقٍّ واقعي بعد عامل IL: كان ~3.7 فوق عتبة
+  // التنبيه 3.5، وبعد إصلاح تكثيف البروتين/الطاقة
+  // (ذرة+دهن محمي بدل شعير) هبط إلى ~3.3 دون العتبة
+  // ودون أقصى تعبئة — تحسّن تغذية لا تجويع
   assert.ok(
-    validation.residualMobilisationUflPerHead > 3.5 &&
+    validation.residualMobilisationUflPerHead > 2.5 &&
       validation.residualMobilisationUflPerHead < 5.5,
     `residual ${validation.residualMobilisationUflPerHead}`
   )
-  assert.ok(
+  assert.equal(
     validation.warnings.some((w) =>
       w.includes("عجز طاقة متبقٍّ كبير")
-    )
+    ),
+    validation.residualMobilisationUflPerHead > 3.5
   )
   // صويا لم تعد محشورة: PDI/UFL عادت طبيعية
   assert.ok(

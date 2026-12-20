@@ -802,23 +802,36 @@ export function optimizeRation(
       referenceDryMatter * 0.01,
       referenceDryMatter - totals.dryMatter
     )
+    // ميزانية العقوبة بحدود حكم التحقق لا بالاحتياج الخام:
+    // Ca/P مسموح حتى +30% فوق الاحتياج، وMg حتى تركيز
+    // سقف الحذر 0.50% MS. بالاحتياج الخام كانت عقوبة Mg
+    // تُبعد الصويا (Mg ‏3.2غ/كغ) عن بكيرة/جيرسي مبكرة
+    // كثافة بروتينها المطلوبة عالية، فامتلأت المادة الجافة
+    // بشعير/لب بنجر وبقي PDI بعجز −20..−27% رغم أن Mg
+    // العليقة النهائية دون سقف الحذر بكثير.
     const minerals: Array<[number, number, number, number]> = [
       [
         getSafeNonNegativeNumber(feed.phosphorus),
         totals.phosphorus,
-        mineralNeeds.phosphorus,
+        mineralNeeds.phosphorus * 1.3,
         weights.PHOSPHORUS,
       ],
       [
         getSafeNonNegativeNumber(feed.magnesium),
         totals.magnesium,
-        mineralNeeds.magnesium,
+        Math.max(
+          mineralNeeds.magnesium,
+          constraints.MAGNESIUM_MAX_FRACTION_OF_DM *
+            1000 *
+            referenceDryMatter *
+            0.98
+        ),
         weights.MAGNESIUM,
       ],
       [
         getSafeNonNegativeNumber(feed.calcium),
         totals.calcium,
-        mineralNeeds.calcium,
+        mineralNeeds.calcium * 1.3,
         weights.CALCIUM,
       ],
     ]
@@ -977,6 +990,26 @@ export function optimizeRation(
           return ratio <= 100
         return true
       })
+      // سقوط حارس الجدوى عن كل المرشحين (كثافة العجز
+      // المتبقي فوق سقفي 130غ PDI و1.15 UFL/كغ: بكيرة
+      // DIM45 تحتاج بقية مركّزها ~117غ PDI و1.28 UFL/كغ
+      // بعد خشن 55%) كان يرجع لقائمة المؤهلين كلها فيملأ
+      // أرخص طاقة (لب بنجر/شعير) المادة الجافة ويترك
+      // البروتين بعجز −27%. عندها وضع إنقاذ كثافة: يُختار
+      // الأكثف في البعد الملزم (PDI إن لزم البروتين، UFL إن
+      // لزمت الطاقة) بجذر السعر مقسومًا حتى تتقدم الكثافة
+      // على الرخص، مع بقاء عقوبتي المعادن والنشا السريع.
+      const guardInfeasible =
+        feasible.length === 0 && eligible.length > 0
+      // عتبتا الالتزام عمليتان لا سقفا الحارس: بقية مركّز
+      // تحتاج >85غ PDI/كغ (فوق كثافة حبوب/لب بنجر 55-75)
+      // أو >1.0 UFL/كغ تعني أن الملء الرخيص يفاقم العجز
+      const proteinDensityBinding =
+        remainingDryMatter > 0 &&
+        proteinDeficit / remainingDryMatter > 85
+      const energyDensityBinding =
+        remainingDryMatter > 0 &&
+        energyDeficit / remainingDryMatter > 1.0
       const candidates = (ratioFiltered.length > 0
         ? ratioFiltered
         : feasible.length > 0
@@ -985,14 +1018,36 @@ export function optimizeRation(
       )
         .sort((first, second) => {
           const score = (feed: FeedIngredient) =>
-            (effectiveEnergyWeight *
-              getSafeNonNegativeNumber(feed.ufl) +
-              effectiveProteinWeight *
-                (getSafeNonNegativeNumber(feed.digestibleProtein) /
-                  100)) /
-            (getPriceDenominator(feed) *
-              mineralPenaltyDivisor(feed, totals) *
-              fastStarchPenaltyDivisor(feed))
+            guardInfeasible
+              ? ((proteinDensityBinding
+                  ? getSafeNonNegativeNumber(
+                      feed.digestibleProtein
+                    ) / 130
+                  : 0) +
+                  (energyDensityBinding
+                    ? getSafeNonNegativeNumber(feed.ufl) / 1.15
+                    : 0) +
+                  // لا بعد ملزمًا حسابيًا (سقوط الحارس لسبب
+                  // آخر): أكثف بروتينًا هو الاحتياط الآمن
+                  (!proteinDensityBinding &&
+                  !energyDensityBinding
+                    ? getSafeNonNegativeNumber(
+                        feed.digestibleProtein
+                      ) / 130
+                    : 0)) /
+                (Math.sqrt(getPriceDenominator(feed)) *
+                  mineralPenaltyDivisor(feed, totals) *
+                  fastStarchPenaltyDivisor(feed))
+              : (effectiveEnergyWeight *
+                  getSafeNonNegativeNumber(feed.ufl) +
+                  effectiveProteinWeight *
+                    (getSafeNonNegativeNumber(
+                      feed.digestibleProtein
+                    ) /
+                      100)) /
+                (getPriceDenominator(feed) *
+                  mineralPenaltyDivisor(feed, totals) *
+                  fastStarchPenaltyDivisor(feed))
           return score(second) - score(first)
         })
 
@@ -1480,8 +1535,20 @@ export function optimizeRation(
             (validation.totalNDF >= 32.3
               ? 32.3
               : validation.totalNDF) &&
-          trialValidation.totalDM <=
-            trialValidation.intakeCapacity + 0.05 &&
+          // DM فوق السعة أصلًا (تكثيف/معادن بعد قصّ السعة
+          // غيّرا Ind_PDI): لا تُحجب الخطوة إن لم تفاقم
+          // التجاوز — استبدال خشن بمركّز يرفع السعة نفسها
+          // (Sg<1) فيقلّص التجاوز، وحجبه كان يميت المرحلة
+          // كلها عند بكيرة/جيرسي مبكرة بعجز بروتين −27%
+          trialValidation.totalDM -
+            trialValidation.intakeCapacity <=
+            Math.max(
+              0.05,
+              validation.totalDM - validation.intakeCapacity
+            ) &&
+          trialValidation.calciumBalance <= 32 &&
+          trialValidation.phosphorusBalance <= 32 &&
+          trialValidation.magnesiumPercent <= 0.52 &&
           (trialValidation.starchPercent ?? 0) <=
             constraints.STARCH_MAX_PERCENT + 0.1 &&
           (trialValidation.rumenDegradableStarchPercent ?? 0) <=
@@ -1577,7 +1644,8 @@ export function optimizeRation(
     const densifyConcentrates = (
       allowProtectedFat: boolean,
       energyThresholdPercent: number,
-      ndfFloorTargetPercent = 32.3
+      ndfFloorTargetPercent = 32.3,
+      proteinMode = false
     ) => {
       // أرضية NDF الكلي تثبت عند بدء المرحلة حتى لا تنزلق
       // خطوة بعد خطوة تحت حد التحقق
@@ -1602,9 +1670,13 @@ export function optimizeRation(
         )
         const currentScore = deficitScore(validation)
         if (
-          grossEnergyBalance(validation) >= energyThresholdPercent ||
-          validation.foragePercent > 47 ||
-          validation.forageNdfPercent <= 19.5
+          proteinMode
+            ? validation.proteinBalance >= -5 ||
+              validation.forageNdfPercent <= 19.5
+            : grossEnergyBalance(validation) >=
+                energyThresholdPercent ||
+              validation.foragePercent > 47 ||
+              validation.forageNdfPercent <= 19.5
         ) {
           break
         }
@@ -1634,9 +1706,20 @@ export function optimizeRation(
             )
             if (
               feed.id === outFeed.id ||
-              // أكثف طاقة فعلًا من الخارج، لا استبدال جانبي
-              getSafeNonNegativeNumber(feed.ufl) <=
-                getSafeNonNegativeNumber(outFeed.ufl) + 0.02 ||
+              // أكثف فعلًا من الخارج في بعد المرحلة: طاقة
+              // للتكثيف الطاقي، وPDI (+50غ/كغ على الأقل)
+              // للتكثيف البروتيني — لا استبدال جانبي
+              (proteinMode
+                ? getSafeNonNegativeNumber(
+                    feed.digestibleProtein
+                  ) <=
+                  getSafeNonNegativeNumber(
+                    outFeed.digestibleProtein
+                  ) +
+                    50
+                : getSafeNonNegativeNumber(feed.ufl) <=
+                  getSafeNonNegativeNumber(outFeed.ufl) +
+                    0.02) ||
               // مكملات دهنية غير محمية (كتان) خارج التكثيف
               (!isProtectedFat &&
                 feed.etherExtract !== undefined &&
@@ -1726,8 +1809,16 @@ export function optimizeRation(
               // لب البنجر الليفي بذرة يخفضه) ولا يتدهور إن كان
               // أصلًا دونه قبل التكثيف
               trialValidation.totalNDF >= ndfFloorPercent &&
-              trialValidation.totalDM <=
-                trialValidation.intakeCapacity + 0.05 &&
+              trialValidation.totalDM -
+                trialValidation.intakeCapacity <=
+                Math.max(
+                  0.05,
+                  validation.totalDM -
+                    validation.intakeCapacity
+                ) &&
+              trialValidation.calciumBalance <= 32 &&
+              trialValidation.phosphorusBalance <= 32 &&
+              trialValidation.magnesiumPercent <= 0.52 &&
               Math.max(
                 trialValidation.starchPercent ?? 0,
                 knownStarch
@@ -1776,8 +1867,14 @@ export function optimizeRation(
             if (
               deficitScore(trialValidation) <
                 currentScore - 0.01 &&
-              grossEnergyBalance(trialValidation) >
-                grossEnergyBalance(validation) + 0.01 &&
+              // طاقيًا: تحسّن طاقة فعلي؛ بروتينيًا: لا تدهور
+              // طاقة يذكر مقابل مكسب البروتين (شعير←صويا
+              // طاقتهما متقاربة أصلًا)
+              (proteinMode
+                ? grossEnergyBalance(trialValidation) >=
+                  grossEnergyBalance(validation) - 0.2
+                : grossEnergyBalance(trialValidation) >
+                  grossEnergyBalance(validation) + 0.01) &&
               (!best || score < best.score)
             ) {
               best = { components: trial, score }
@@ -1799,6 +1896,12 @@ export function optimizeRation(
     // ذرة/مركّزات أكثف أولًا عند عجز أعمق من −1.5%، ثم
     // الدهن المحمي فقط إن بقي العجز أعمق من −2.5%
     densifyConcentrates(false, -1.5)
+    // تكثيف بروتيني مركّز←مركّز أكثف PDI (شعير/لب بنجر
+    // ←صويا/كولزا/قطن ضمن سقوفها) عند عجز بروتين أعمق
+    // من −5% ولو بقي الخشن >47%: نسبة الخشن لا تتغير
+    // بهذا الاستبدال، وحصره بحد الخشن كان يترك بكيرة/
+    // جيرسي مبكرة بعجز −20..−27% رغم هامش NDF واسع
+    densifyConcentrates(false, 0, 32.3, true)
     densifyConcentrates(true, -2.5, 32.15)
     validation = validateRation(
       safeTargetCows,

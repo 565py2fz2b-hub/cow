@@ -90,7 +90,10 @@ test("المحسّن عند SARA: ذرة/لب بنجر بدل شعير/قمح + 
   const validation = validateRation([rana], ration, library)
   // قبل الإصلاح: شعير 3.70 + قمح 0.18
   assert.ok(qtyOf(ration, "شعير") + qtyOf(ration, "قمح") < 0.5)
-  assert.ok(qtyOf(ration, "ذرة") > 1.5)
+  // ذرة+لب بنجر مصدرا الطاقة البطيئان (بعد إصلاح تكثيف
+  // البروتين صارت الذرة 0.35 ولب البنجر 3.35 مع قطن/
+  // رجيع للبروتين، والنشا السريع بقي منخفضًا)
+  assert.ok(qtyOf(ration, "ذرة") + qtyOf(ration, "لب بنجر") > 3)
   assert.ok(Math.abs(qtyOf(ration, "بيكربونات") - 0.125) < 0.001)
   assert.equal(validation.isBalanced, true)
   assert.ok(Math.abs(validation.energyBalance) < 2)
