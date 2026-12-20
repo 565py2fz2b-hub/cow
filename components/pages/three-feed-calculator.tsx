@@ -63,6 +63,10 @@ export function ThreeFeedCalculator({
   const [manualCI, setManualCI] = useState<number>(20)
   const [manualBesCa, setManualBesCa] = useState<number>(80)
   const [manualBesP, setManualBesP] = useState<number>(55)
+  // خطوتا 4 و5: مدخلات اختيارية (فارغ = غير مدخل)
+  const [manualBesCaAbs, setManualBesCaAbs] = useState<string>("")
+  const [manualBesPAbs, setManualBesPAbs] = useState<string>("")
+  const [manualMilkKg, setManualMilkKg] = useState<string>("")
 
   const [forageId, setForageId] = useState<string>("")
   const [concentrate1Id, setConcentrate1Id] = useState<string>("")
@@ -114,6 +118,13 @@ export function ThreeFeedCalculator({
     const ci = manualMode ? manualCI : computedNeeds?.ci ?? 0
     const besCa = manualMode ? manualBesCa : computedNeeds?.besCa
     const besP = manualMode ? manualBesP : computedNeeds?.besP
+    const parseOptional = (v: string) =>
+      v.trim() === "" ? undefined : parseFloat(v)
+    const besCaAbs = parseOptional(manualBesCaAbs)
+    const besPAbs = parseOptional(manualBesPAbs)
+    const milkKg = manualMode
+      ? parseOptional(manualMilkKg)
+      : selectedCow?.dailyMilkProduction
 
     const output = calculateThreeFeedRation({
       forageUFL: forage.ufl,
@@ -121,23 +132,35 @@ export function ThreeFeedCalculator({
       foragePDIE: forage.digestibleProtein,
       forageCalcium: forage.calcium,
       foragePhosphorus: forage.phosphorus,
+      foragePDIN: forage.pdin,
+      forageCalciumAbsorbable: forage.calciumAbsorbable,
+      foragePhosphorusAbsorbable: forage.phosphorusAbsorbable,
       substitutionRate: effectiveSg,
 
       concentrate1UFL: concentrate1.ufl,
       concentrate1PDIE: concentrate1.digestibleProtein,
       concentrate1Calcium: concentrate1.calcium,
       concentrate1Phosphorus: concentrate1.phosphorus,
+      concentrate1PDIN: concentrate1.pdin,
+      concentrate1CalciumAbsorbable: concentrate1.calciumAbsorbable,
+      concentrate1PhosphorusAbsorbable: concentrate1.phosphorusAbsorbable,
 
       concentrate2UFL: concentrate2.ufl,
       concentrate2PDIE: concentrate2.digestibleProtein,
       concentrate2Calcium: concentrate2.calcium,
       concentrate2Phosphorus: concentrate2.phosphorus,
+      concentrate2PDIN: concentrate2.pdin,
+      concentrate2CalciumAbsorbable: concentrate2.calciumAbsorbable,
+      concentrate2PhosphorusAbsorbable: concentrate2.phosphorusAbsorbable,
 
       besoinUF: besUF,
       besoinPDI: besPDI,
       capaciteIngestion: ci,
       besoinCalcium: besCa,
       besoinPhosphorus: besP,
+      besoinCalciumAbsorbable: besCaAbs,
+      besoinPhosphorusAbsorbable: besPAbs,
+      milkProductionKg: milkKg,
       correctionEnergetique: correctionE,
     })
 
@@ -226,6 +249,18 @@ export function ThreeFeedCalculator({
                   </div>
                 </div>
               )}
+              {computedNeeds && (
+                <div className="grid grid-cols-2 gap-3 mt-3">
+                  <div>
+                    <label className="text-xs font-medium block mb-1">BesCa_abs (g) - خطوة 5 اختياري</label>
+                    <Input type="number" value={manualBesCaAbs} placeholder="اختياري" onChange={(e) => setManualBesCaAbs(e.target.value)} />
+                  </div>
+                  <div>
+                    <label className="text-xs font-medium block mb-1">BesP_abs (g) - خطوة 5 اختياري</label>
+                    <Input type="number" value={manualBesPAbs} placeholder="اختياري" onChange={(e) => setManualBesPAbs(e.target.value)} />
+                  </div>
+                </div>
+              )}
             </div>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
@@ -267,6 +302,33 @@ export function ThreeFeedCalculator({
                   type="number"
                   value={manualBesP}
                   onChange={(e) => setManualBesP(parseFloat(e.target.value) || 0)}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium block mb-1">إنتاج الحليب (كغ/يوم) - لعتبة Rmic</label>
+                <Input
+                  type="number"
+                  value={manualMilkKg}
+                  placeholder="اختياري"
+                  onChange={(e) => setManualMilkKg(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium block mb-1">BesCa_abs (g) - خطوة 5</label>
+                <Input
+                  type="number"
+                  value={manualBesCaAbs}
+                  placeholder="اختياري"
+                  onChange={(e) => setManualBesCaAbs(e.target.value)}
+                />
+              </div>
+              <div>
+                <label className="text-xs font-medium block mb-1">BesP_abs (g) - خطوة 5</label>
+                <Input
+                  type="number"
+                  value={manualBesPAbs}
+                  placeholder="اختياري"
+                  onChange={(e) => setManualBesPAbs(e.target.value)}
                 />
               </div>
             </div>
@@ -449,9 +511,33 @@ export function ThreeFeedCalculator({
               </div>
             </div>
 
+            {/* خطوة 4: توازن الكرش */}
+            <div className={`text-sm border rounded p-3 space-y-1 ${result.rumenStatus === "ok" ? "bg-green-50 border-green-200 text-green-800" : result.rumenStatus === "not_available" ? "bg-gray-50 border-gray-200 text-gray-600" : "bg-orange-50 border-orange-200 text-orange-800"}`}>
+              <p className="font-semibold">خطوة 4 — توازن الكرش (Rmic)</p>
+              {result.rmic !== undefined ? (
+                <p>
+                  Rmic = {result.rmic.toFixed(1)} g/UFL
+                  {result.seuilPDI !== undefined && <> مقابل العتبة {result.seuilPDI} g/UFL</>}
+                  {result.apportsPDIN !== undefined && <> (PDIN متوفر {result.apportsPDIN} g)</>}
+                </p>
+              ) : null}
+              <p>{result.rumenNote}</p>
+            </div>
+
+            {/* خطوة 5: المعادن */}
             {result.mineralRatioNote && (
-              <div className="text-sm bg-cyan-50 border border-cyan-200 rounded p-2 text-cyan-800">
-                🧪 {result.mineralRatioNote}
+              <div className="text-sm bg-cyan-50 border border-cyan-200 rounded p-3 text-cyan-800 space-y-1">
+                <p className="font-semibold">
+                  خطوة 5 — الكالسيوم والفوسفور ({result.mineralBasis === "absorbable" ? "أساس امتصاصي" : "أساس إجمالي"})
+                </p>
+                {result.mineralBasis === "absorbable" && (
+                  <p>
+                    Ca_abs متوفر {result.apportsCalciumAbsorbable} g (عجز {result.deficitCalciumAbsorbable} g) ·
+                    P_abs متوفر {result.apportsPhosphorusAbsorbable} g (عجز {result.deficitPhosphorusAbsorbable} g)
+                    {result.rMineral !== undefined && <> · R_minéral = {result.rMineral}</>}
+                  </p>
+                )}
+                <p>🧪 {result.mineralRatioNote}</p>
               </div>
             )}
 
@@ -466,8 +552,8 @@ export function ThreeFeedCalculator({
             )}
 
             <div className="text-xs text-gray-400 border-t pt-2">
-              ملاحظة: فحص توازن الكرش (Rmic) غير متاح حالياً لأنه يحتاج قيمة
-              PDIN منفصلة عن PDIE، وهذي غير مسجلة بمكتبة الأعلاف الحالية.
+              DERm = {result.derMinimale} UFL/UEL · DEF الخشن = {result.densiteEnergetiqueForage} UFL/UEL
+              — خطوتا 4 و5 تحتاجان PDIN وCa_abs/P_abs مسجلة في مكتبة الأعلاف.
             </div>
           </CardContent>
         </Card>

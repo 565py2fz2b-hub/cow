@@ -119,7 +119,7 @@ function isFeedIngredient(value: unknown): value is FeedIngredient {
     optionalFieldsValid(
       value,
       ["nameAr", "nameFr", "source", "description", "notes", "analysisDate"],
-      ["fillValue", "substitutionRate"],
+      ["fillValue", "substitutionRate", "pdin", "calciumAbsorbable", "phosphorusAbsorbable"],
       ["labAnalysis"]
     )
   )
