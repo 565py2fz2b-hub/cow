@@ -12,18 +12,30 @@ export function RationAnalysis(props: any) {
           {analysisResult && (
             <Card
               className={
-                analysisResult.isBalanced
+                analysisResult.verdict === "balanced" ||
+                (!analysisResult.verdict && analysisResult.isBalanced)
                   ? "border-green-300"
-                  : "border-orange-300"
+                  : analysisResult.verdict === "critical_deficit"
+                    ? "border-amber-400"
+                    : "border-orange-300"
               }
             >
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
-                  {analysisResult.isBalanced ? (
+                  {analysisResult.verdict === "balanced" ||
+                  (!analysisResult.verdict &&
+                    analysisResult.isBalanced) ? (
                     <>
                       <CheckCircle className="h-5 w-5 text-green-600" />
 
-                      عليقة متوازنة
+                      عليقة متوازنة بالكامل
+                    </>
+                  ) : analysisResult.verdict ===
+                    "critical_deficit" ? (
+                    <>
+                      <AlertCircle className="h-5 w-5 text-amber-600" />
+
+                      أفضل ممكن ضمن السعة — عجز حرج
                     </>
                   ) : (
                     <>
@@ -47,12 +59,17 @@ export function RationAnalysis(props: any) {
                       )}
                     </div>
                   )}
-                {(analysisResult.maxMobilisationUfl ?? 0) > 0 && (
+                {((analysisResult.maxMobilisationUfl ?? 0) > 0 ||
+                  (analysisResult.explicitWeightLossCreditUfl ?? 0) > 0) && (
                   <p className="text-sm text-gray-700">
-                    بداية الإدرار: الاحتياج قبل التعبئة{" "}
+                    الاحتياج قبل أي خصم (تعبئة/فقد وزن صريح){" "}
                     {analysisResult.grossEnergyNeed.toFixed(2)} UFL،
-                    أقصى تعبئة مسموحة{" "}
-                    {analysisResult.maxMobilisationUfl.toFixed(2)} UFL،
+                    الخصم المسموح{" "}
+                    {(
+                      (analysisResult.maxMobilisationUfl ?? 0) +
+                      (analysisResult.explicitWeightLossCreditUfl ?? 0)
+                    ).toFixed(2)}{" "}
+                    UFL،
                     والعجز المتبقي الفعلي{" "}
                     {analysisResult.residualMobilisationUflPerHead.toFixed(2)}{" "}
                     UFL/رأس/يوم (
@@ -94,13 +111,15 @@ export function RationAnalysis(props: any) {
 
                     <p className="text-xs text-gray-600">
                       الاحتياج
-                      {(analysisResult.maxMobilisationUfl ?? 0) > 0
+                      {((analysisResult.maxMobilisationUfl ?? 0) > 0 ||
+                  (analysisResult.explicitWeightLossCreditUfl ?? 0) > 0)
                         ? " قبل التعبئة"
                         : aggregateNeeds.correctionEEstimated
                           ? " (شامل E تقديري)"
                           : ""}
                       :{" "}
-                      {((analysisResult.maxMobilisationUfl ?? 0) > 0
+                      {(((analysisResult.maxMobilisationUfl ?? 0) > 0 ||
+                  (analysisResult.explicitWeightLossCreditUfl ?? 0) > 0)
                         ? analysisResult.grossEnergyNeed
                         : aggregateNeeds.energy.total
                       ).toFixed(1)}
@@ -178,8 +197,9 @@ export function RationAnalysis(props: any) {
                 <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
                   <div className="rounded-lg border p-3">
                     <p className="text-gray-600">
-                      {(analysisResult.maxMobilisationUfl ?? 0) > 0
-                        ? "توازن الطاقة مقابل الإجمالي قبل التعبئة"
+                      {((analysisResult.maxMobilisationUfl ?? 0) > 0 ||
+                  (analysisResult.explicitWeightLossCreditUfl ?? 0) > 0)
+                        ? "توازن الطاقة مقابل الإجمالي قبل الخصم"
                         : "توازن الطاقة"}
                     </p>
 
@@ -196,7 +216,8 @@ export function RationAnalysis(props: any) {
                             : "text-green-600"
                       }`}
                     >
-                      {((analysisResult.maxMobilisationUfl ?? 0) > 0
+                      {(((analysisResult.maxMobilisationUfl ?? 0) > 0 ||
+                  (analysisResult.explicitWeightLossCreditUfl ?? 0) > 0)
                         ? (analysisResult.energyBalanceVsGrossPercent ?? 0)
                         : analysisResult.energyBalance
                       ).toFixed(1)}

@@ -343,29 +343,29 @@
         "energy": {
           "maintenance": 11.2,
           "production": 0,
-          "pregnancy": 5.2,
+          "pregnancy": 4.914285714286,
           "growth": 0,
           "correctionE": 0,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
           "growthGainMerged": false,
-          "total": 16.4
+          "total": 16.114285714286
         },
         "protein": {
           "maintenance": 884.579533025354,
           "production": 0,
-          "pregnancy": 400,
+          "pregnancy": 380,
           "growth": 0,
-          "total": 1284.579533025354
+          "total": 1264.579533025354
         },
         "minerals": {
-          "calcium": 134,
-          "phosphorus": 79,
+          "calcium": 131.428571428571,
+          "phosphorus": 78.142857142857,
           "magnesium": 56.897281519166
         },
         "mineralsAbsorbable": {
-          "calciumAbsorbable": 49.027904662909,
-          "phosphorusAbsorbable": 35.134784628382
+          "calciumAbsorbable": 47.85647609148,
+          "phosphorusAbsorbable": 34.534784628382
         },
         "intakeCapacity": 25.86240069053,
         "intakeCapacityUEL": 27.301105848014,
@@ -514,6 +514,10 @@
       "targetContainsOnlyCloseUpAnimals": false,
       "rationCost": 0,
       "isBalanced": false,
+      "verdict": "unbalanced",
+      "verdictLabel": "غير متوازنة",
+      "criticalEnergyDeficit": false,
+      "explicitWeightLossCreditUfl": 0,
       "balanceReasons": [
         "العليقة فارغة"
       ],
@@ -648,6 +652,10 @@
       "targetContainsOnlyCloseUpAnimals": false,
       "rationCost": 4.263,
       "isBalanced": false,
+      "verdict": "critical_deficit",
+      "verdictLabel": "أفضل ممكن ضمن السعة — عجز حرج",
+      "criticalEnergyDeficit": true,
+      "explicitWeightLossCreditUfl": 0,
       "balanceReasons": [
         "استغلال سعة الاستهلاك 77% (14.9 من 19.3 كغ MS، المطلوب 85–110% للحلوب)",
         "طاقة 13.79 UFL مقابل صافي 19.30 وإجمالي قبل التعبئة 19.30 (توازن مقابل الإجمالي -28.6%، المطلوب ≥−5% مقابل الصافي ودون الإجمالي+10%)",
@@ -661,6 +669,7 @@
       "groupDistribution": null,
       "warnings": [
         "⚠️ سعة استهلاك غير مستغلة: 4.5 كغ MS تقريبًا",
+        "🟡 عجز طاقة حرج: عجز متبقٍّ 5.51 UFL/رأس/يوم مقابل الإجمالي قبل الخصم (-28.6% من 19.30 UFL) — أفضل ممكن ضمن السعة لا توازن كامل؛ املأ سعة الاستهلاك الآمنة أكثر أو كثّف الطاقة ضمن حدود النشا/NDF",
         "⚠️ نقص في الطاقة 28.6% (13.8 مقابل 19.3 UFL)",
         "⚠️ نقص في البروتين 31.6% (1294 مقابل 1891 g PDI، عجز متبقٍّ 598 g PDI/رأس/يوم)",
         "⚠️ فحص PDIN/PDIE ناقص: بعض المكونات بلا قيمة PDIN، فيُعرض PDIE فقط وقد يكون PDIN هو المحدِّد فعليًا",
@@ -674,6 +683,7 @@
       ],
       "recommendations": [
         "راجع كميات العليقة لاستغلال سعة الاستهلاك دون تجاوز الاحتياجات",
+        "راقب BCS والكيتونات: عجز متبقٍّ بهذا الحجم يرفع خطر الكيتوزية وتدهن الكبد",
         "زد مصادر الطاقة تدريجيًا مع الحفاظ على مستوى الألياف",
         "عجز بروتين متبقٍّ بعد حدود السعة/الألياف: تكملة بروتينية فردية (صويا/كولزا) أو نقل البقرة لمجموعة أغنى بالبروتين، ولا تُرفع نسبة المركّز فوق حدود NDF الخشن/النشا لسدّه",
         "أدخل قيم PDIN من جداول INRA في مكتبة الأعلاف لإكمال bilan البروتين",

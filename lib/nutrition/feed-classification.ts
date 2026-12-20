@@ -1,4 +1,5 @@
 import type { FeedIngredient } from "@/types"
+import { INRA_STANDARDS } from "@/data/nutrition"
 
 // ==========================================
 // تصنيف الأعلاف بالاسم لقيود المحسّن والتحقق:
@@ -6,6 +7,48 @@ import type { FeedIngredient } from "@/types"
 // «نفس العلف» لمنع ازدواج النسخ (مخبري/جدولي) تلقائيًا.
 // الكشف بالاسم العربي/الفرنسي/الإنجليزي لأن المكتبة بلا رموز INRA.
 // ==========================================
+
+export type MineralSupplementElement =
+  | "calcium"
+  | "phosphorus"
+  | "magnesium"
+  | "sodium"
+
+/**
+ * حد أدنى لتركيز عنصر (غ/كغ MS) حتى يُعتمد مكوّن مصدرًا
+ * لسد عجز ذلك العنصر في المحسّن: Mg/P ‏≥50 ‏(5%) و
+ * Ca/Na ‏≥100 ‏(10%). حماية دائمة من قسمة عجز على تركيز
+ * أثري (Mg ‏1-2غ/كغ في فوسفات/كربونات أنتج 250-270غ).
+ */
+export function mineralSupplementMinGPerKg(
+  element: MineralSupplementElement
+): number {
+  const mins =
+    INRA_STANDARDS.RATION_CONSTRAINTS
+      .MINERAL_SUPPLEMENT_MIN_G_PER_KG
+  switch (element) {
+    case "calcium":
+      return mins.CALCIUM
+    case "phosphorus":
+      return mins.PHOSPHORUS
+    case "magnesium":
+      return mins.MAGNESIUM
+    case "sodium":
+      return mins.SODIUM
+  }
+}
+
+export function isMeaningfulMineralSource(
+  feed: FeedIngredient,
+  element: MineralSupplementElement
+): boolean {
+  const content = feed[element]
+  return (
+    content !== undefined &&
+    Number.isFinite(content) &&
+    content >= mineralSupplementMinGPerKg(element)
+  )
+}
 
 function feedText(feed: FeedIngredient): string {
   return `${feed.name} ${feed.nameAr ?? ""} ${feed.nameFr ?? ""}`.toLowerCase()

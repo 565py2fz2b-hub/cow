@@ -561,9 +561,41 @@ export function validateRation(
     (sum, cow) => sum + getEstimatedMobilisation(cow),
     0
   )
-  const grossEnergyNeed = energyNeeds.total + maxMobilisationUfl
+  // ائتمان فقد وزن صريح ΔBW<0 يدخل الإجمالي قبل الخصم
+  // بنفس معيار التعبئة التقديرية: الصافي خصم 1.45 UFL/كغ
+  // فقد، فالإجمالي = الصافي + الائتمان، والعجز المتبقي
+  // مقابل الإجمالي قابل للمقارنة بين ريم/شيماء (صريح)
+  // وسارة/بثينة/Amal (تلقائي) دون حكمين متناقضين.
+  const explicitWeightLossCreditUfl = safeTargetCows.reduce(
+    (sum, cow) => {
+      const weightChange = getSafeNumber(
+        cow.dailyWeightChangeKg,
+        Number.NaN
+      )
+      if (!Number.isFinite(weightChange) || weightChange >= 0) {
+        return sum
+      }
+      const clamped = clampNumber(
+        weightChange,
+        -INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY,
+        INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY
+      )
+      return (
+        sum +
+        -clamped *
+          INRA_STANDARDS.WEIGHT_CHANGE.LOSS_CREDIT_UFL_PER_KG
+      )
+    },
+    0
+  )
+  const grossEnergyNeed =
+    energyNeeds.total +
+    maxMobilisationUfl +
+    explicitWeightLossCreditUfl
   const residualMobilisationUflPerHead =
-    maxMobilisationUfl > 0 && safeTargetCows.length > 0
+    (maxMobilisationUfl > 0 ||
+      explicitWeightLossCreditUfl > 0) &&
+    safeTargetCows.length > 0
       ? Math.max(0, grossEnergyNeed - totalUFL) /
         safeTargetCows.length
       : 0
@@ -573,12 +605,28 @@ export function validateRation(
     grossEnergyNeed > 0
       ? ((totalUFL - grossEnergyNeed) / grossEnergyNeed) * 100
       : 0
-  if (
-    residualMobilisationUflPerHead >
-    INRA_STANDARDS.MOBILISATION.RESIDUAL_ALERT_UFL_PER_HEAD
-  ) {
+  // عجز طاقة حرج بمعيار واحد: عجز متبقٍّ >3.5 UFL/رأس
+  // أو طاقة <−5% مقابل الإجمالي قبل أي خصم، سواء كان
+  // الخصم تعبئة تقديرية أو ائتمان ΔBW سالب صريح أو لا
+  // خصم أصلًا (إجمالي = صافي). يُحسم به حكم العرض
+  // verdict أدناه فلا تظهر عليقة حرجة «متوازنة بالكامل».
+  const criticalEnergyDeficit =
+    totalDM > 0 &&
+    grossEnergyNeed > 0 &&
+    (residualMobilisationUflPerHead >
+      INRA_STANDARDS.MOBILISATION
+        .CRITICAL_DEFICIT_UFL_PER_HEAD ||
+      energyBalanceVsGrossPercent <
+        INRA_STANDARDS.MOBILISATION
+          .CRITICAL_DEFICIT_VS_GROSS_PERCENT)
+  if (criticalEnergyDeficit) {
+    const deficitVsGrossPerHead =
+      safeTargetCows.length > 0
+        ? Math.max(0, grossEnergyNeed - totalUFL) /
+          safeTargetCows.length
+        : 0
     warnings.push(
-      `🟡 عجز طاقة متبقٍّ كبير في بداية الإدرار: ${residualMobilisationUflPerHead.toFixed(2)} UFL/رأس/يوم تعبئة احتياطي (تنبيه فوق ${INRA_STANDARDS.MOBILISATION.RESIDUAL_ALERT_UFL_PER_HEAD}، وأقصى مسموح ${(maxMobilisationUfl / Math.max(1, safeTargetCows.length)).toFixed(2)}) — املأ سعة الاستهلاك الآمنة أكثر أو كثّف الطاقة ضمن حدود النشا/NDF`
+      `🟡 عجز طاقة حرج: عجز متبقٍّ ${deficitVsGrossPerHead.toFixed(2)} UFL/رأس/يوم مقابل الإجمالي قبل الخصم (${energyBalanceVsGrossPercent.toFixed(1)}% من ${grossEnergyNeed.toFixed(2)} UFL) — أفضل ممكن ضمن السعة لا توازن كامل؛ املأ سعة الاستهلاك الآمنة أكثر أو كثّف الطاقة ضمن حدود النشا/NDF`
     )
     recommendations.push(
       "راقب BCS والكيتونات: عجز متبقٍّ بهذا الحجم يرفع خطر الكيتوزية وتدهن الكبد"
@@ -752,7 +800,10 @@ export function validateRation(
         daysPregnant !== undefined &&
         daysPregnant >= clinical.DRY_OFF_WINDOW_PREGNANT_DAYS
       ) {
-        const remaining = Math.max(0, 280 - daysPregnant)
+        const remaining = Math.max(
+          0,
+          INRA_STANDARDS.GESTATION.LENGTH_DAYS - daysPregnant
+        )
         if (daysPregnant >= clinical.DRY_OFF_LATE_PREGNANT_DAYS) {
           warnings.push(
             `🔴 تجفيف متأخر (${label}): حامل ${Math.round(daysPregnant)} يومًا وما زالت تحلب ${milk.toFixed(1)} كغ (متبقٍّ ~${Math.round(remaining)} يومًا للولادة) — يضر بتجدّد نسيج الضرع وإنتاج الموسم القادم${cow.lactationNumber <= 1 ? "، وأشد أهمية على البكيرة في موسمها الأول" : ""}`
@@ -1441,15 +1492,17 @@ export function validateRation(
     )
   }
 
-  // تنبيه قرب الولادة ≤3 أيام (حمل ≥277 يومًا) للجافة/
-  // العجلة الحامل: مراقبة ولادة ولبأ وكالسيوم — تحذير
-  // إداري لا يغيّر حكم التوازن
+  // تنبيه قرب الولادة ≤3 أيام (حمل ≥277 = 280−3 على
+  // ثابت مدة الحمل الموحد) للجافة/العجلة الحامل: مراقبة
+  // ولادة ولبأ وكالسيوم — تحذير إداري لا يغيّر الحكم
   for (const cow of safeTargetCows) {
     const daysPregnant = getEffectiveDaysPregnant(cow)
     if (
       (isDryCowAnimal(cow) || isHeiferAnimal(cow)) &&
       daysPregnant !== undefined &&
-      daysPregnant >= 277
+      daysPregnant >=
+        INRA_STANDARDS.GESTATION.LENGTH_DAYS -
+          INRA_STANDARDS.GESTATION.CALVING_ALERT_DAYS_BEFORE
     ) {
       const label = cow.name || cow.earTag || "حيوان"
       warnings.push(
@@ -1577,6 +1630,59 @@ export function validateRation(
     mineralsAreBalanced &&
     allotmentIsAcceptable
 
+  // حكم العرض الموحد: عجز حرج يتقدم على «متوازنة» حتى
+  // لو مرّت قيود التركيب مقابل الصافي (تعبئة تلقائية)،
+  // وريم/شيماء ΔBW صريح بنفس الحالة لا «غير متوازنة»
+  // وحدها؛ غير ذلك متوازنة بالكامل أو غير متوازنة.
+  const verdict: RationValidationResult["verdict"] =
+    criticalEnergyDeficit
+      ? "critical_deficit"
+      : isBalanced
+        ? "balanced"
+        : "unbalanced"
+  const verdictLabel =
+    verdict === "critical_deficit"
+      ? "أفضل ممكن ضمن السعة — عجز حرج"
+      : verdict === "balanced"
+        ? "متوازنة بالكامل"
+        : "غير متوازنة"
+
+  // MS جافات/تحضير دون 1.5% من الوزن رغم توازن الطاقة:
+  // مادة مادية قليلة قد تسبب جوعًا وتنافس معلف؛ اقتراح
+  // تخفيف بقش/دريس منخفض الطاقة لرفع الحجم دون طاقة.
+  {
+    const nonLactating = safeTargetCows.filter(
+      (cow) => !isLactatingCowAnimal(cow)
+    )
+    if (
+      nonLactating.length > 0 &&
+      nonLactating.length === safeTargetCows.length &&
+      totalDM > 0
+    ) {
+      const avgWeight =
+        nonLactating.reduce(
+          (sum, cow) =>
+            sum + getSafeNonNegativeNumber(cow.weight),
+          0
+        ) / nonLactating.length
+      const dmPerHead = totalDM / safeTargetCows.length
+      const dmFraction =
+        avgWeight > 0 ? dmPerHead / avgWeight : 0
+      if (
+        dmFraction > 0 &&
+        dmFraction <
+          rationConstraints.DRY_DM_MIN_FRACTION_OF_WEIGHT
+      ) {
+        warnings.push(
+          `🟡 مادة جافة الجافات منخفضة: ${dmPerHead.toFixed(2)} كغ MS/رأس = ${(dmFraction * 100).toFixed(2)}% من الوزن (دون ${(rationConstraints.DRY_DM_MIN_FRACTION_OF_WEIGHT * 100).toFixed(1)}%) رغم توازن الطاقة — مادة مادية قليلة قد تسبب جوعًا وتنافسًا عند المعلف`
+        )
+        recommendations.push(
+          "خفّف عليقة الجافات بقش/دريس منخفض الطاقة لرفع الحجم والمادة المادية دون رفع الطاقة"
+        )
+      }
+    }
+  }
+
   // توزيع المجموعة: حصة الرأس الواحدة مقابل احتياج كل
   // فرد (طاقة صافية وبروتين) — تنبيه إن نزل فرد تحت
   // −5% رغم توازن المتوسط (قمة مجوّعة بالتجميع)
@@ -1625,6 +1731,17 @@ export function validateRation(
           if (lowest.energy < -5) {
             warnings.push(
               `⚠️ توزيع المجموعة: ${lowest.label} ناقصة طاقة ${lowest.energy.toFixed(1)}% على حصة الرأس رغم متوسط المجموعة — فصّل حديثات الولادة/القمة أو فعّل عامل القيادة Lead Factor`
+            )
+          }
+          if (
+            highest.energy >
+            rationConstraints.ALLOTMENT_MAX_INDIVIDUAL_EXCESS_PERCENT
+          ) {
+            warnings.push(
+              `⚠️ توزيع المجموعة: ${highest.label} فائضة طاقة +${highest.energy.toFixed(1)}% على حصة الرأس فوق عتبة +${rationConstraints.ALLOTMENT_MAX_INDIVIDUAL_EXCESS_PERCENT}% بعد عامل القيادة — مجموعة واسعة الانتشار؛ قسّمها حسب FCM/الكثافة الطاقية أو راجع عامل القيادة حتى لا يتسمّن الطرف الأدنى إنتاجًا`
+            )
+            recommendations.push(
+              "أعد تجميع الحلوب حسب FCM أو الكثافة الطاقية لا السلالة/المرحلة وحدها عند انتشار واسع داخل المجموعة"
             )
           }
           return {
@@ -1808,6 +1925,10 @@ export function validateRation(
       ),
 
     isBalanced,
+    verdict,
+    verdictLabel,
+    criticalEnergyDeficit,
+    explicitWeightLossCreditUfl,
     balanceReasons,
     grossEnergyNeed,
     energyBalanceVsGrossPercent,
