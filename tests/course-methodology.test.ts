@@ -225,8 +225,8 @@ test("غياب PDIN/Ca_abs يصرّح بفحص ناقص ولا يخترع قيم
   )
   assert.equal(v.totalPDIN, null)
   assert.equal(v.totalCalciumAbsorbable, null)
-  assert.ok(v.warnings.some((w) => w.includes("فحص PDIN/PDIE ناقص")))
-  assert.ok(v.warnings.some((w) => w.includes("فحص Ca_abs/P_abs ناقص")))
+  assert.ok(v.dataQualityNotices.some((w) => w.includes("فحص PDIN/PDIE ناقص")))
+  assert.ok(v.dataQualityNotices.some((w) => w.includes("فحص Ca_abs/P_abs ناقص")))
 })
 
 test("مثال عالي الإنتاج 680كغ/42كغ DIM60 حظيرة حرة", () => {

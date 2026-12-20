@@ -64,6 +64,14 @@ export function validateFarmSettings(raw: unknown): FarmSettings | null {
     mixerCapacityKg: cleanNonNegative(record.mixerCapacityKg),
     // المرفوضات نسبة من المقدَّم؛ سقف عملي 50%
     refusPercent: cleanNonNegative(record.refusPercent, 50),
+    // مدة الحمل: عدد صحيح 260–300 وإلا الافتراضي 280
+    gestationDays:
+      typeof record.gestationDays === "number" &&
+      Number.isInteger(record.gestationDays) &&
+      record.gestationDays >= 260 &&
+      record.gestationDays <= 300
+        ? record.gestationDays
+        : undefined,
   }
 }
 

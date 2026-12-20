@@ -136,6 +136,12 @@ export interface RationValidationResult {
     lowestCowLabel: string
     highestCowLabel: string
   } | null
+  // إنذارات سريرية/إدارية فقط (SARA، كيتوز، تجفيف، برد…)
   warnings: string[]
+  // إشعارات جودة بيانات المكتبة (PDIN/Ca_abs/DCAD/نشا
+  // مفقودة) منفصلة هادئة قابلة للطي في الواجهة — لا
+  // تُغرق الإنذارات السريرية؛ الحرج منها فقط (DCAD
+  // Close-up، نشا عند SARA) يبقى في warnings بالأحمر
+  dataQualityNotices: string[]
   recommendations: string[]
 }

@@ -1517,7 +1517,8 @@ export function calculateWaterNeeds(
     standard.PER_KG_DMI * dryMatterIntake +
     standard.PER_KG_MILK * getSafeMilkProduction(cow) +
     standard.PER_G_SODIUM * sodiumIntake +
-    standard.PER_C_MIN_TEMP * minTemperature
+    standard.PER_C_MIN_TEMP *
+      Math.max(minTemperature, standard.MIN_EFFECTIVE_TEMP_C)
 
   return Math.max(0, water)
 }

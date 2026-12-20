@@ -28,6 +28,7 @@ export function validateRation(
   feedLibrary: FeedIngredient[]
 ): RationValidationResult {
   const warnings: string[] = []
+  const dataQualityNotices: string[] = []
   const recommendations: string[] = []
 
   const safeTargetCows =
@@ -888,6 +889,70 @@ export function validateRation(
         )
       }
 
+      // إنذارات X-herd: لا تغيّر حكم التوازن الرياضي
+      const dim = getSafeNonNegativeNumber(cow.daysInMilk)
+      const weightKg = getSafeNonNegativeNumber(cow.weight)
+      if (
+        lactating &&
+        milk > 0 &&
+        weightKg > 0 &&
+        dim >= clinical.EARLY_LOW_MILK_DIM_MIN &&
+        dim <= clinical.EARLY_LOW_MILK_DIM_MAX &&
+        milk / weightKg < clinical.EARLY_LOW_MILK_FRACTION_OF_WEIGHT
+      ) {
+        warnings.push(
+          `🟡 إنتاج منخفض غير متوقع بداية الإدرار (${label}): ${milk.toFixed(1)} كغ عند DIM ${Math.round(dim)} (${((milk / weightKg) * 100).toFixed(1)}% من الوزن) — افحص الصحة والابتلاع والضرع والعرج والكيتوز ووصول العلف ودقة التسجيل`
+        )
+        recommendations.push(
+          "فحص بيطري/تغذوي لإنتاج بداية إدرار منخفض: صحة، ابتلاع فعلي، منافسة على المعلف، وتسجيل الحليب"
+        )
+      }
+
+      if (
+        Number.isFinite(bcs) &&
+        bcs >= clinical.OBESITY_BCS_WARN &&
+        ((lactating && dim >= clinical.BCS_RESTORE_DIM_DAYS) ||
+          isDryCowAnimal(cow) ||
+          (daysPregnant !== undefined &&
+            daysPregnant >= clinical.BCS_RESTORE_PREGNANT_DAYS))
+      ) {
+        const severe = bcs >= clinical.OBESITY_BCS_HIGH
+        warnings.push(
+          `${severe ? "🔴" : "🟡"} سمنة قبل التجفيف (${label}): BCS ${bcs.toFixed(2)} — خطر كبد دهني وكيتوز وعسر ولادة بعد الولادة القادمة`
+        )
+        recommendations.push(
+          "لا تنحّفها أثناء الجفاف (يزيد تعبئة الدهن): اضبط الطاقة قبل التجفيف، عليقة جفاف مخففة مضبوطة، ومراقبة انتقال مشددة بعد الولادة"
+        )
+      }
+
+      if (
+        lactating &&
+        (cow.pregnancyStatus === "open" || daysPregnant === undefined || daysPregnant === 0) &&
+        dim >= clinical.OPEN_FERTILITY_DIM_WARN
+      ) {
+        const severe = dim >= clinical.OPEN_FERTILITY_DIM_HIGH
+        warnings.push(
+          `${severe ? "🔴" : "🟡"} تأخر حمل/تكرار تلقيح (${label}): مفتوحة عند DIM ${Math.round(dim)} — راجع سجل التلقيحات وكشف الشبق وصحة الرحم والطاقة/BCS`
+        )
+        recommendations.push(
+          "فحص خصب بيطري وبروتوكول تزامن/قرار اقتصادي (استمرار أو استبعاد) لبقرة مفتوحة متأخرة"
+        )
+      }
+
+      if (
+        (isDryCowAnimal(cow) || isHeiferAnimal(cow)) &&
+        isCloseUpAnimal(cow) &&
+        Number.isFinite(bcs) &&
+        bcs <= clinical.CLOSE_UP_THIN_BCS_MAX
+      ) {
+        warnings.push(
+          `🔴 نحافة Close-up (${label}): BCS ${bcs.toFixed(2)}${daysPregnant !== undefined ? ` وحمل ${Math.round(daysPregnant)} يومًا` : ""} — خطر نقص طاقة/كالسيوم ومناعة لبأ ضعيفة بعد الولادة`
+        )
+        recommendations.push(
+          "لا تدفع ΔBW عاليًا في آخر 14–21 يومًا: كثافة طاقة متوازنة بلا إفراط، مراقبة ولادة ولبأ، واسترجاع BCS مبكرًا في الموسم القادم"
+        )
+      }
+
       const minTemp = getSafeNumber(cow.minTemperatureC, Number.NaN)
       if (
         Number.isFinite(minTemp) &&
@@ -899,6 +964,18 @@ export function validateRation(
         )
         recommendations.push(
           "برّد الحظيرة (ظل/مراوح/رذاذ)، ماء نظيف بارد متاح دائمًا، وارفع البوتاسيوم والصوديوم والمغنيسيوم في العليقة مع تغذية في ساعات أبرد"
+        )
+      }
+
+      if (
+        Number.isFinite(minTemp) &&
+        minTemp <= clinical.COLD_MIN_TEMP_C
+      ) {
+        warnings.push(
+          `🟡 برد (${label}): حرارة صغرى ${minTemp.toFixed(0)}°م — افحص تجمد المشارب ووفر ماءً غير متجمد وفرشة جافة وحماية من الريح/البلل؛ لا رفع تلقائي لطاقة الصيانة عند هذا المستوى وحده`
+        )
+        recommendations.push(
+          "اكسر جليد المشارب/دفّئ الماء، فرشة جافة، ومراقبة ابتلاع؛ تعديل طاقة البرد الشديد مع ريح/بلل قرار موثق منفصل"
         )
       }
     }
@@ -978,8 +1055,8 @@ export function validateRation(
       : null
 
   if (totalDM > 0 && !pdinComplete) {
-    warnings.push(
-      "⚠️ فحص PDIN/PDIE ناقص: بعض المكونات بلا قيمة PDIN، فيُعرض PDIE فقط وقد يكون PDIN هو المحدِّد فعليًا"
+    dataQualityNotices.push(
+      "ℹ️ فحص PDIN/PDIE ناقص: بعض المكونات بلا قيمة PDIN، فيُعرض PDIE فقط وقد يكون PDIN هو المحدِّد فعليًا"
     )
     recommendations.push(
       "أدخل قيم PDIN من جداول INRA في مكتبة الأعلاف لإكمال bilan البروتين"
@@ -1027,8 +1104,8 @@ export function validateRation(
       : null
 
   if (totalDM > 0 && !absorbableComplete) {
-    warnings.push(
-      "⚠️ فحص Ca_abs/P_abs ناقص: بعض المكونات بلا قيم امتصاصية، فيُعرض أساس Ca/P الإجمالي فقط"
+    dataQualityNotices.push(
+      "ℹ️ فحص Ca_abs/P_abs ناقص: بعض المكونات بلا قيم امتصاصية، فيُعرض أساس Ca/P الإجمالي فقط"
     )
     recommendations.push(
       "أدخل قيم Ca_abs/P_abs من جداول INRA في مكتبة الأعلاف لإكمال bilan المعادن الامتصاصي"
@@ -1283,9 +1360,9 @@ export function validateRation(
     const details = [...dcadMissingByFeed.entries()]
       .map(([feed, missing]) => `${feed}: ينقص ${missing.join("، ")}`)
       .join("؛ ")
-    warnings.push(
-      `${closeUp ? "🔴" : "⚠️"} فحص DCAD ناقص${closeUp ? " — حرج في Close-up" : ""}: تعذّر حساب DCAD لعدم اكتمال Na/K/Cl/S (${details}) — لا يُفترض صفر لأي عنصر`
-    )
+    const dcadMessage = `${closeUp ? "🔴" : "ℹ️"} فحص DCAD ناقص${closeUp ? " — حرج في Close-up" : ""}: تعذّر حساب DCAD لعدم اكتمال Na/K/Cl/S (${details}) — لا يُفترض صفر لأي عنصر`
+    if (closeUp) warnings.push(dcadMessage)
+    else dataQualityNotices.push(dcadMessage)
     recommendations.push(
       "أدخل قيم Cl/S (وNa/K إن نقصا) من جداول INRA أو تحليل مخبر للأعلاف المذكورة لإكمال فحص DCAD"
     )
@@ -1313,9 +1390,9 @@ export function validateRation(
         ([feed, missing]) => `${feed}: ينقص ${missing}`
       ),
     ].join("؛ ")
-    warnings.push(
-      `${saraRisk ? "🔴" : "⚠️"} فحص النشا/النشا السريع ناقص${saraRisk ? " — حرج مع اشتباه SARA" : ""}: تعذّر حساب النشا الكلي/المتحلل كرشيًا (${details}) — لا يُفترض صفر`
-    )
+    const starchMessage = `${saraRisk ? "🔴" : "ℹ️"} فحص النشا/النشا السريع ناقص${saraRisk ? " — حرج مع اشتباه SARA" : ""}: تعذّر حساب النشا الكلي/المتحلل كرشيًا (${details}) — لا يُفترض صفر`
+    if (saraRisk) warnings.push(starchMessage)
+    else dataQualityNotices.push(starchMessage)
     recommendations.push(
       "أدخل starch ومعامل تحلله كرشيًا من جداول INRA/Feedipedia أو تحليل مخبر للأعلاف المذكورة لإكمال فحص SARA"
     )
@@ -1596,8 +1673,12 @@ export function validateRation(
           INRA_STANDARDS.GESTATION.CALVING_ALERT_DAYS_BEFORE
     ) {
       const label = cow.name || cow.earTag || "حيوان"
+      const gestationLength = INRA_STANDARDS.GESTATION.LENGTH_DAYS
+      const overdueDays = Math.round(daysPregnant) - gestationLength
       warnings.push(
-        `🟡 قرب الولادة (${label}): حمل ${Math.round(daysPregnant)} يومًا — الولادة متوقعة خلال ≤3 أيام: راقب علامات الولادة، جهّز اللبأ، وراجع كالسيوم عليقة التحضير وخطر حمى الحليب`
+        overdueDays > 0
+          ? `🔴 تأخر ولادة (${label}): حمل ${Math.round(daysPregnant)} يومًا — متأخرة عن الموعد المتوقع بـ${overdueDays} ${overdueDays === 1 ? "يوم" : "أيام"} (مدة الحمل ${gestationLength} يومًا): راقب علامات الولادة عن قرب، جهّز اللبأ، واتصل بالبيطري إن غابت العلامات أو طال التأخر`
+          : `🟡 قرب الولادة (${label}): حمل ${Math.round(daysPregnant)} يومًا — الولادة متوقعة خلال ≤${Math.max(0, gestationLength - Math.round(daysPregnant))} أيام: راقب علامات الولادة، جهّز اللبأ، وراجع كالسيوم عليقة التحضير وخطر حمى الحليب`
       )
       recommendations.push(
         "انقلها لحظيرة الولادة وراقبها كل بضع ساعات مع تجهيز لبأ عالي الجودة للعجل"
@@ -1681,8 +1762,10 @@ export function validateRation(
     safeTargetCows.every(
       (cow) =>
         isLactatingCowAnimal(cow) &&
-        (getSafeNonNegativeNumber(cow.daysInMilk) >= 250 ||
-          getSafeNonNegativeNumber(cow.dailyMilkProduction) <= 15)
+        // AND لا OR (فخ X04: DIM45 وحليب13 أخذت ملاحظة
+        // أواخر إدرار بـOR)؛ C14 ‏DIM320 وحليب10 تبقى
+        getSafeNonNegativeNumber(cow.daysInMilk) >= 250 &&
+        getSafeNonNegativeNumber(cow.dailyMilkProduction) <= 15
     )
   const capacityUnderuseExempt =
     lateLactationOnly &&
@@ -2065,6 +2148,8 @@ export function validateRation(
           warnings
         )
       ),
+
+    dataQualityNotices: Array.from(new Set(dataQualityNotices)),
 
     recommendations:
       Array.from(

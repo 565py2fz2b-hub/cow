@@ -563,6 +563,23 @@ export function RationAnalysis(props: any) {
                   </div>
                 )}
 
+                {/* جودة بيانات المكتبة: إشعار هادئ قابل للطي
+                    منفصل عن التنبيهات السريرية */}
+                {(analysisResult.dataQualityNotices?.length ?? 0) > 0 && (
+                  <details className="rounded bg-gray-50 p-2 text-sm text-gray-600">
+                    <summary className="cursor-pointer font-medium">
+                      ℹ️ جودة بيانات المكتبة ({analysisResult.dataQualityNotices.length} فحص ناقص — اضغط للتفاصيل)
+                    </summary>
+                    <div className="mt-2 space-y-1">
+                      {analysisResult.dataQualityNotices.map(
+                        (notice: string, index: number) => (
+                          <p key={`data-quality-${index}`}>{notice}</p>
+                        )
+                      )}
+                    </div>
+                  </details>
+                )}
+
                 {/* التوصيات */}
                 {analysisResult.recommendations.length >
                   0 && (

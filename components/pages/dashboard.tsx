@@ -381,8 +381,15 @@ export function Dashboard({ cows, rations, healthRecords, farmSettings, setFarmS
                 value={farmSettings.refusPercent ?? ""}
                 onChange={(event) => updateSettings({ refusPercent: numberField(event.target.value, 50) })} />
             </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium">مدة الحمل (يوم، افتراضي 280)</span>
+              <Input type="number" inputMode="numeric" min="260" max="300" step="1" dir="ltr"
+                value={farmSettings.gestationDays ?? ""}
+                placeholder="280"
+                onChange={(event) => updateSettings({ gestationDays: numberField(event.target.value, 300) })} />
+            </label>
             <p className="text-xs text-muted-foreground sm:col-span-2">
-              تُحفظ فورًا في هذا الجهاز (farmSettings) وتظهر في الهيدر وورقة الخلط والتقرير التقني.
+              تُحفظ فورًا في هذا الجهاز (farmSettings) وتظهر في الهيدر وورقة الخلط والتقرير التقني. مدة الحمل مصدر وحيد لاشتقاق الولادة المتوقعة من تاريخ التلقيح وتنبيهات قرب/تأخر الولادة.
             </p>
           </CardContent>
         </Card>

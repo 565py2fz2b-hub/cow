@@ -147,6 +147,9 @@ export interface FarmSettings {
   milkPricePerLiter?: number
   mixerCapacityKg?: number
   refusPercent?: number
+  // مدة الحمل بالأيام — المصدر الوحيد لاشتقاق الولادة
+  // المتوقعة وتنبيهات قرب الولادة؛ غيابها = 280
+  gestationDays?: number
 }
 
 export interface RationComponent {

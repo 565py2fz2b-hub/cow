@@ -1359,7 +1359,7 @@ export function optimizeRation(
   // تكميل معدني لغير الحلوب: اختيار مكمل واحد أولًا قد
   // يغطي أكبر عجز (Mg عند Nora-G بعد رفع هدف Close-up)
   // ويترك عجزًا آخر (P)؛ حلقة تكميل كالتي للحلوب بعد
-  // الاستبدال، بسقف إجمالي 350غ/رأس دون ملح/بريمكس
+  // الاستبدال، بسقف إجمالي الأكبر بين 350غ/رأس و1.5% MS دون ملح/بريمكس
   // ========================================
 
   if (!allLactatingCows) {
@@ -1394,7 +1394,12 @@ export function optimizeRation(
         })
         .reduce((sum, component) => sum + component.quantity, 0)
       const roomKg =
-        0.35 * safeTargetCows.length - currentMineralKg
+        Math.max(
+          constraints.MINERAL_SUPPLEMENT_MAX_KG_PER_HEAD *
+            safeTargetCows.length,
+          constraints.MINERAL_SUPPLEMENT_MAX_FRACTION_OF_DM *
+            validation.totalDM
+        ) - currentMineralKg
       if (roomKg <= 0.001) break
 
       const candidates = mineralFeeds
@@ -1929,7 +1934,7 @@ export function optimizeRation(
     // تكميل معدني بعد الاستبدال: تقليل الخشن قد يفتح عجز
     // Ca/P لم يكن موجودًا عند اختيار المكمل الأول، فيُزاد
     // مكمل مناسب (كربونات/فوسفات ثنائي الكالسيوم) ضمن سقف
-    // عملي إجمالي 350غ/رأس للمكملات المعدنية غير الملح/البريمكس
+    // عملي إجمالي (الأكبر بين 350غ/رأس و1.5% MS؛ سقف 350 الثابت خنق X05) للمكملات المعدنية غير الملح/البريمكس
     for (let guard = 0; guard < 3; guard += 1) {
       validation = validateRation(
         safeTargetCows,
@@ -1961,7 +1966,12 @@ export function optimizeRation(
         })
         .reduce((sum, component) => sum + component.quantity, 0)
       const roomKg =
-        0.35 * safeTargetCows.length - currentMineralKg
+        Math.max(
+          constraints.MINERAL_SUPPLEMENT_MAX_KG_PER_HEAD *
+            safeTargetCows.length,
+          constraints.MINERAL_SUPPLEMENT_MAX_FRACTION_OF_DM *
+            validation.totalDM
+        ) - currentMineralKg
       if (roomKg <= 0.001) break
 
       const candidates = mineralFeeds
@@ -2183,6 +2193,55 @@ export function optimizeRation(
           if (existing) existing.quantity += stepKg
           else trial.push({ ingredientId: diluent.id, quantity: stepKg })
           consider(trial)
+        }
+      }
+
+      // حركة مركبة للجافات (تشخيص X09 حمل241: DM ‏1.35%
+      // وبروتين +15.0% بالضبط): إضافة تبن وحدها تكسر
+      // سقف البروتين وتفقد مكافأة التوازن، واستبدال
+      // سيلاج غني بالتبن وحده لا يرفع DM — optimum محلي
+      // للجشع. استبدال خطوة خشن غني بخطوتين مخفف يرفع
+      // DM ويخفض البروتين معًا فيعبر الوادي.
+      if (allDryCows) {
+        for (const diluent of diluentFeeds) {
+          if (getRemainingAvailability(diluent) < stepKg * 2) continue
+          const duplicateVersion = optimized.some((component) => {
+            const existing = getIngredient(component.ingredientId)
+            return (
+              existing !== undefined &&
+              existing.id !== diluent.id &&
+              baseFeedKey(existing) === baseFeedKey(diluent)
+            )
+          })
+          if (duplicateVersion) continue
+          for (const outComponent of outComponents) {
+            if (outComponent.ingredientId === diluent.id) continue
+            const outFeed = getIngredient(outComponent.ingredientId)
+            if (!outFeed || outFeed.type !== "forage") continue
+            if (
+              getSafeNonNegativeNumber(outFeed.digestibleProtein) <=
+              getSafeNonNegativeNumber(diluent.digestibleProtein)
+            ) {
+              continue
+            }
+            const trial = optimized.map((component) => ({ ...component }))
+            const trialOut = trial.find(
+              (component) =>
+                component.ingredientId === outComponent.ingredientId
+            )
+            if (!trialOut) continue
+            trialOut.quantity = Math.max(0, trialOut.quantity - stepKg)
+            const existing = trial.find(
+              (component) => component.ingredientId === diluent.id
+            )
+            if (existing) existing.quantity += stepKg * 2
+            else
+              trial.push({
+                ingredientId: diluent.id,
+                quantity: stepKg * 2,
+              })
+            consider(trial)
+          }
         }
       }
 

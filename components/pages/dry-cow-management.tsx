@@ -50,6 +50,7 @@ import {
 import { optimizeRationAI } from "@/lib/advanced-calculations"
 import { DRY_COW_STANDARDS } from "@/lib/constants"
 import { toast } from "@/hooks/use-toast"
+import { DEFAULT_GESTATION_DAYS as UNIFIED_GESTATION_DAYS } from "@/lib/nutrition/dates"
 
 interface DryCowManagementProps {
   cows: Cow[]
@@ -115,7 +116,7 @@ interface TransitionAnalysis {
   recommendations: string[]
 }
 
-const DEFAULT_GESTATION_DAYS = 285
+const DEFAULT_GESTATION_DAYS = UNIFIED_GESTATION_DAYS
 const CLOSE_UP_DAYS = 30
 const MID_STAGE_DAYS = 45
 

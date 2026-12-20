@@ -223,11 +223,11 @@ test("C01 كيتوز مبكر خفيف عند TB/TP=1.355 والقوي عند �
   )
 })
 
-test("C02 تدقيق ΔBW: ‏0.60×1.45=0.87 UFL بلا سقف ولا خطأ وحدات", () => {
-  assert.equal(INRA_STANDARDS.WEIGHT_CHANGE.LOSS_CREDIT_UFL_PER_KG, 1.45)
+test("C02 تدقيق ΔBW: ‏0.60×2.89=1.73 UFL (NRC 4.92÷1.70) بلا سقف", () => {
+  assert.equal(INRA_STANDARDS.WEIGHT_CHANGE.LOSS_CREDIT_UFL_PER_KG, 2.89)
   const validation = rationOf([cow("C02")])
   assert.ok(
-    Math.abs(validation.explicitWeightLossCreditUfl - 0.87) < 1e-9,
+    Math.abs(validation.explicitWeightLossCreditUfl - 1.734) < 1e-9,
     String(validation.explicitWeightLossCreditUfl)
   )
   assert.equal(validation.verdict, "critical_deficit")
