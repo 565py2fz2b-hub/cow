@@ -52,6 +52,15 @@ export function isSaltFeed(feed: FeedIngredient): boolean {
   )
 }
 
+export function isBicarbonateFeed(feed: FeedIngredient): boolean {
+  const text = feedText(feed)
+  return (
+    text.includes("bicarbonate") ||
+    text.includes("بيكربونات") ||
+    text.includes("nahco3")
+  )
+}
+
 export function isPremixFeed(feed: FeedIngredient): boolean {
   const text = feedText(feed)
   return (

@@ -64,7 +64,8 @@
         "intakeCapacity": 21.803046025743,
         "intakeCapacityUEL": 16.724996069854,
         "waterLiters": 95.819117323249,
-        "correctionEEstimated": true
+        "correctionEEstimated": true,
+        "waterTemperatureAssumed": true
       }
     },
     "dry": {
@@ -130,7 +131,8 @@
         "intakeCapacity": 13.6,
         "intakeCapacityUEL": 14.59653772588,
         "waterLiters": 56.838,
-        "correctionEEstimated": true
+        "correctionEEstimated": true,
+        "waterTemperatureAssumed": true
       }
     },
     "growingHeifer": {
@@ -196,7 +198,8 @@
         "intakeCapacity": 7.14,
         "intakeCapacityUEL": 7.48,
         "waterLiters": 63.9852,
-        "correctionEEstimated": true
+        "correctionEEstimated": true,
+        "waterTemperatureAssumed": true
       }
     },
     "closeUpHeifer": {
@@ -262,7 +265,8 @@
         "intakeCapacity": 10.92,
         "intakeCapacityUEL": 11.44,
         "waterLiters": 70.3356,
-        "correctionEEstimated": true
+        "correctionEEstimated": true,
+        "waterTemperatureAssumed": true
       }
     }
   },
@@ -300,7 +304,8 @@
         "intakeCapacity": 42.137622037196,
         "intakeCapacityUEL": 33.02039504276,
         "waterLiters": 185.571205022489,
-        "correctionEEstimated": true
+        "correctionEEstimated": true,
+        "waterTemperatureAssumed": true
       },
       "analysis": {
         "shouldWarn": false,
@@ -365,7 +370,8 @@
         "intakeCapacity": 25.86240069053,
         "intakeCapacityUEL": 27.301105848014,
         "waterLiters": 111.428833160091,
-        "correctionEEstimated": true
+        "correctionEEstimated": true,
+        "waterTemperatureAssumed": true
       },
       "analysis": {
         "shouldWarn": false,

@@ -48,6 +48,10 @@ export function getAggregateNeeds(
   // true إن كان correctionE تقديرًا (خشن نموذجي من المكتبة)
   // لا قيمة علف خشن فعلي — للعرض الصريح في بطاقة الاحتياجات
   correctionEEstimated: boolean
+  // true إن غابت الحرارة الصغرى عن أي بقرة فحُسب ماؤها على
+  // افتراض 15°م المرجعي — يُوسم في بطاقة الماء صراحة حتى
+  // لا يُقرأ الرقم كحقيقة مطلقة في صيف حار (Rana-X4)
+  waterTemperatureAssumed: boolean
 } {
   const energy: NutritionNeeds = {
     maintenance: 0,
@@ -83,6 +87,7 @@ export function getAggregateNeeds(
   let intakeCapacity = 0
   let intakeCapacityUEL = 0
   let waterLiters = 0
+  let waterTemperatureAssumed = false
 
   const safeCows = Array.isArray(cows) ? cows.filter(Boolean) : []
 
@@ -106,6 +111,7 @@ export function getAggregateNeeds(
       intakeCapacityUEL,
       waterLiters,
       correctionEEstimated,
+      waterTemperatureAssumed,
     }
   }
 
@@ -241,6 +247,12 @@ export function getAggregateNeeds(
         )
       )
 
+    if (
+      cow.minTemperatureC === undefined ||
+      !Number.isFinite(cow.minTemperatureC)
+    ) {
+      waterTemperatureAssumed = true
+    }
     waterLiters +=
       getSafeNonNegativeNumber(
         calculateWaterNeeds(cow)
@@ -256,5 +268,6 @@ export function getAggregateNeeds(
     intakeCapacityUEL,
     waterLiters,
     correctionEEstimated,
+    waterTemperatureAssumed,
   }
 }
