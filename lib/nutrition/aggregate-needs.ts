@@ -1,7 +1,7 @@
 import type { Cow, NutritionNeeds } from "@/types"
 
 import { getSafeNonNegativeNumber } from "./numeric"
-import { calculateEnergyNeeds, calculateProteinNeeds, calculateMineralNeeds, calculateIntakeCapacity } from "./cow-needs"
+import { calculateEnergyNeeds, calculateProteinNeeds, calculateMineralNeeds, calculateIntakeCapacity, calculateIntakeCapacityUEL } from "./cow-needs"
 
 // ==========================================
 // تجميع احتياجات المجموعة
@@ -19,7 +19,11 @@ export function getAggregateNeeds(
     magnesium: number
   }
 
+  // سعة متوقعة كغ مادة جافة/يوم (NRC) — للمحسّن/الفجوات/العرض
   intakeCapacity: number
+  // سعة إشغال UEL/يوم (INRA) — للتحقق من العليقة وحاسبة F+C1+C2
+  // سعة الكغ الفعلية = intakeCapacityUEL ÷ قيمة إشغال العليقة
+  intakeCapacityUEL: number
 } {
   const energy: NutritionNeeds = {
     maintenance: 0,
@@ -44,6 +48,7 @@ export function getAggregateNeeds(
   }
 
   let intakeCapacity = 0
+  let intakeCapacityUEL = 0
 
   const safeCows = Array.isArray(cows) ? cows.filter(Boolean) : []
   if (safeCows.length === 0) {
@@ -52,6 +57,7 @@ export function getAggregateNeeds(
       protein,
       minerals,
       intakeCapacity,
+      intakeCapacityUEL,
     }
   }
 
@@ -142,6 +148,13 @@ export function getAggregateNeeds(
           cow
         )
       )
+
+    intakeCapacityUEL +=
+      getSafeNonNegativeNumber(
+        calculateIntakeCapacityUEL(
+          cow
+        )
+      )
   })
 
   return {
@@ -149,5 +162,6 @@ export function getAggregateNeeds(
     protein,
     minerals,
     intakeCapacity,
+    intakeCapacityUEL,
   }
 }

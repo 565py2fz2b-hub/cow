@@ -62,6 +62,14 @@ export function NutritionNeedsCard(props: any) {
                       kg / tête
                     </p>
                   )}
+
+                  <p className="mt-1 text-xs text-amber-700">
+                    سعة الإشغال:{" "}
+                    {aggregateNeeds.intakeCapacityUEL.toFixed(
+                      1
+                    )}{" "}
+                    UEL
+                  </p>
                 </div>
 
                 <div className="rounded-lg border border-blue-200 bg-white p-3 text-center">

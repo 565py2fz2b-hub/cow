@@ -441,7 +441,10 @@ export function calculateProteinNeeds(
   }
 }
 // ==========================================
-// سعة استهلاك المادة الجافة
+// سعة استهلاك المادة الجافة المتوقعة (kg DM/day)
+// معادلة NRC 2001 للحلوب — هذه كمية كغ، وليست وحدات إشغال UEL.
+// تُستعمل للمحسّن/الفجوات/العرض. لسعة الإشغال INRA انظر
+// calculateIntakeCapacityUEL أدناه؛ لا تخلط الكميتين.
 // ==========================================
 
 export function calculateIntakeCapacity(
@@ -605,6 +608,125 @@ export function calculateIntakeCapacity(
 
 // ==========================================
 // احتياجات المعادن
+// ==========================================
+// سعة الاستهلاك بوحدات الإشغال UEL (INRA / Agabriel et al. 2007)
+// CI (UEL/day) =
+//   [13.9 + 0.015×(PV−600) + 0.15×PLpot + 1.5×(3−NEC)]
+//   × IL × IG × IM
+// - PV: الوزن الحي (kg)، NEC: حالة الجسم BCS.
+// - PLpot: إنتاج الحليب الكامن؛ لا يتوفر في البيانات، فنقرّبه
+//   بإنتاج الحليب اليومي الحالي dailyMilkProduction (تقريب موثّق:
+//   يقلّل CI قليلًا في أول الحلابة حيث PLpot > الإنتاج الفعلي).
+// - IL: مؤشر الحلابة = a + (1−a)(1−exp(−0.16×أسابيع الحلابة))،
+//   a=0.6 للبكرية (lactationNumber=1) و0.7 لغيرها — اختيار موثّق
+//   لغياب معامل في الكود الحالي.
+// - IG: مؤشر الحمل = 0.8 + 0.2(1−exp(−0.25×(40−أسبوع الحمل)))
+//   عند الحمل، وإلا 1. إن كان الحيوان Close-up دون أيام حمل
+//   معروفة نفترض الأسبوع 37.
+// - IM: مؤشر النضج = −0.1 + 1.1(1−exp(−0.08×العمر بالأشهر))،
+//   مقصوصًا في [0.7, 1]؛ عمر غير معروف = 1 (بالغ).
+// الجافة: PLpot=0 وIL=1 مع بقاء IG.
+// العجلة: CI ≈ 0.022×BW UEL (جدول INRA: 300 kg ← 6.6 UEB).
+// هذه الكمية UEL/day، وسعة الكغ الفعلية = CI ÷ قيمة إشغال العليقة.
+// ==========================================
+
+export function calculateIntakeCapacityUEL(
+  cow: Cow
+): number {
+  const weight = getSafeWeight(cow)
+
+  if (weight <= 0) {
+    return 0
+  }
+
+  if (isHeiferAnimal(cow)) {
+    return 0.022 * weight
+  }
+
+  const isDryCow = isDryCowAnimal(cow)
+
+  const bodyConditionScore =
+    getSafeBodyConditionScore(cow)
+
+  // PLpot ≈ الإنتاج اليومي الحالي (تقريب موثّق أعلاه)
+  const potentialMilk = isDryCow
+    ? 0
+    : getSafeMilkProduction(cow)
+
+  const baseCapacity =
+    13.9 +
+    0.015 * (weight - 600) +
+    0.15 * potentialMilk +
+    1.5 * (3 - bodyConditionScore)
+
+  // IL — مؤشر الحلابة
+  let lactationIndex = 1
+
+  if (!isDryCow) {
+    const isPrimiparous =
+      getSafeNumber(cow.lactationNumber, 0) === 1
+
+    const a = isPrimiparous ? 0.6 : 0.7
+
+    const weeksInMilk =
+      getSafeNonNegativeNumber(cow.daysInMilk) / 7
+
+    lactationIndex =
+      a +
+      (1 - a) *
+        (1 - Math.exp(-0.16 * weeksInMilk))
+  }
+
+  // IG — مؤشر الحمل
+  let gestationIndex = 1
+
+  const daysPregnant =
+    getEffectiveDaysPregnant(cow)
+
+  if (daysPregnant !== undefined) {
+    const gestationWeek = daysPregnant / 7
+
+    gestationIndex =
+      0.8 +
+      0.2 *
+        (1 -
+          Math.exp(
+            -0.25 * (40 - gestationWeek)
+          ))
+  } else if (isCloseUpAnimal(cow)) {
+    // Close-up دون أيام حمل معروفة: نفترض الأسبوع 37
+    gestationIndex =
+      0.8 +
+      0.2 * (1 - Math.exp(-0.25 * (40 - 37)))
+  }
+
+  // IM — مؤشر النضج
+  const ageInMonths =
+    calculateCowAgeInMonths(cow.birthDate)
+
+  const maturityIndex =
+    ageInMonths === undefined
+      ? 1
+      : clampNumber(
+          -0.1 +
+            1.1 *
+              (1 -
+                Math.exp(-0.08 * ageInMonths)),
+          0.7,
+          1
+        )
+
+  const capacity =
+    baseCapacity *
+    lactationIndex *
+    gestationIndex *
+    maturityIndex
+
+  return Number.isFinite(capacity)
+    ? Math.max(0, capacity)
+    : 0
+}
+
 // ==========================================
 
 export function calculateMineralNeeds(

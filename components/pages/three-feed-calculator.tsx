@@ -18,7 +18,7 @@ import type { Cow, FeedIngredient } from "@/types"
 import {
   calculateEnergyNeeds,
   calculateProteinNeeds,
-  calculateIntakeCapacity,
+  calculateIntakeCapacityUEL,
   calculateMineralNeeds,
 } from "@/lib/nutrition"
 import {
@@ -78,7 +78,8 @@ export function ThreeFeedCalculator({
     if (!selectedCow || manualMode) return null
     const energy = calculateEnergyNeeds(selectedCow)
     const protein = calculateProteinNeeds(selectedCow)
-    const intake = calculateIntakeCapacity(selectedCow)
+    // CI في منهجية F+C1+C2 بوحدات الإشغال UEL (INRA)، لا كغ مادة جافة
+    const intake = calculateIntakeCapacityUEL(selectedCow)
     const minerals = calculateMineralNeeds(selectedCow)
     return {
       besUF: energy.total,

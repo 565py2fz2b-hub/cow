@@ -169,8 +169,10 @@ export function validateRation(
     energy: energyNeeds,
     protein: proteinNeeds,
     minerals: mineralNeeds,
-    intakeCapacity:
-      theoreticalIntakeCapacity,
+    // سعة الإشغال UEL (INRA) — لا سعة الكغ NRC:
+    // سعة الكغ الفعلية = UEL ÷ قيمة إشغال العليقة
+    intakeCapacityUEL:
+      theoreticalIntakeCapacityUEL,
   } = getAggregateNeeds(
     safeTargetCows
   )
@@ -180,7 +182,7 @@ export function validateRation(
       actualIntakeCapacity,
     dietFillValue,
   } = calculateActualIntakeCapacity(
-    theoreticalIntakeCapacity,
+    theoreticalIntakeCapacityUEL,
     safeComponents,
     safeFeedLibrary
   )
@@ -828,7 +830,7 @@ export function validateRation(
       actualIntakeCapacity,
 
     intakeCapacityUEL:
-      theoreticalIntakeCapacity,
+      theoreticalIntakeCapacityUEL,
 
     dietFillValue,
     energyBalance,

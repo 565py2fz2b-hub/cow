@@ -41,6 +41,7 @@ import type {
 import {
   calculateDaysUntilCalving,
   calculateEnergyNeeds,
+  calculateMineralNeeds,
   calculateProteinNeeds,
   isCloseUpAnimal,
   isDryCowAnimal,
@@ -240,28 +241,15 @@ function analyzeTransitionAnimal(
         ? "high"
         : "optimal"
 
+  // مصدر واحد لاحتياج المعادن: calculateMineralNeeds (cow-needs).
+  // DRY_COW_STANDARDS يبقى لأهداف BCS وDCAD فقط — قيم معادنه القديمة
+  // تعارضت مع cow-needs فحُذفت (انظر dry-cow-standards.ts).
+  const cowMinerals = calculateMineralNeeds(cow)
+
   const mineralNeeds = {
-    calcium:
-      DRY_COW_STANDARDS
-        .MINERALS.CALCIUM[
-          isCloseUp
-            ? "CLOSE_UP"
-            : "FAR_OFF"
-        ],
-    phosphorus:
-      DRY_COW_STANDARDS
-        .MINERALS.PHOSPHORUS[
-          isCloseUp
-            ? "CLOSE_UP"
-            : "FAR_OFF"
-        ],
-    magnesium:
-      DRY_COW_STANDARDS
-        .MINERALS.MAGNESIUM[
-          isCloseUp
-            ? "CLOSE_UP"
-            : "FAR_OFF"
-        ],
+    calcium: cowMinerals.calcium,
+    phosphorus: cowMinerals.phosphorus,
+    magnesium: cowMinerals.magnesium,
     dcad: isCloseUp
       ? {
           target:
@@ -1065,7 +1053,7 @@ function AnimalCard({
               title="المعادن وDCAD"
               icon={Droplet}
               value={`${analysis.mineralNeeds.dcad.label}: ${analysis.mineralNeeds.dcad.target} mEq/kg MS`}
-              details={`Ca ${analysis.mineralNeeds.calcium} g | P ${analysis.mineralNeeds.phosphorus} g`}
+              details={`Ca ${analysis.mineralNeeds.calcium.toFixed(0)} g | P ${analysis.mineralNeeds.phosphorus.toFixed(0)} g | Mg ${analysis.mineralNeeds.magnesium.toFixed(0)} g`}
             />
           </div>
 
