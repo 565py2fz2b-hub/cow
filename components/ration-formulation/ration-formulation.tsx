@@ -128,6 +128,7 @@ export function RationFormulation({
   setFeedLibrary,
   cows,
   groups = [],
+  farmSettings,
 }: RationFormulationProps) {
   const rationState = useRationFormulation({ cows, groups, feedLibrary, rations, setRations, setFeedLibrary })
   const {
@@ -145,7 +146,7 @@ export function RationFormulation({
   } = rationState
 
   const {
-    aggregateNeeds, averageSummary, calciumRatio, phosphorusRatio,
+    aggregateNeeds, averageSummary, calciumRatio, phosphorusRatio, magnesiumRatio,
     calciumToPhosphorusRatio, forageLevel, intakeUtilization,
   } = useRationAnalysis({ activeCows, currentRation, feedLibrary, analysisResult, setAnalysisResult })
 
@@ -291,6 +292,11 @@ export function RationFormulation({
 
           dryMatter:
             ingredient.dryMatter,
+
+          magnesium:
+            ingredient.magnesium,
+
+          feed: ingredient,
         }
       })
       .filter(
@@ -369,7 +375,7 @@ export function RationFormulation({
           <CurrentRation {...{ currentRation, feedLibrary, formatFreshWeight, getComponentUnit, setComponentUnits, handleUpdateQuantity, handleRemoveIngredient }} />
 
           {/* نتيجة التحليل */}
-          <RationAnalysis {...{ analysisResult, aggregateNeeds, headCount, averageSummary, intakeUtilization, forageLevel, calciumRatio, calciumToPhosphorusRatio }} />
+          <RationAnalysis {...{ analysisResult, aggregateNeeds, headCount, averageSummary, intakeUtilization, forageLevel, calciumRatio, phosphorusRatio, magnesiumRatio, calciumToPhosphorusRatio, farmSettings, milkLitersPerHead: activeCows.length > 0 ? activeCows.reduce((sum, cow) => sum + cow.dailyMilkProduction, 0) / activeCows.length : 0 }} />
 {/* خطة الانتقال التدريجي 10 أيام */}
       <RationTransitionCard {...{ currentRation, rations, feedLibrary }} />
 
@@ -377,12 +383,12 @@ export function RationFormulation({
       <SaveRationCard {...{ currentRation, rationName, setRationName, handleSaveRation, targetIsMixed }} />
 
           {/* الوجبات المحفوظة */}
-      <SavedRations {...{ rations, expandedRationId, setExpandedRationId, setPrintRationId, setRations, feedLibrary, getRationFormulaRows, formatQuantity, formatFreshWeight, getFreshWeight }} />
+      <SavedRations {...{ rations, expandedRationId, setExpandedRationId, setPrintRationId, setRations, feedLibrary, getRationFormulaRows, formatQuantity, formatFreshWeight, getFreshWeight, farmSettings }} />
           {/* نافذة إضافة علف */}
       <IngredientDialog {...{ showAddIngredient, setShowAddIngredient, searchQuery, setSearchQuery, filteredFeeds, ingredientQuantities, ingredientUnits, setIngredientQuantities, setIngredientUnits, handleAddIngredient }} />
         </>
       )}
-      <RationPrintView {...{ printRationId, rations, getRationFormulaRows, getFreshWeight, formatQuantity, formatFreshWeight }} />
+      <RationPrintView {...{ printRationId, rations, getRationFormulaRows, getFreshWeight, formatQuantity, formatFreshWeight, farmSettings }} />
     </div>
   )
 }

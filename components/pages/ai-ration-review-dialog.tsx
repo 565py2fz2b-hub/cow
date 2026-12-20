@@ -18,6 +18,7 @@ import {
 } from "@/components/ui/dialog"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
+import { useFarmSettings, formatMoney } from "@/hooks/use-farm-settings"
 
 import type { FeedIngredient } from "@/types"
 import type { RationReviewResult } from "@/lib/ai/ration-review"
@@ -43,6 +44,7 @@ export function AIRationReviewDialog({
   onCancel,
   isSaving,
 }: AIRationReviewDialogProps) {
+  const [farmSettings] = useFarmSettings()
   const isDelete =
     reviewResult?.action === "delete_ration"
 
@@ -190,7 +192,7 @@ export function AIRationReviewDialog({
               <div className="rounded-lg bg-gray-100 p-2">
                 <p className="text-gray-600">التكلفة/يوم</p>
                 <p className="font-bold text-gray-900">
-                  {ration.costPerDay.toFixed(2)}€
+                  {formatMoney(ration.costPerDay, farmSettings)}
                 </p>
               </div>
             </div>

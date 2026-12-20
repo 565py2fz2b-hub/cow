@@ -16,11 +16,13 @@ import {
   DialogFooter,
 } from "@/components/ui/dialog"
 import { DEFAULT_FEED_LIBRARY } from "@/lib/constants"
-import type { FeedIngredient } from "@/types"
+import type { FeedIngredient, Ration } from "@/types"
 import { generateId, formatDate } from "@/lib/utils"
 import { normalizeFeedName } from "@/lib/formula-templates"
 import { getDefaultSubstitutionRate } from "@/lib/nutrition/three-feed-ration-calculator"
+import { pricePerKgBrut, validateMsPct } from "@/lib/commercial/as-fed"
 import { useToast } from "@/hooks/use-toast"
+import { useFarmSettings, currencySymbol } from "@/hooks/use-farm-settings"
 
 interface FeedLibraryProps {
   feedLibrary: FeedIngredient[]
@@ -29,15 +31,89 @@ interface FeedLibraryProps {
       | FeedIngredient[]
       | ((previous: FeedIngredient[]) => FeedIngredient[])
   ) => unknown
+  // العلائق المحفوظة لحماية حذف علف مستخدم فيها
+  rations?: Ration[]
 }
 
-export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
+/** العلائق المحفوظة التي تستخدم هذا العلف مكوّنًا. */
+export function rationsUsingFeed(feedId: string, rations: Ration[]): Ration[] {
+  return rations.filter((ration) =>
+    ration.components.some((component) => component.ingredientId === feedId)
+  )
+}
+
+export interface LabLotDetails {
+  name: string
+  analysisDate: string
+  labName: string
+  lotCode: string
+}
+
+/**
+ * دفعة تحليل مخبر خاصة: نسخة مستقلة من العلف الأصلي بمعرّف جديد،
+ * لا تعدّل الأصل أبدًا. القيم منسوخة مبدئيًا وقابلة للتعديل في النموذج.
+ */
+export function createLabLot(
+  base: FeedIngredient,
+  details: LabLotDetails,
+  newId: string
+): FeedIngredient {
+  return {
+    ...base,
+    id: newId,
+    name: details.name,
+    baseFeedId: base.id,
+    isCustomLabLot: true,
+    labAnalysis: true,
+    analysisDate: details.analysisDate,
+    labName: details.labName,
+    lotCode: details.lotCode,
+    source: details.labName,
+  }
+}
+
+/**
+ * وسوم البيانات الناقصة: غياب الحقل = غير معروف لا صفر.
+ * DCAD مكتمل فقط بتوفر K وNa وCl وS كلها أرقامًا صالحة.
+ */
+export function missingDataBadges(feed: FeedIngredient): string[] {
+  const valid = (value: number | undefined): value is number =>
+    typeof value === "number" && Number.isFinite(value) && value >= 0
+  const badges: string[] = []
+  if (!valid(feed.pdin)) badges.push("PDIN ناقص")
+  if (!valid(feed.calciumAbsorbable)) badges.push("Ca_abs ناقص")
+  if (!valid(feed.phosphorusAbsorbable)) badges.push("P_abs ناقص")
+  if (
+    !valid(feed.potassium) ||
+    !valid(feed.sodium) ||
+    !valid(feed.chloride) ||
+    !valid(feed.sulfur)
+  ) {
+    badges.push("DCAD ناقص")
+  }
+  return badges
+}
+
+/**
+ * السعر الخام €/kg brut من سعر MS، أو null لبيانات قديمة خارج
+ * مدى MS المقبول (10–99) حتى لا تنكسر البطاقة عند العرض.
+ */
+export function safePricePerKgBrut(feed: FeedIngredient): number | null {
+  if (!validateMsPct(feed.dryMatter).valid) return null
+  if (!Number.isFinite(feed.price) || feed.price < 0) return null
+  return pricePerKgBrut(feed.price, feed.dryMatter)
+}
+
+export function FeedLibrary({ feedLibrary, setFeedLibrary, rations = [] }: FeedLibraryProps) {
+  const [farmSettings] = useFarmSettings()
+  const cur = currencySymbol(farmSettings)
   const { toast } = useToast()
   const [searchQuery, setSearchQuery] = useState("")
   const [selectedType, setSelectedType] = useState<string>("all")
   const [selectedView, setSelectedView] = useState<"grid" | "table">("grid")
   const [showAddDialog, setShowAddDialog] = useState(false)
   const [editingFeed, setEditingFeed] = useState<FeedIngredient | null>(null)
+  const [creatingLabLot, setCreatingLabLot] = useState(false)
   const [showLabOnly, setShowLabOnly] = useState(false)
 
   // Form data for add/edit dialog
@@ -93,6 +169,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
 
   const openAddDialog = () => {
     setEditingFeed(null)
+    setCreatingLabLot(false)
     setFormData({
       name: "",
       nameAr: "",
@@ -124,7 +201,26 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
 
   const openEditDialog = (feed: FeedIngredient) => {
     setEditingFeed(feed)
+    setCreatingLabLot(false)
     setFormData(feed)
+    setShowAddDialog(true)
+  }
+
+  // دفعة مخبر خاصة: نسخ العلف دون تعديل الأصل، والحفظ يضيف عنصرًا جديدًا
+  const openLabLotDialog = (feed: FeedIngredient) => {
+    setEditingFeed(null)
+    setCreatingLabLot(true)
+    const { id: _baseId, ...copy } = createLabLot(
+      feed,
+      {
+        name: `${feed.name} - دفعة مخبر`,
+        analysisDate: new Date().toISOString().slice(0, 10),
+        labName: "",
+        lotCode: "",
+      },
+      ""
+    )
+    setFormData(copy)
     setShowAddDialog(true)
   }
 
@@ -133,6 +229,53 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
       toast({
         title: "خطأ / Erreur",
         description: "يرجى ملء الحقول المطلوبة / Veuillez remplir les champs requis",
+        type: "error",
+      })
+      return
+    }
+
+    // MS محصورة 10–99 عند الحفظ (بيانات قديمة خارج المدى تبقى عند
+    // القراءة، لكن أي حفظ جديد يجب أن يصحّحها — انظر storage-schema)
+    const msCheck = validateMsPct(formData.dryMatter ?? NaN)
+    if (!msCheck.valid) {
+      toast({
+        title: "خطأ / Erreur",
+        description: `${msCheck.error} / Matière sèche entre 10 et 99 %`,
+        type: "error",
+      })
+      return
+    }
+
+    const nonNegativeFields = [
+      "pdin",
+      "calciumAbsorbable",
+      "phosphorusAbsorbable",
+      "chloride",
+      "sulfur",
+    ] as const
+    const invalidField = nonNegativeFields.find((field) => {
+      const value = formData[field]
+      return value !== undefined && (!Number.isFinite(value) || value < 0)
+    })
+    if (invalidField) {
+      toast({
+        title: "خطأ / Erreur",
+        description: `${invalidField} يجب أن يكون رقمًا ≥ 0 أو يُترك فارغًا (غير معروف)`,
+        type: "error",
+      })
+      return
+    }
+
+    if (
+      formData.isCustomLabLot &&
+      (!formData.labName?.trim() ||
+        !formData.lotCode?.trim() ||
+        !formData.analysisDate)
+    ) {
+      toast({
+        title: "خطأ / Erreur",
+        description:
+          "دفعة المخبر تحتاج اسم المخبر وكود الدفعة وتاريخ التحليل / Laboratoire, code du lot et date requis",
         type: "error",
       })
       return
@@ -165,6 +308,18 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
 
   const handleDelete = (id: string) => {
     const feed = feedLibrary.find(f => f.id === id)
+    // منع حذف علف مستخدم في عليقة محفوظة حتى لا تنكسر العليقة
+    const usedIn = rationsUsingFeed(id, rations)
+    if (usedIn.length > 0) {
+      toast({
+        title: "⛔ لا يمكن الحذف / Suppression impossible",
+        description: `${feed?.name} مستخدم في ${usedIn.length} عليقة محفوظة (${usedIn
+          .map((ration) => ration.name)
+          .join("، ")}) — أزله منها أولًا`,
+        type: "error",
+      })
+      return
+    }
     setFeedLibrary((previous) => previous.filter((f) => f.id !== id))
     toast({
       title: "🗑️ تم الحذف / Supprimé",
@@ -454,6 +609,29 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                     </div>
                   )}
 
+                  {/* وسوم نقص البيانات: الغائب غير معروف لا صفر */}
+                  {missingDataBadges(feed).length > 0 && (
+                    <div className="flex flex-wrap gap-1">
+                      {missingDataBadges(feed).map((badge) => (
+                        <Badge
+                          key={badge}
+                          variant="outline"
+                          className="text-[10px] border-amber-400 text-amber-700 bg-amber-50"
+                        >
+                          ⚠️ {badge}
+                        </Badge>
+                      ))}
+                    </div>
+                  )}
+                  {feed.isCustomLabLot && (
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] border-purple-400 text-purple-700 bg-purple-50"
+                    >
+                      🧪 دفعة مخبر خاصة{feed.lotCode ? ` • ${feed.lotCode}` : ""}
+                    </Badge>
+                  )}
+
                   {(feed.starch !== undefined ||
                     feed.sugars !== undefined ||
                     feed.etherExtract !== undefined) && (
@@ -508,7 +686,12 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                   <div className="flex justify-between items-center text-sm pt-2 border-t">
                     <div>
                       <p className="text-gray-600">السعر / Prix</p>
-                      <p className="font-bold text-green-600">{feed.price.toFixed(2)} €/kg MS</p>
+                      <p className="font-bold text-green-600">{feed.price.toFixed(2)} {cur}/kg MS</p>
+                      <p className="text-xs text-gray-500">
+                        {safePricePerKgBrut(feed) !== null
+                          ? `${safePricePerKgBrut(feed)!.toFixed(3)} ${cur}/kg brut (MS ${feed.dryMatter}%)`
+                          : `${cur}/kg brut غير متاح — MS ${feed.dryMatter}% خارج 10–99`}
+                      </p>
                     </div>
                     <div className="text-right">
                       <p className="text-gray-600">المتوفر / Disponible</p>
@@ -528,6 +711,12 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                           <Calendar className="h-3 w-3" />
                           {formatDate(feed.analysisDate)}
                         </div>
+                      )}
+                      {feed.labName && (
+                        <p className="text-purple-600 mt-1">المخبر: {feed.labName}</p>
+                      )}
+                      {feed.lotCode && (
+                        <p className="text-purple-600 mt-1">كود الدفعة: {feed.lotCode}</p>
                       )}
                       {feed.source && (
                         <p className="text-purple-600 mt-1">{feed.source}</p>
@@ -553,6 +742,16 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                     >
                       <Edit className="h-3 w-3 mr-1" />
                       تعديل
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      className="flex-1 text-purple-700 hover:bg-purple-50"
+                      onClick={() => openLabLotDialog(feed)}
+                      title="نسخ هذا العلف كدفعة تحليل مخبر خاصة دون تعديل الأصل"
+                    >
+                      <FlaskConical className="h-3 w-3 mr-1" />
+                      دفعة مخبر
                     </Button>
                     <Button
                       variant="outline"
@@ -638,12 +837,18 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
         <DialogContent className="max-w-3xl max-h-[90vh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
-              {editingFeed ? "تعديل العلف / Modifier l'aliment" : "إضافة علف / Ajouter un aliment"}
+              {creatingLabLot
+                ? "دفعة تحليل مخبر خاصة / Lot d'analyse laboratoire"
+                : editingFeed
+                  ? "تعديل العلف / Modifier l'aliment"
+                  : "إضافة علف / Ajouter un aliment"}
             </DialogTitle>
             <DialogDescription>
-              {editingFeed 
-                ? "قم بتعديل معلومات العلف / Modifiez les informations de l'aliment"
-                : "أضف علف جديد للمكتبة / Ajoutez un nouvel aliment à la bibliothèque"
+              {creatingLabLot
+                ? "نسخة مستقلة من العلف الأصلي (لا يُعدَّل الأصل) — عدّل قيم التحليل واملأ المخبر والكود والتاريخ"
+                : editingFeed
+                  ? "قم بتعديل معلومات العلف / Modifiez les informations de l'aliment"
+                  : "أضف علف جديد للمكتبة / Ajoutez un nouvel aliment à la bibliothèque"
               }
             </DialogDescription>
           </DialogHeader>
@@ -716,10 +921,12 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
               <h3 className="text-sm font-semibold text-gray-700">التركيب الغذائي / Composition nutritionnelle</h3>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="text-sm font-medium block mb-1">MS % *</label>
+                  <label className="text-sm font-medium block mb-1">MS % * (10–99)</label>
                   <Input
                     type="number"
                     step="0.1"
+                    min="10"
+                    max="99"
                     value={formData.dryMatter}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                       setFormData({ ...formData, dryMatter: parseFloat(e.target.value) || 0 })
@@ -968,6 +1175,32 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                   />
                 </div>
                 <div>
+                  <label className="text-sm font-medium block mb-1">Cl كلور (اختياري — DCAD)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={formData.chloride ?? ""}
+                    placeholder="غير مسجل"
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, chloride: e.target.value === "" ? undefined : parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">S كبريت (اختياري — DCAD)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    min="0"
+                    value={formData.sulfur ?? ""}
+                    placeholder="غير مسجل"
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, sulfur: e.target.value === "" ? undefined : parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
                   <label className="text-sm font-medium block mb-1">
                     قيمة الإشغال UEL (Fill Value)
                   </label>
@@ -1012,7 +1245,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
               <h3 className="text-sm font-semibold text-gray-700">اقتصاديات ومصدر / Économie et source</h3>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
                 <div>
-                  <label className="text-sm font-medium block mb-1">السعر €/kg MS</label>
+                  <label className="text-sm font-medium block mb-1">السعر {cur}/kg MS</label>
                   <Input
                     type="number"
                     step="0.01"
@@ -1067,6 +1300,34 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                       }
                     />
                   </div>
+                )}
+                {(formData.labAnalysis || formData.isCustomLabLot) && (
+                  <>
+                    <div>
+                      <label className="text-sm font-medium block mb-1">
+                        اسم المخبر / Laboratoire{formData.isCustomLabLot ? " *" : ""}
+                      </label>
+                      <Input
+                        value={formData.labName ?? ""}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                          setFormData({ ...formData, labName: e.target.value })
+                        }
+                        placeholder="Aurea, Inovalys..."
+                      />
+                    </div>
+                    <div>
+                      <label className="text-sm font-medium block mb-1">
+                        كود الدفعة / Code du lot{formData.isCustomLabLot ? " *" : ""}
+                      </label>
+                      <Input
+                        value={formData.lotCode ?? ""}
+                        onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                          setFormData({ ...formData, lotCode: e.target.value })
+                        }
+                        placeholder="LOT-2026-001"
+                      />
+                    </div>
+                  </>
                 )}
               </div>
             </div>

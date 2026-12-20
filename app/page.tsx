@@ -1,6 +1,6 @@
 "use client"
 
-import { useState } from "react"
+import { useEffect, useRef, useState } from "react"
 import { Header } from "@/components/header"
 import { Sidebar } from "@/components/sidebar"
 import { MobileNav } from "@/components/mobile-nav"
@@ -18,6 +18,8 @@ import { CalfManagement } from "@/components/pages/calf-management"
 import { CalfNutrition } from "@/components/pages/calf-nutrition"
 import { ProductionGroups } from "@/components/pages/production-groups"
 import { useLocalStorage } from "@/hooks/use-local-storage"
+import { useFarmSettings } from "@/hooks/use-farm-settings"
+import { writeAutoBackup, type BackupData } from "@/hooks/use-backup"
 import {
   validateStoredCalves,
   validateStoredCows,
@@ -40,13 +42,49 @@ export default function Home() {
   const [calves, setCalves, calvesReady] = useLocalStorage<Calf[]>("calves", [], validateStoredCalves)
   const [productionGroups, setProductionGroups, groupsReady] = useLocalStorage<ProductionGroup[]>("productionGroups", [], validateStoredProductionGroups)
 
+  const [farmSettings, setFarmSettings, farmSettingsReady] = useFarmSettings()
+
   const dataReady =
-    cowsReady && feedReady && rationsReady && healthReady && calvesReady && groupsReady
+    cowsReady && feedReady && rationsReady && healthReady && calvesReady && groupsReady && farmSettingsReady
+
+  // نسخ تلقائي دوّار (backup-auto-1..5): لقطة بعد تغيّر البيانات
+  // واستقرارها 4 ثوانٍ. أول لقطة بعد التحميل خط أساس فقط حتى لا
+  // تُزاح نسخ حقيقية بمجرد فتح التطبيق.
+  const autoBackupBaselineRef = useRef<string | null>(null)
+  useEffect(() => {
+    if (!dataReady) return
+    const snapshot: BackupData = {
+      cows, feedLibrary, rations, healthRecords, calves, productionGroups, farmSettings,
+    }
+    const serialized = JSON.stringify(snapshot)
+    if (autoBackupBaselineRef.current === null) {
+      autoBackupBaselineRef.current = serialized
+      return
+    }
+    if (autoBackupBaselineRef.current === serialized) return
+    const timer = window.setTimeout(() => {
+      if (writeAutoBackup(snapshot)) {
+        autoBackupBaselineRef.current = serialized
+      }
+    }, 4000)
+    return () => window.clearTimeout(timer)
+  }, [dataReady, cows, feedLibrary, rations, healthRecords, calves, productionGroups, farmSettings])
+
+  // استعادة نسخة: تُطبَّق فقط المفاتيح الحاضرة في الملف
+  const handleRestoreBackup = (data: BackupData) => {
+    if (data.cows) setCows(data.cows)
+    if (data.feedLibrary) setFeedLibrary(data.feedLibrary)
+    if (data.rations) setRations(data.rations)
+    if (data.healthRecords) setHealthRecords(data.healthRecords)
+    if (data.calves) setCalves(data.calves)
+    if (data.productionGroups) setProductionGroups(data.productionGroups)
+    if (data.farmSettings) setFarmSettings(data.farmSettings)
+  }
 
   const renderPage = () => {
     switch (currentPage) {
       case "dashboard":
-        return <Dashboard cows={cows} rations={rations} healthRecords={healthRecords} />
+        return <Dashboard cows={cows} rations={rations} healthRecords={healthRecords} farmSettings={farmSettings} setFarmSettings={setFarmSettings} />
       case "herd":
         return <HerdManagement cows={cows} setCows={setCows} groups={productionGroups} />
       case "groups":
@@ -63,7 +101,7 @@ export default function Home() {
       case "calfnutrition":
         return <CalfNutrition calves={calves} setCalves={setCalves} />
       case "feed":
-        return <FeedLibrary feedLibrary={feedLibrary} setFeedLibrary={setFeedLibrary} />
+        return <FeedLibrary feedLibrary={feedLibrary} setFeedLibrary={setFeedLibrary} rations={rations} />
       case "ration":
         return (
           <RationFormulation 
@@ -73,6 +111,7 @@ export default function Home() {
             setFeedLibrary={setFeedLibrary}
             cows={cows}
             groups={productionGroups}
+            farmSettings={farmSettings}
           />
         )
       case "quickcalc":
@@ -89,17 +128,23 @@ export default function Home() {
       case "ai":
         return <AIAssistant cows={cows} rations={rations} setRations={setRations} feedLibrary={feedLibrary} />
       case "reports":
-        return <Reports />
+        return (
+          <Reports
+            farmSettings={farmSettings}
+            backupData={{ cows, feedLibrary, rations, healthRecords, calves, productionGroups, farmSettings }}
+            onRestore={handleRestoreBackup}
+          />
+        )
       case "guide":
         return <Guide />
       default:
-        return <Dashboard cows={cows} rations={rations} healthRecords={healthRecords} />
+        return <Dashboard cows={cows} rations={rations} healthRecords={healthRecords} farmSettings={farmSettings} setFarmSettings={setFarmSettings} />
     }
   }
 
   return (
     <div className="min-h-[100dvh]">
-      <Header onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
+      <Header onMenuClick={() => setSidebarOpen(!sidebarOpen)} farmName={farmSettings.farmName} consultantName={farmSettings.consultantName} />
       <Sidebar 
         currentPage={currentPage} 
         setCurrentPage={setCurrentPage}

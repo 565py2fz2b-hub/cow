@@ -129,6 +129,23 @@ export interface FeedIngredient {
   notes?: string
   labAnalysis?: boolean // هل من تحليل مخبري أم قيم معتارف عليها
   analysisDate?: string // تاريخ التحليل المخبري
+  chloride?: number // g Cl/kg MS — لحساب BACA/DCAD؛ غيابه = غير معروف
+  sulfur?: number // g S/kg MS — لحساب BACA/DCAD؛ غيابه = غير معروف
+  isCustomLabLot?: boolean // دفعة تحليل مخبر خاصة بمزرعة — لا تكتب فوق القياسية
+  labName?: string
+  lotCode?: string
+  baseFeedId?: string
+}
+
+export type CurrencyCode = "EUR"|"USD"|"MAD"|"DZD"|"TND"|"SAR"|"EGP"|"CUSTOM"
+export interface FarmSettings {
+  farmName?: string
+  consultantName?: string
+  currency: CurrencyCode
+  customCurrencySymbol?: string
+  milkPricePerLiter?: number
+  mixerCapacityKg?: number
+  refusPercent?: number
 }
 
 export interface RationComponent {

@@ -6,9 +6,10 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
 import type { Ration } from "@/types"
+import { formatMoney } from "@/hooks/use-farm-settings"
 
 export function SavedRations(props: any) {
-  const { rations, expandedRationId, setExpandedRationId, setPrintRationId, setRations, feedLibrary, getRationFormulaRows, formatQuantity, formatFreshWeight, getFreshWeight } = props
+  const { rations, expandedRationId, setExpandedRationId, setPrintRationId, setRations, feedLibrary, getRationFormulaRows, formatQuantity, formatFreshWeight, getFreshWeight, farmSettings } = props
 
   return (
     <>
@@ -154,10 +155,7 @@ export function SavedRations(props: any) {
                                   </span>
 
                                   <p className="font-medium">
-                                    {ration.costPerDay.toFixed(
-                                      2
-                                    )}
-                                    €
+                                    {formatMoney(ration.costPerDay, farmSettings)}
                                   </p>
                                 </div>
                               </div>
@@ -260,13 +258,7 @@ export function SavedRations(props: any) {
                                     </span>
 
                                     <p className="font-medium text-emerald-800">
-                                      {(
-                                        ration.costPerDay /
-                                        savedHeadCount
-                                      ).toFixed(
-                                        2
-                                      )}
-                                      €
+                                      {formatMoney(ration.costPerDay / savedHeadCount, farmSettings)}
                                     </p>
                                   </div>
                                 </div>

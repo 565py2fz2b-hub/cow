@@ -84,14 +84,25 @@
   }
 
   @media print {
+    @page {
+      size: A4;
+      margin: 12mm;
+    }
     body {
       background: #fff;
       background-image: none;
+      color: #000;
     }
   }
 }
 
 @layer utilities {
+  /* عزل القيم الرقمية الرئيسة عن اتجاه النص المحيط (بدون RTL شامل):
+     تُستعمل مع dir="ltr" حتى لا تنقلب إشارة/وحدة الرقم بجانب العربية */
+  .numeric-ltr {
+    direction: ltr;
+    unicode-bidi: isolate;
+  }
   .scrollbar-hide::-webkit-scrollbar {
     display: none;
   }

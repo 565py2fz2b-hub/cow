@@ -1,4 +1,4 @@
-import type { Cow, FeedIngredient, ProductionGroup, Ration } from "@/types"
+import type { Cow, FarmSettings, FeedIngredient, ProductionGroup, Ration } from "@/types"
 
 export interface RationFormulationProps {
   rations: Ration[]
@@ -17,6 +17,7 @@ export interface RationFormulationProps {
 
   cows: Cow[]
   groups?: ProductionGroup[]
+  farmSettings?: FarmSettings
 }
 
 // ==========================================
@@ -30,6 +31,7 @@ export interface AnalysisResult {
   totalNDF: number
   totalCalcium: number
   totalPhosphorus: number
+  totalMagnesium?: number
   foragePercent: number
 
   intakeCapacity: number
