@@ -185,6 +185,28 @@ export function NutritionNeedsCard(props: any) {
                       )}{" "}
                       UFL
                     </p>
+
+                    {(aggregateNeeds.energy.correctionE ?? 0) >
+                      0 && (
+                      <p>
+                        تصحيح E: +
+                        {aggregateNeeds.energy.correctionE.toFixed(
+                          2
+                        )}{" "}
+                        UFL
+                      </p>
+                    )}
+
+                    {(aggregateNeeds.energy.mobilisation ?? 0) >
+                      0 && (
+                      <p>
+                        تعبئة الاحتياطي: −
+                        {aggregateNeeds.energy.mobilisation.toFixed(
+                          2
+                        )}{" "}
+                        UFL
+                      </p>
+                    )}
                   </div>
                 </div>
 

@@ -6,7 +6,7 @@ import { getSafeNonNegativeNumber, clampNumber } from "./numeric"
 import { isCloseUpAnimal } from "./animal-classification"
 import { getAggregateNeeds } from "./aggregate-needs"
 import { analyzeGroupAllotment } from "./group-allotment"
-import { calculateActualIntakeCapacity, calculateRationCost, dedupeFeeds } from "./ration-totals"
+import { analyzeSubstitution, calculateActualIntakeCapacity, calculateRationCost, dedupeFeeds } from "./ration-totals"
 import type { RationValidationResult } from "./types"
 
 // ==========================================
@@ -45,6 +45,13 @@ export function validateRation(
   let totalPhosphorus = 0
   let totalMagnesium = 0
   let forageDryMatter = 0
+  // PDIN وCa_abs/P_abs: تُجمع فقط إن توفرت لكل مكوّن مستعمل،
+  // وإلا null مع تصريح بأن الفحص ناقص (لا تخمين قيم)
+  let totalPDIN = 0
+  let pdinComplete = true
+  let totalCalciumAbsorbable = 0
+  let totalPhosphorusAbsorbable = 0
+  let absorbableComplete = true
 
   safeComponents.forEach(
     (component) => {
@@ -136,6 +143,37 @@ export function validateRation(
         magnesium
 
       if (
+        ingredient.pdin !== undefined &&
+        Number.isFinite(ingredient.pdin)
+      ) {
+        totalPDIN +=
+          quantity *
+          getSafeNonNegativeNumber(ingredient.pdin)
+      } else {
+        pdinComplete = false
+      }
+
+      if (
+        ingredient.calciumAbsorbable !== undefined &&
+        Number.isFinite(ingredient.calciumAbsorbable) &&
+        ingredient.phosphorusAbsorbable !== undefined &&
+        Number.isFinite(ingredient.phosphorusAbsorbable)
+      ) {
+        totalCalciumAbsorbable +=
+          quantity *
+          getSafeNonNegativeNumber(
+            ingredient.calciumAbsorbable
+          )
+        totalPhosphorusAbsorbable +=
+          quantity *
+          getSafeNonNegativeNumber(
+            ingredient.phosphorusAbsorbable
+          )
+      } else {
+        absorbableComplete = false
+      }
+
+      if (
         ingredient.type ===
         "forage"
       ) {
@@ -175,12 +213,20 @@ export function validateRation(
         totalDM
       : 0
 
+  // العلف الخشن الأساسي لتصحيح E (منهجية TD): أكبر خشن كمية
+  const substitutionAnalysis = analyzeSubstitution(
+    safeComponents,
+    safeFeedLibrary
+  )
+  const primaryForage = substitutionAnalysis.primaryForage
+
   const {
     energy: energyNeeds,
     protein: proteinNeeds,
     minerals: mineralNeeds,
+    mineralsAbsorbable: absorbableMineralNeeds,
     // سعة الإشغال UEL (INRA) — لا سعة الكغ NRC:
-    // سعة الكغ الفعلية = UEL ÷ قيمة إشغال العليقة
+    // سعة الكغ الفعلية بنموذج الاستبدال أدناه
     intakeCapacityUEL:
       theoreticalIntakeCapacityUEL,
   } = getAggregateNeeds(
@@ -188,6 +234,16 @@ export function validateRation(
     // نسبة PDI/UFL العليقة لمؤشر Ind_PDI في CI (INRA 2018)
     totalUFL > 0
       ? totalPDI / totalUFL
+      : undefined,
+    primaryForage
+      ? {
+          forageFillValue:
+            primaryForage.fillValue !== undefined &&
+            Number.isFinite(primaryForage.fillValue)
+              ? primaryForage.fillValue
+              : substitutionAnalysis.forageFillValue,
+          forageUfl: primaryForage.ufl,
+        }
       : undefined
   )
 
@@ -195,6 +251,8 @@ export function validateRation(
     actualCapacityKg:
       actualIntakeCapacity,
     dietFillValue,
+    forageCapacityKg,
+    substitutionRate,
   } = calculateActualIntakeCapacity(
     theoreticalIntakeCapacityUEL,
     safeComponents,
@@ -467,6 +525,107 @@ export function validateRation(
     recommendations.push(
       "قلل مصادر البروتين الزائدة لخفض التكلفة"
     )
+  }
+
+  // ========================================
+  // Bilan PDIN/PDIE المزدوج (Agabriel 2007)
+  // القيمة الفعلية هي الأصغر (المحدِّد) بينهما
+  // ========================================
+
+  const pdinAvailable = totalDM > 0 && pdinComplete
+  const totalPDINValue = pdinAvailable ? totalPDIN : null
+  const limitingProtein = pdinAvailable
+    ? Math.min(totalPDIN, totalPDI)
+    : null
+  const limitingProteinSource = pdinAvailable
+    ? totalPDIN <= totalPDI
+      ? ("PDIN" as const)
+      : ("PDIE" as const)
+    : null
+  const pdinBalance =
+    pdinAvailable && proteinNeeds.total > 0
+      ? ((totalPDIN - proteinNeeds.total) / proteinNeeds.total) * 100
+      : null
+
+  if (totalDM > 0 && !pdinComplete) {
+    warnings.push(
+      "⚠️ فحص PDIN/PDIE ناقص: بعض المكونات بلا قيمة PDIN، فيُعرض PDIE فقط وقد يكون PDIN هو المحدِّد فعليًا"
+    )
+    recommendations.push(
+      "أدخل قيم PDIN من جداول INRA في مكتبة الأعلاف لإكمال bilan البروتين"
+    )
+  } else if (
+    pdinBalance !== null &&
+    pdinBalance < -5 &&
+    limitingProteinSource === "PDIN"
+  ) {
+    warnings.push(
+      `⚠️ نقص PDIN المحدِّد ${Math.abs(pdinBalance).toFixed(1)}% (${totalPDIN.toFixed(0)} مقابل ${proteinNeeds.total.toFixed(0)} g PDI، وPDIE ${totalPDI.toFixed(0)} g)`
+    )
+    recommendations.push(
+      "النيتروجين القابل للتحلل في الكرش هو المحدِّد: أضف مصدر بروتين قابلًا للتحلل (كسب/يوريا بحذر) لا طاقة فقط"
+    )
+  }
+
+  // ========================================
+  // Bilan Ca_abs/P_abs (الأساس الامتصاصي)
+  // بجانب الإجمالي الموسوم أدناه، لا بديلًا صامتًا عنه
+  // ========================================
+
+  const absorbableAvailable = totalDM > 0 && absorbableComplete
+  const totalCalciumAbsorbableValue = absorbableAvailable
+    ? totalCalciumAbsorbable
+    : null
+  const totalPhosphorusAbsorbableValue = absorbableAvailable
+    ? totalPhosphorusAbsorbable
+    : null
+  const calciumAbsorbableBalance =
+    absorbableAvailable &&
+    absorbableMineralNeeds.calciumAbsorbable > 0
+      ? ((totalCalciumAbsorbable -
+          absorbableMineralNeeds.calciumAbsorbable) /
+          absorbableMineralNeeds.calciumAbsorbable) *
+        100
+      : null
+  const phosphorusAbsorbableBalance =
+    absorbableAvailable &&
+    absorbableMineralNeeds.phosphorusAbsorbable > 0
+      ? ((totalPhosphorusAbsorbable -
+          absorbableMineralNeeds.phosphorusAbsorbable) /
+          absorbableMineralNeeds.phosphorusAbsorbable) *
+        100
+      : null
+
+  if (totalDM > 0 && !absorbableComplete) {
+    warnings.push(
+      "⚠️ فحص Ca_abs/P_abs ناقص: بعض المكونات بلا قيم امتصاصية، فيُعرض أساس Ca/P الإجمالي فقط"
+    )
+    recommendations.push(
+      "أدخل قيم Ca_abs/P_abs من جداول INRA في مكتبة الأعلاف لإكمال bilan المعادن الامتصاصي"
+    )
+  } else {
+    if (
+      calciumAbsorbableBalance !== null &&
+      calciumAbsorbableBalance < -10
+    ) {
+      warnings.push(
+        `⚠️ نقص Ca_abs (${totalCalciumAbsorbable.toFixed(1)} مقابل ${absorbableMineralNeeds.calciumAbsorbable.toFixed(1)} g قابل للامتصاص)`
+      )
+      recommendations.push(
+        "اختر مكملًا معدنيًا بنسبة Ca/P تناسب عجزَي Ca_abs وP_abs (R_minéral في حاسبة الأعلاف الثلاثة)"
+      )
+    }
+    if (
+      phosphorusAbsorbableBalance !== null &&
+      phosphorusAbsorbableBalance < -10
+    ) {
+      warnings.push(
+        `⚠️ نقص P_abs (${totalPhosphorusAbsorbable.toFixed(1)} مقابل ${absorbableMineralNeeds.phosphorusAbsorbable.toFixed(1)} g قابل للامتصاص)`
+      )
+      recommendations.push(
+        "اختر مكملًا معدنيًا بنسبة Ca/P تناسب عجزَي Ca_abs وP_abs (R_minéral في حاسبة الأعلاف الثلاثة)"
+      )
+    }
   }
 
   // ========================================
@@ -785,7 +944,10 @@ export function validateRation(
   const proteinIsBalanced =
     proteinNeeds.total > 0 &&
     proteinBalance >= -5 &&
-    proteinBalance <= 15
+    proteinBalance <= 15 &&
+    // PDIN المحدِّد يدخل الحكم عند توفره؛ غيابه فحص ناقص
+    // مصرّح به في التحذيرات دون إسقاط الحكم وحده
+    (pdinBalance === null || pdinBalance >= -5)
 
   const fiberIsBalanced =
     totalDM > 0 &&
@@ -803,7 +965,11 @@ export function validateRation(
     phosphorusBalance <= 30 &&
     magnesiumBalance >= -10 &&
     magnesiumBalance <= 50 &&
-    !hasInvalidMineralRatio
+    !hasInvalidMineralRatio &&
+    (calciumAbsorbableBalance === null ||
+      calciumAbsorbableBalance >= -10) &&
+    (phosphorusAbsorbableBalance === null ||
+      phosphorusAbsorbableBalance >= -10)
 
   const allotmentIsAcceptable =
     safeTargetCows.length <= 1 ||
@@ -858,6 +1024,21 @@ export function validateRation(
       totalMagnesium /
       safeHeadCount,
 
+    calciumAbsorbable:
+      totalCalciumAbsorbableValue !== null
+        ? totalCalciumAbsorbableValue / safeHeadCount
+        : null,
+
+    phosphorusAbsorbable:
+      totalPhosphorusAbsorbableValue !== null
+        ? totalPhosphorusAbsorbableValue / safeHeadCount
+        : null,
+
+    pdin:
+      totalPDINValue !== null
+        ? totalPDINValue / safeHeadCount
+        : null,
+
     intakeCapacity:
       actualIntakeCapacity /
       safeHeadCount,
@@ -885,6 +1066,18 @@ export function validateRation(
     totalCalcium,
     totalPhosphorus,
     totalMagnesium,
+    totalPDIN: totalPDINValue,
+    totalPDIE: totalPDI,
+    limitingProtein,
+    limitingProteinSource,
+    pdinBalance,
+    totalCalciumAbsorbable: totalCalciumAbsorbableValue,
+    totalPhosphorusAbsorbable: totalPhosphorusAbsorbableValue,
+    absorbableMineralNeeds,
+    calciumAbsorbableBalance,
+    phosphorusAbsorbableBalance,
+    forageCapacityKg,
+    substitutionRate,
     foragePercent,
 
     energyDensity,

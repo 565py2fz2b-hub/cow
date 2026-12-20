@@ -299,12 +299,157 @@ export function getHeiferTargetDailyGain(
       ]
   )
 }
+
+// ==========================================
+// منهجية الدروس (Agabriel 2007): إسكان/نشاط، تعبئة احتياطي،
+// تصحيح طاقي E — الثوابت والمصادر في inra-standards.ts
+// ==========================================
+
+export function getHousingActivityFactor(cow: Cow): number {
+  const factors = INRA_STANDARDS.HOUSING_ACTIVITY
+  return cow.housingSystem === "A2"
+    ? factors.A2
+    : cow.housingSystem === "A3"
+      ? factors.A3
+      : factors.A1
+}
+
+/**
+ * تعبئة الاحتياطي (mobilisation des réserves) UFL/يوم — مقدار
+ * موجب يُخصم من الطاقة الواجب تغطيتها بالعليقة في بداية الحلب.
+ * يطابق مرساة TD: أسبوع 3 + note ولادة 3 + كامن 7000 ← 4.2.
+ * صفر للجافة/العجلة وبعد الأسبوع 12.
+ */
+export function calculateMobilisation(cow: Cow): number {
+  if (
+    isHeiferAnimal(cow) ||
+    isDryCowAnimal(cow) ||
+    !isLactatingCowAnimal(cow)
+  ) {
+    return 0
+  }
+
+  const milk = getSafeMilkProduction(cow)
+  const daysInMilk = getSafeNonNegativeNumber(cow.daysInMilk)
+  const standard = INRA_STANDARDS.MOBILISATION
+  const week = daysInMilk / 7
+
+  if (milk <= 0 || week >= 12) {
+    return 0
+  }
+
+  const enteredPotential = getSafeNumber(
+    cow.potential305MilkKg,
+    Number.NaN
+  )
+  const potential = clampNumber(
+    Number.isFinite(enteredPotential) && enteredPotential > 0
+      ? enteredPotential
+      : milk * standard.POTENTIAL_ESTIMATE_FACTOR,
+    standard.MIN_POTENTIAL_KG,
+    standard.MAX_POTENTIAL_KG
+  )
+
+  const base = Math.max(
+    0,
+    standard.POTENTIAL_INTERCEPT +
+      standard.POTENTIAL_SLOPE * potential
+  )
+
+  // عامل الأسبوع باستيفاء خطي بين نقاط الثوابت
+  const points = standard.WEEK_FACTORS
+  let weekFactor = 0
+  for (let i = 0; i < points.length - 1; i++) {
+    const [w0, f0] = points[i]
+    const [w1, f1] = points[i + 1]
+    if (week >= w0 && week <= w1) {
+      weekFactor =
+        w1 === w0 ? f0 : f0 + ((f1 - f0) * (week - w0)) / (w1 - w0)
+      break
+    }
+  }
+
+  const calvingBcsRaw = getSafeNumber(
+    cow.calvingBodyConditionScore,
+    Number.NaN
+  )
+  const calvingBcs =
+    Number.isFinite(calvingBcsRaw) && calvingBcsRaw > 0
+      ? clampNumber(calvingBcsRaw, 1, 5)
+      : getSafeBodyConditionScore(cow)
+
+  const bcsFactor = clampNumber(
+    1 + standard.BCS_SLOPE * (calvingBcs - standard.BCS_REFERENCE),
+    standard.BCS_FACTOR_MIN,
+    standard.BCS_FACTOR_MAX
+  )
+
+  const mobilisation = base * weekFactor * bcsFactor
+  return Number.isFinite(mobilisation)
+    ? Math.max(0, mobilisation)
+    : 0
+}
+
+/**
+ * Correction énergétique E (UFL/يوم) لعليقة معلومة العلف الخشن
+ * الأساسي — إعادة بناء خطية من زوايا جدول TD (انظر الثوابت).
+ * صفر دون قيم خشن أو دون إنتاج.
+ */
+export function calculateCorrectionE(
+  cow: Cow,
+  forageFillValue?: number,
+  forageUfl?: number
+): number {
+  if (
+    forageFillValue === undefined ||
+    forageUfl === undefined ||
+    !Number.isFinite(forageFillValue) ||
+    !Number.isFinite(forageUfl) ||
+    forageFillValue <= 0 ||
+    forageUfl <= 0 ||
+    isHeiferAnimal(cow) ||
+    isDryCowAnimal(cow) ||
+    !isLactatingCowAnimal(cow)
+  ) {
+    return 0
+  }
+
+  const milk = getSafeMilkProduction(cow)
+  if (milk <= 0) {
+    return 0
+  }
+
+  const standard = INRA_STANDARDS.CORRECTION_E
+  const atReferenceMilk =
+    standard.CENTER_E +
+    standard.VEF_SLOPE * (forageFillValue - standard.CENTER_VEF) +
+    standard.UFL_SLOPE * (forageUfl - standard.CENTER_UFL)
+
+  const correction =
+    atReferenceMilk * (milk / standard.REFERENCE_MILK_KG)
+
+  return clampNumber(
+    Number.isFinite(correction) ? correction : 0,
+    0,
+    standard.MAX_E
+  )
+}
+
+export interface EnergyNeedsOptions {
+  // قيم العلف الخشن الأساسي في العليقة لتصحيح E (اختياري)
+  forageFillValue?: number
+  forageUfl?: number
+}
+
 // ==========================================
 // احتياجات الطاقة UFL/يوم
+// total = صيانة + إنتاج + حمل + نمو + تصحيح E − تعبئة احتياطي
+// أي الطاقة الواجب تغطيتها بالعليقة (منهجية TD).
 // ==========================================
 
 export function calculateEnergyNeeds(
-  cow: Cow
+  cow: Cow,
+  options?: EnergyNeedsOptions
 ): NutritionNeeds {
   const isHeifer =
     isHeiferAnimal(cow)
@@ -318,9 +463,11 @@ export function calculateEnergyNeeds(
   const weight =
     getSafeWeight(cow)
 
+  // صيانة الطاقة × معامل الإسكان/النشاط A1/A2/A3
+  // (غياب الحقل = A1، فلا تتغير بيانات قديمة)
   const maintenance =
     weight > 0
-      ? getSafeNonNegativeNumber(
+      ? (getSafeNonNegativeNumber(
           INRA_STANDARDS
             .ENERGY_MAINTENANCE
             .BASE
@@ -330,7 +477,8 @@ export function calculateEnergyNeeds(
             .ENERGY_MAINTENANCE
             .WEIGHT_FACTOR
         ) *
-          weight
+          weight) *
+        getHousingActivityFactor(cow)
       : 0
 
   let production = 0
@@ -383,17 +531,33 @@ export function calculateEnergyNeeds(
         )
       : getFirstLactationGrowth(cow).ufl
 
+  const correctionE = calculateCorrectionE(
+    cow,
+    options?.forageFillValue,
+    options?.forageUfl
+  )
+
+  // التعبئة لا تتجاوز مجموع البنود حتى لا يصبح الاحتياج سالبًا
+  const mobilisation = Math.min(
+    calculateMobilisation(cow),
+    maintenance + production + pregnancy + growth + correctionE
+  )
+
   const total =
     maintenance +
     production +
     pregnancy +
-    growth
+    growth +
+    correctionE -
+    mobilisation
 
   return {
     maintenance,
     production,
     pregnancy,
     growth,
+    correctionE,
+    mobilisation,
     total,
   }
 }
@@ -929,5 +1093,110 @@ export function calculateMineralNeeds(
       growth.p,
 
     magnesium,
+  }
+}
+
+// ==========================================
+// احتياجات Ca_abs/P_abs (غ/يوم) — أساس Agabriel 2007 الامتصاصي
+// صيانة مرتبطة بـMSI المتوقعة + إنتاج + حمل + نمو.
+// يقارن بـapports Ca_abs/P_abs فقط، لا بالإجمالي.
+// ==========================================
+
+export interface AbsorbableMineralNeeds {
+  calciumAbsorbable: number
+  phosphorusAbsorbable: number
+  maintenance: { calciumAbsorbable: number; phosphorusAbsorbable: number }
+  production: { calciumAbsorbable: number; phosphorusAbsorbable: number }
+  pregnancy: { calciumAbsorbable: number; phosphorusAbsorbable: number }
+  growth: { calciumAbsorbable: number; phosphorusAbsorbable: number }
+}
+
+export function calculateAbsorbableMineralNeeds(
+  cow: Cow
+): AbsorbableMineralNeeds {
+  const zero = { calciumAbsorbable: 0, phosphorusAbsorbable: 0 }
+  const weight = getSafeWeight(cow)
+
+  if (weight <= 0) {
+    return {
+      ...zero,
+      maintenance: { ...zero },
+      production: { ...zero },
+      pregnancy: { ...zero },
+      growth: { ...zero },
+    }
+  }
+
+  const standard = INRA_STANDARDS.ABSORBABLE_MINERALS
+  const isHeifer = isHeiferAnimal(cow)
+  const isDryCow = isDryCowAnimal(cow)
+
+  // MSI المتوقعة (NRC كغ) وكيل لكمية المادة الجافة المستهلكة
+  const msi = calculateIntakeCapacity(cow)
+  const weightCorrection100 =
+    (weight - standard.REFERENCE_WEIGHT_KG) / 100
+
+  const maintenance = {
+    calciumAbsorbable: Math.max(
+      0,
+      standard.CA_MAINTENANCE_PER_KG_MSI * msi +
+        standard.CA_WEIGHT_CORRECTION_PER_100KG * weightCorrection100
+    ),
+    phosphorusAbsorbable: Math.max(
+      0,
+      standard.P_MAINTENANCE_PER_KG_MSI * msi +
+        standard.P_WEIGHT_CORRECTION_PER_100KG * weightCorrection100
+    ),
+  }
+
+  const milkProduction =
+    isDryCow || isHeifer ? 0 : getSafeMilkProduction(cow)
+
+  const production = {
+    calciumAbsorbable:
+      standard.CA_PRODUCTION_PER_KG_MILK * milkProduction,
+    phosphorusAbsorbable:
+      standard.P_PRODUCTION_PER_KG_MILK * milkProduction,
+  }
+
+  const pregnancyStage = resolvePregnancyStage(cow)
+  const pregnancy = {
+    calciumAbsorbable: pregnancyStage?.caAbs ?? 0,
+    phosphorusAbsorbable: pregnancyStage?.pAbs ?? 0,
+  }
+
+  const growth = isHeifer
+    ? {
+        calciumAbsorbable:
+          standard.CA_GROWTH_PER_KG_GAIN *
+          getHeiferTargetDailyGain(cow),
+        phosphorusAbsorbable:
+          standard.P_GROWTH_PER_KG_GAIN *
+          getHeiferTargetDailyGain(cow),
+      }
+    : {
+        calciumAbsorbable:
+          getFirstLactationGrowth(cow).ca *
+          standard.CA_GROWTH_ABSORPTION,
+        phosphorusAbsorbable:
+          getFirstLactationGrowth(cow).p *
+          standard.P_GROWTH_ABSORPTION,
+      }
+
+  return {
+    calciumAbsorbable:
+      maintenance.calciumAbsorbable +
+      production.calciumAbsorbable +
+      pregnancy.calciumAbsorbable +
+      growth.calciumAbsorbable,
+    phosphorusAbsorbable:
+      maintenance.phosphorusAbsorbable +
+      production.phosphorusAbsorbable +
+      pregnancy.phosphorusAbsorbable +
+      growth.phosphorusAbsorbable,
+    maintenance,
+    production,
+    pregnancy,
+    growth,
   }
 }
