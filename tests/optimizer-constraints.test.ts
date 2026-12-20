@@ -92,8 +92,8 @@ test("ΔBW ‏-0.5 يخصم نحو 0.72 UFL دون ازدواج مع التعب�
   })
   assert.ok(Math.abs(without.total - withLoss.total - 0.725) < 0.01)
 
-  // في بداية الحلب: الخصم هو الأكبر بين التعبئة والفقدان
-  // الصريح لا مجموعهما
+  // في بداية الحلب: ΔBW الصريح يلغي التعبئة التقديرية
+  // تمامًا — الخصم ائتمان الفقدان وحده لا الأكبر بينهما
   const early = cow({})
   const earlyWithout = calculateEnergyNeeds(early)
   const earlyWithLoss = calculateEnergyNeeds({
@@ -102,8 +102,16 @@ test("ΔBW ‏-0.5 يخصم نحو 0.72 UFL دون ازدواج مع التعب�
   })
   assert.ok(earlyWithout.mobilisation! > 0.725)
   assert.ok(
-    Math.abs(earlyWithout.total - earlyWithLoss.total) < 0.01
+    Math.abs(earlyWithLoss.mobilisation! - 0.725) < 0.001
   )
+  assert.ok(earlyWithLoss.total > earlyWithout.total)
+
+  // صفر صريح: لا تعبئة إطلاقًا حتى في بداية الحلب
+  const earlyZero = calculateEnergyNeeds({
+    ...early,
+    dailyWeightChangeKg: 0,
+  })
+  assert.equal(earlyZero.mobilisation, 0)
 
   // اكتساب صريح: كلفة مضافة وإلغاء التعبئة
   const withGain = calculateEnergyNeeds({

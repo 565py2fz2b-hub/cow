@@ -610,6 +610,63 @@ export function optimizeRation(
         getSafeNonNegativeNumber(feed.digestibleProtein) > 0)
   )
 
+  // عقوبة تجاوز المعادن (P/Mg/Ca) أثناء البناء الجشع:
+  // محتوى العلف (غ/كغ MS) يُقارن بكثافة الميزانية
+  // المتبقية = الاحتياج المعدني المتبقي ÷ المادة الجافة
+  // المتبقية المتوقعة، فتُعاقب الخطوة التي ترفع المعدن
+  // فوق ميزانيته بعقوبة تربيعية متصاعدة (مقسوم درجة).
+  // هكذا تُستبدل مصادر غنية بالفوسفور (نخالة/رجيع/كسبة
+  // قطن ~8.5–12.5 غ P/كغ) بأفقر منها (ذرة/لب بنجر/صويا)
+  // كلما ضاقت الميزانية، دون حظرها حين تتسع. إن نفدت
+  // الميزانية أصلًا صارت الكثافة المرجعية كثافة الاحتياج
+  // الكلية فتبقى العقوبة قوية لكن منتهية. الأوزان في
+  // INRA_STANDARDS.RATION_CONSTRAINTS.
+  const mineralPenaltyDivisor = (
+    feed: FeedIngredient,
+    totals: ReturnType<typeof calculateTotals>
+  ): number => {
+    const weights =
+      constraints.MINERAL_EXCESS_PENALTY_WEIGHTS
+    const remainingDryMatter = Math.max(
+      referenceDryMatter * 0.01,
+      referenceDryMatter - totals.dryMatter
+    )
+    const minerals: Array<[number, number, number, number]> = [
+      [
+        getSafeNonNegativeNumber(feed.phosphorus),
+        totals.phosphorus,
+        mineralNeeds.phosphorus,
+        weights.PHOSPHORUS,
+      ],
+      [
+        getSafeNonNegativeNumber(feed.magnesium),
+        totals.magnesium,
+        mineralNeeds.magnesium,
+        weights.MAGNESIUM,
+      ],
+      [
+        getSafeNonNegativeNumber(feed.calcium),
+        totals.calcium,
+        mineralNeeds.calcium,
+        weights.CALCIUM,
+      ],
+    ]
+    let penalty = 0
+    for (const [content, current, need, weight] of minerals) {
+      if (need <= 0 || content <= 0) continue
+      const remainingNeed = need - current
+      const budgetDensity =
+        remainingNeed > 0
+          ? remainingNeed / remainingDryMatter
+          : need / referenceDryMatter
+      const excessRatio = content / budgetDensity - 1
+      if (excessRatio > 0) {
+        penalty += weight * excessRatio * excessRatio
+      }
+    }
+    return 1 + penalty
+  }
+
   {
     const step = Math.max(0.01, referenceDryMatter * 0.01)
     let guard = 0
@@ -636,32 +693,121 @@ export function optimizeRation(
           ? Math.max(0, proteinDeficit) / proteinNeeds.total
           : 0
 
-      const candidates = concentrateFeeds
-        .filter(
-          (feed) =>
-            getRemainingAvailability(feed) > 0 &&
-            canAddWithinCaps(
-              feed,
-              Math.min(step, getRemainingAvailability(feed))
-            )
+      // موازنة العجزين: إن تقدّم عجز على الآخر نُضخّم وزن
+      // المتأخر، وإلا ملأ علف رخيص الطاقة (شعير/لب بنجر)
+      // المادة الجافة قبل بلوغ البروتين فيتجاوز الطاقة
+      // وينقص البروتين. التضخيم متناسب مع فجوة النسبتين.
+      const effectiveEnergyWeight =
+        energyWeight *
+        (1 + 8 * Math.max(0, energyWeight - proteinWeight))
+      const effectiveProteinWeight =
+        proteinWeight *
+        (1 + 8 * Math.max(0, proteinWeight - energyWeight))
+
+      // حارس جدوى المادة الجافة: لا خطوة تجعل عجز البروتين
+      // أو الطاقة غير قابل للتغطية بما تبقى من MS عند كثافة
+      // مركّز واقعية (PDI ‏130غ/كغ، UFL ‏1.15/كغ)، وإلا ملأ
+      // علف رخيص منخفض الكثافة السعةَ قبل بلوغ الاحتياج.
+      // إن لم يمرّ أي مرشح سقط الحارس حتى لا يتوقف البناء.
+      const remainingDryMatter = Math.max(
+        0,
+        referenceDryMatter - totals.dryMatter
+      )
+      const keepsFeasible = (feed: FeedIngredient) => {
+        const quantity = Math.min(
+          step,
+          getRemainingAvailability(feed)
         )
+        const proteinAfter =
+          proteinDeficit -
+          quantity *
+            getSafeNonNegativeNumber(feed.digestibleProtein)
+        const energyAfter =
+          energyDeficit -
+          quantity * getSafeNonNegativeNumber(feed.ufl)
+        const dryMatterAfter = Math.max(
+          0,
+          remainingDryMatter - quantity
+        )
+        return (
+          proteinAfter <= dryMatterAfter * 130 + 1e-9 &&
+          energyAfter <= dryMatterAfter * 1.15 + 1e-9
+        )
+      }
+      const eligible = concentrateFeeds.filter(
+        (feed) =>
+          getRemainingAvailability(feed) > 0 &&
+          canAddWithinCaps(
+            feed,
+            Math.min(step, getRemainingAvailability(feed))
+          )
+      )
+      const feasible = eligible.filter(keepsFeasible)
+      // عند اكتمال عجز وبقاء الآخر: لا علف يفاقم المكتمل،
+      // أي نسبة PDI/UFL عالية إن بقي البروتين (صويا/قطن)
+      // ومنخفضة إن بقيت الطاقة (ذرة/لب بنجر/دبس)
+      const ratioFiltered = feasible.filter((feed) => {
+        const ufl = getSafeNonNegativeNumber(feed.ufl)
+        const ratio =
+          ufl > 0
+            ? getSafeNonNegativeNumber(feed.digestibleProtein) /
+              ufl
+            : Infinity
+        if (
+          (energyDone ||
+            (energyWeight < 0.05 && proteinWeight > 0.1)) &&
+          !proteinDone
+        )
+          return ratio >= 150
+        if (
+          (proteinDone ||
+            (proteinWeight < 0.05 && energyWeight > 0.1)) &&
+          !energyDone
+        )
+          return ratio <= 100
+        return true
+      })
+      const candidates = (ratioFiltered.length > 0
+        ? ratioFiltered
+        : feasible.length > 0
+          ? feasible
+          : eligible
+      )
         .sort((first, second) => {
           const score = (feed: FeedIngredient) =>
-            (energyWeight * getSafeNonNegativeNumber(feed.ufl) +
-              proteinWeight *
+            (effectiveEnergyWeight *
+              getSafeNonNegativeNumber(feed.ufl) +
+              effectiveProteinWeight *
                 (getSafeNonNegativeNumber(feed.digestibleProtein) /
                   100)) /
-            getPriceDenominator(feed)
+            (getPriceDenominator(feed) *
+              mineralPenaltyDivisor(feed, totals))
           return score(second) - score(first)
         })
 
       const chosen = candidates[0]
       if (!chosen) break
+      // خطوة أخيرة مضبوطة: لا تتجاوز الكمية ما يغطي أكبر
+      // العجزين المتبقيين بهذا العلف، فلا يضيف آخر خطوة
+      // صويا مثلًا 90غ PDI و0.3 UFL فوق احتياج شبه مكتمل
+      const quantityForEnergy =
+        energyDeficit > 0 &&
+        getSafeNonNegativeNumber(chosen.ufl) > 0
+          ? energyDeficit /
+            getSafeNonNegativeNumber(chosen.ufl)
+          : 0
+      const quantityForProtein =
+        proteinDeficit > 0 &&
+        getSafeNonNegativeNumber(chosen.digestibleProtein) > 0
+          ? proteinDeficit /
+            getSafeNonNegativeNumber(chosen.digestibleProtein)
+          : 0
       const added = addComponent(
         chosen,
         Math.min(
           step,
-          referenceDryMatter - totals.dryMatter
+          referenceDryMatter - totals.dryMatter,
+          Math.max(quantityForEnergy, quantityForProtein)
         )
       )
       if (added <= 0) break
@@ -842,8 +988,10 @@ export function optimizeRation(
           magnesiumQuantity
         )
 
+      // سقف عملي للمكمل المعدني/رأس: 250غ يكفي كربونات
+      // كالسيوم لعجز بقرة عالية الإنتاج (~200غ) دون إفراط
       const maximumMineralQuantity =
-        0.15 *
+        0.25 *
         safeTargetCows.length
 
       addComponent(
