@@ -838,11 +838,14 @@ export function validateRation(
         0
       )} مقابل ${proteinNeeds.total.toFixed(
         0
-      )} g PDI)`
+      )} g PDI، عجز متبقٍّ ${(
+        (proteinNeeds.total - totalPDI) /
+        Math.max(1, safeTargetCows.length)
+      ).toFixed(0)} g PDI/رأس/يوم)`
     )
 
     recommendations.push(
-      "أضف مصدرًا بروتينيًا مناسبًا حسب مقدار العجز"
+      "عجز بروتين متبقٍّ بعد حدود السعة/الألياف: تكملة بروتينية فردية (صويا/كولزا) أو نقل البقرة لمجموعة أغنى بالبروتين، ولا تُرفع نسبة المركّز فوق حدود NDF الخشن/النشا لسدّه"
     )
   } else if (
     proteinNeeds.total > 0 &&
