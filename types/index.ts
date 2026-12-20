@@ -8,6 +8,11 @@ export type AnimalCategory =
 // A3 رعي (pâturage). غيابه = A1 حتى لا تتغير بيانات قديمة.
 export type HousingSystem = "A1" | "A2" | "A3"
 
+// شكل العلف الخشن فيزيائيًا (مقرر Nutrition animale): الطحن
+// الناعم يقلل الاجترار واللعاب المنظم ل pH الكرش، فيرتفع خطر
+// الحماض خصوصًا مع نسبة مركّز عالية. غيابه = غير مسجل.
+export type ForagePhysicalForm = "long" | "chopped" | "ground"
+
 export interface Cow {
   id: string
   name: string
@@ -81,6 +86,11 @@ export interface FeedIngredient {
   starch?: number // % amidon / نشا
   sugars?: number // % sucres totaux / سكريات كلية
   etherExtract?: number // % matière grasse brute (EE) / دهن خام
+  // نسبة النشا المتحلل في الكرش (0–1) — مقرر Nutrition animale:
+  // ذرة/سورغو 70–85%، شعير/قمح/شوفان ~95%. غيابها يُستنتج
+  // للحبوب المعروفة من الاسم (feed-classification)، وإلا غير معروف.
+  starchRumenDegradability?: number
+  forageForm?: ForagePhysicalForm // شكل الخشن: طويل/مقطع/مطحون (للخشن فقط)
   
   // Minéraux
   calcium: number // g/kg MS

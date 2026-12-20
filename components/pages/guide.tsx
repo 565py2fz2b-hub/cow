@@ -438,6 +438,63 @@ export function Guide() {
             </Card>
           </motion.div>
 
+          {/* خلاصات مقرر Nutrition animale */}
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.1 }}
+          >
+            <Card className="bg-gradient-to-r from-teal-50 to-cyan-50 border-teal-200">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-teal-900">
+                  <Wheat className="h-5 w-5" />
+                  خلاصات مقرر Nutrition animale / Fermentation ruminale
+                </CardTitle>
+              </CardHeader>
+              <CardContent className="space-y-3 text-sm text-teal-900">
+                <p className="text-xs text-teal-700">
+                  من مقرر «Nutrition animale (poly gastriques)» للدكتور Elaffifi Mohamed، ESAM 2024/2025.
+                </p>
+                <div className="bg-white rounded p-3">
+                  <p className="font-semibold">الأحماض الدهنية الطيارة AGV ونسبة C2/C3</p>
+                  <p>
+                    تخمر الكرش ينتج أسيتات C2 (60–70%) وبروبيونات C3 (15–20%)
+                    وبيوتيرات C4 (10–15%). نسبة C2/C3 نحو 3.5–4 مع عليقة خشنة
+                    وتنخفض إلى 2–2.5 مع المركّزات؛ انخفاضها الشديد علامة تخمر
+                    سريع وخطر حماض وهبوط دهن الحليب.
+                  </p>
+                </div>
+                <div className="bg-white rounded p-3">
+                  <p className="font-semibold">الانتقال التدريجي على 10 أيام</p>
+                  <p>
+                    كل تغيير غذائي مفاجئ نحو السكريات/النشا يعرّض الكرش للحماض
+                    اللبني قبل تكيف الميكروفلورا. التدرج على 10 أيام (10% إضافية
+                    من العليقة الجديدة كل يوم) هو الوقاية العملية — التطبيق يعرض
+                    جدول الانتقال في صفحة تكوين العلائق.
+                  </p>
+                </div>
+                <div className="bg-white rounded p-3">
+                  <p className="font-semibold">تحلل النشا حسب الحبوب</p>
+                  <p>
+                    نشا الذرة/السورغو يتحلل في الكرش بنسبة 70–85%، بينما
+                    الشعير/القمح/الشوفان نحو 95%. لذلك يفحص التطبيق «النشا
+                    المتحلل كرشيًا» بحد عملي 20% من المادة الجافة، لا النشا
+                    الكلي وحده.
+                  </p>
+                </div>
+                <div className="bg-white rounded p-3">
+                  <p className="font-semibold">الاجترار وشكل الخشن واللعاب</p>
+                  <p>
+                    الاجترار السليم يحتاج أليافًا فعالة وسائل كرش كافيًا؛ اللعاب
+                    (100–200 ل/يوم، pH نحو 8.2) ينظم حموضة الكرش ويعيد تدوير
+                    اليوريا. طحن الخشن يقلل الاجترار واللعاب المنظم، فيحذّر
+                    التطبيق عند خشن مطحون مع نسبة مركّز عالية.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          </motion.div>
+
           {/* المراجع */}
           <motion.div
             initial={{ opacity: 0, y: 20 }}

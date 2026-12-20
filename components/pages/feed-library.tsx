@@ -419,36 +419,6 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                     </div>
                   </div>
 
-                  {/* كربوهيدرات ودهن اختيارية لقيود العليقة */}
-            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
-              {(
-                [
-                  ["starch", "نشا % MS (اختياري)"],
-                  ["sugars", "سكريات % MS (اختياري)"],
-                  ["etherExtract", "دهن خام EE % MS (اختياري)"],
-                ] as const
-              ).map(([field, label]) => (
-                <div key={field}>
-                  <label className="text-sm font-medium block mb-1">{label}</label>
-                  <Input
-                    type="number"
-                    step="0.1"
-                    value={formData[field] ?? ""}
-                    placeholder="غير مسجل"
-                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
-                      setFormData({
-                        ...formData,
-                        [field]:
-                          e.target.value === ""
-                            ? undefined
-                            : parseFloat(e.target.value) || 0,
-                      })
-                    }
-                  />
-                </div>
-              ))}
-            </div>
-
             {/* Minerals */}
                   <div className="grid grid-cols-3 gap-2 text-xs">
                     <div>
@@ -517,6 +487,19 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                           feed.substitutionRate ??
                           getDefaultSubstitutionRate(feed.nameFr || feed.name)
                         ).toFixed(2)}
+                      </span>
+                    </div>
+                  )}
+
+                  {feed.type === "forage" && feed.forageForm && (
+                    <div className="flex items-center justify-between text-xs bg-lime-50 rounded p-2">
+                      <span className="text-lime-700">🌿 شكل الخشن</span>
+                      <span className="font-bold text-lime-900">
+                        {feed.forageForm === "long"
+                          ? "طويل / Long"
+                          : feed.forageForm === "chopped"
+                            ? "مقطع / Haché"
+                            : "مطحون / Broyé"}
                       </span>
                     </div>
                   )}
@@ -819,6 +802,85 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                     }
                   />
                 </div>
+              </div>
+            </div>
+
+            {/* كربوهيدرات ودهن وشكل خشن (مقرر Nutrition animale) */}
+            <div className="space-y-4">
+              <h3 className="text-sm font-semibold text-gray-700">نشا/سكريات/دهن وشكل العلف / Amidon et forme</h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+                {(
+                  [
+                    ["starch", "نشا % MS (اختياري)"],
+                    ["sugars", "سكريات % MS (اختياري)"],
+                    ["etherExtract", "دهن خام EE % MS (اختياري)"],
+                  ] as const
+                ).map(([field, label]) => (
+                  <div key={field}>
+                    <label className="text-sm font-medium block mb-1">{label}</label>
+                    <Input
+                      type="number"
+                      step="0.1"
+                      value={formData[field] ?? ""}
+                      placeholder="غير مسجل"
+                      onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                        setFormData({
+                          ...formData,
+                          [field]:
+                            e.target.value === ""
+                              ? undefined
+                              : parseFloat(e.target.value) || 0,
+                        })
+                      }
+                    />
+                  </div>
+                ))}
+                <div>
+                  <label className="text-sm font-medium block mb-1">تحلل النشا كرشيًا 0–1 (اختياري)</label>
+                  <Input
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    max="1"
+                    value={formData.starchRumenDegradability ?? ""}
+                    placeholder="ذرة 0.78 / شعير 0.95"
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({
+                        ...formData,
+                        starchRumenDegradability:
+                          e.target.value === ""
+                            ? undefined
+                            : parseFloat(e.target.value) || 0,
+                      })
+                    }
+                  />
+                </div>
+                {formData.type === "forage" && (
+                  <div>
+                    <label className="text-sm font-medium block mb-1">شكل الخشن / Forme du fourrage</label>
+                    <select
+                      value={formData.forageForm ?? ""}
+                      onChange={(e) =>
+                        setFormData({
+                          ...formData,
+                          forageForm:
+                            e.target.value === ""
+                              ? undefined
+                              : (e.target.value as FeedIngredient["forageForm"]),
+                        })
+                      }
+                      className="w-full h-10 px-3 border border-gray-300 rounded-md"
+                    >
+                      <option value="">غير مسجل</option>
+                      <option value="long">طويل / Long</option>
+                      <option value="chopped">مقطع / Haché</option>
+                      <option value="ground">مطحون / Broyé</option>
+                    </select>
+                    <p className="text-xs text-gray-400 mt-1">
+                      المطحون يقلل الاجترار واللعاب المنظم — خطر حماض مع مركّز عالٍ
+                    </p>
+                  </div>
+                )}
               </div>
             </div>
 

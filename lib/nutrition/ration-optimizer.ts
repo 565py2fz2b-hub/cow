@@ -7,6 +7,7 @@ import { analyzeGroupAllotment } from "./group-allotment"
 import { analyzeSubstitution, calculateRationCost, dedupeFeeds } from "./ration-totals"
 import {
   baseFeedKey,
+  getRumenStarchDegradability,
   isBeetPulpFeed,
   isCottonseedFeed,
   isMolassesFeed,
@@ -325,13 +326,21 @@ export function optimizeRation(
           // نشا/سكريات/دهن: تُجمع فقط عند توفر الحقل
           // (غيابه = غير معروف لا صفر)
           if (ingredient.starch !== undefined) {
-            totals.starch +=
+            const starchKg =
               quantity *
               (Math.min(
                 100,
                 getSafeNonNegativeNumber(ingredient.starch)
               ) /
                 100)
+            totals.starch += starchKg
+            // نشا متحلل كرشيًا عند معرفة معامل تحلل الحبة
+            const degradability =
+              getRumenStarchDegradability(ingredient)
+            if (degradability !== null) {
+              totals.rumenDegradableStarch +=
+                starchKg * degradability
+            }
           }
           if (ingredient.sugars !== undefined) {
             totals.sugars +=
@@ -366,6 +375,7 @@ export function optimizeRation(
           forage: 0,
           forageNdf: 0,
           starch: 0,
+          rumenDegradableStarch: 0,
           sugars: 0,
           etherExtract: 0,
         }
@@ -511,6 +521,30 @@ export function optimizeRation(
         quantity *
           (Math.min(100, getSafeNonNegativeNumber(percent)) / 100)
       if (projected > nutrientCapKg(capPercent) + 1e-9) {
+        return false
+      }
+    }
+    // سقف النشا المتحلل كرشيًا (≤20% MS) فوق سقف النشا
+    // الكلي: شعير/قمح يبلغانه قبل الذرة بنفس النشا الكلي
+    const degradability = getRumenStarchDegradability(feed)
+    if (
+      degradability !== null &&
+      feed.starch !== undefined &&
+      Number.isFinite(feed.starch)
+    ) {
+      const projectedRumenStarch =
+        totals.rumenDegradableStarch +
+        quantity *
+          (Math.min(100, getSafeNonNegativeNumber(feed.starch)) /
+            100) *
+          degradability
+      if (
+        projectedRumenStarch >
+        nutrientCapKg(
+          constraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT
+        ) +
+          1e-9
+      ) {
         return false
       }
     }

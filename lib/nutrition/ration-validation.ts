@@ -9,6 +9,7 @@ import { analyzeGroupAllotment } from "./group-allotment"
 import { analyzeSubstitution, calculateActualIntakeCapacity, calculateRationCost, dedupeFeeds } from "./ration-totals"
 import type { RationValidationResult } from "./types"
 import {
+  getRumenStarchDegradability,
   isCottonseedFeed,
   isMolassesFeed,
   isPremixFeed,
@@ -58,6 +59,10 @@ export function validateRation(
   let pdinComplete = true
   let forageNdfKg = 0
   let starchKg = 0
+  let rumenDegradableStarchKg = 0
+  let rumenStarchComplete = true
+  let groundForageKg = 0
+  let concentrateKg = 0
   let sugarsKg = 0
   let etherExtractKg = 0
   let starchComplete = true
@@ -198,6 +203,12 @@ export function validateRation(
         forageDryMatter +=
           quantity
         forageNdfKg += quantity * (ndfPercent / 100)
+        if (ingredient.forageForm === "ground") {
+          groundForageKg += quantity
+        }
+      }
+      if (ingredient.type === "concentrate") {
+        concentrateKg += quantity
       }
 
       const nutrientKg = (percent: number | undefined) =>
@@ -211,8 +222,22 @@ export function validateRation(
               100)
           : null
       const starchPart = nutrientKg(ingredient.starch)
-      if (starchPart === null) starchComplete = false
-      else starchKg += starchPart
+      if (starchPart === null) {
+        starchComplete = false
+        rumenStarchComplete = false
+      } else {
+        starchKg += starchPart
+        // نشا متحلل كرشيًا: يحتاج معامل تحلل الحبة؛
+        // نشا صفري لا يحتاج معاملًا
+        const degradability =
+          getRumenStarchDegradability(ingredient)
+        if (starchPart > 0 && degradability === null) {
+          rumenStarchComplete = false
+        } else {
+          rumenDegradableStarchKg +=
+            starchPart * (degradability ?? 0)
+        }
+      }
       const sugarsPart = nutrientKg(ingredient.sugars)
       if (sugarsPart === null) sugarsComplete = false
       else sugarsKg += sugarsPart
@@ -232,6 +257,11 @@ export function validateRation(
   const starchPercent = starchComplete
     ? percentOfDm(starchKg)
     : null
+  const rumenDegradableStarchPercent = rumenStarchComplete
+    ? percentOfDm(rumenDegradableStarchKg)
+    : null
+  const groundForagePercent = percentOfDm(groundForageKg)
+  const concentratePercent = percentOfDm(concentrateKg)
   const sugarsPercent = sugarsComplete
     ? percentOfDm(sugarsKg)
     : null
@@ -793,6 +823,11 @@ export function validateRation(
         "النشا",
       ],
       [
+        rumenDegradableStarchPercent,
+        rationConstraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT,
+        "النشا المتحلل كرشيًا",
+      ],
+      [
         sugarsPercent,
         rationConstraints.SUGARS_MAX_PERCENT,
         "السكريات",
@@ -822,6 +857,20 @@ export function validateRation(
       )
       recommendations.push(
         "زد العلف الخشن الليفي أو ارفع نسبته في المادة الجافة"
+      )
+    }
+    // خشن مطحون + مركّز عالٍ: اجترار ولعاب منظم أقل
+    // (مقرر Nutrition animale) — خطر حماض رغم كفاية NDF
+    if (
+      groundForagePercent > 0 &&
+      concentratePercent >
+        rationConstraints.GROUND_FORAGE_CONCENTRATE_WARN_PERCENT
+    ) {
+      warnings.push(
+        `⚠️ علف خشن مطحون (${groundForagePercent.toFixed(1)}% MS) مع مركّز مرتفع (${concentratePercent.toFixed(1)}% MS): اجترار ولعاب منظم أقل وخطر حماض`
+      )
+      recommendations.push(
+        "استعمل خشنًا طويلًا/مقطعًا بدل المطحون أو خفّض نسبة المركّز"
       )
     }
     // أساسيات الحلوب: ملح وبريمكس
@@ -1232,6 +1281,9 @@ export function validateRation(
     substitutionRate,
     foragePercent,
     starchPercent,
+    rumenDegradableStarchPercent,
+    groundForagePercent,
+    concentratePercent,
     sugarsPercent,
     etherExtractPercent,
     forageNdfPercent,

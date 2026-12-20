@@ -138,6 +138,14 @@ export const INRA_STANDARDS = {
     BEET_PULP_MAX_PERCENT: 20,
     SUGARS_MAX_PERCENT: 8,
     STARCH_MAX_PERCENT: 28,
+    // نشا متحلل كرشيًا (RDS) ≤20% MS: حد عملي لحماية pH الكرش
+    // (نموذج حماض Pitt et al.: أقصى نشا متحلل كرشيًا 20% MS
+    // لإبقاء pH فوق ~6.25). يفرّق ذرة/سورغو (تحلل 70–85%)
+    // عن شعير/قمح (~95%) — مقرر Nutrition animale.
+    RUMEN_DEGRADABLE_STARCH_MAX_PERCENT: 20,
+    // تحذير خشن مطحون عند مركّز فوق هذه النسبة من MS
+    // (اجترار/لعاب منظم أقل — مقرر Nutrition animale)
+    GROUND_FORAGE_CONCENTRATE_WARN_PERCENT: 40,
     ETHER_EXTRACT_MAX_PERCENT: 6,
     FORAGE_NDF_MIN_PERCENT: 19,
     FORAGE_MIN_HIGH_PRODUCER_PERCENT: 45,
@@ -146,6 +154,22 @@ export const INRA_STANDARDS = {
     SALT_TARGET_PERCENT: 0.45,
     SALT_MIN_PERCENT: 0.4,
     PREMIX_KG_PER_HEAD: 0.1,
+  },
+
+  WATER: {
+    // ماء الشرب الحر (لتر/يوم ≈ كغ/يوم) بمعادلة Murphy et al.
+    // 1983 (J. Dairy Sci. 66:35، المعتمدة في NRC 2001 للحلوب):
+    // FWI = 15.99 + 1.58×DMI + 0.90×حليب + 0.05×Na(غ)
+    //       + 1.20×حرارة صغرى (°C)
+    // عند غياب مدخلات العليقة/الحرارة: Na بافتراض 0.2% من MS
+    // وحرارة صغرى مرجعية 15°C — تقدير مصرّح به لا قياس.
+    INTERCEPT: 15.99,
+    PER_KG_DMI: 1.58,
+    PER_KG_MILK: 0.9,
+    PER_G_SODIUM: 0.05,
+    PER_C_MIN_TEMP: 1.2,
+    DEFAULT_SODIUM_G_PER_KG_DM: 2,
+    DEFAULT_MIN_TEMP_C: 15,
   },
 
   ABSORBABLE_MINERALS: {

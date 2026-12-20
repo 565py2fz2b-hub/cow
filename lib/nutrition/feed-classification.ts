@@ -90,3 +90,61 @@ export function baseFeedKey(feed: FeedIngredient): string {
     ? `${feed.type}:${nameKey}`
     : `${feed.type}:${feed.id.replace(/_lab$/i, "")}`
 }
+
+/**
+ * نسبة تحلل نشا العلف في الكرش (0–1) — مقرر Nutrition
+ * animale: نشا الذرة/السورغو يتحلل كرشيًا بنسبة 70–85%
+ * (نأخذ 0.78 وسطًا عمليًا) مقابل الشعير/القمح/الشوفان
+ * ~95% (0.95). الحقل الصريح starchRumenDegradability
+ * يسبق الاستنتاج من الاسم. سيلاج الذرة مستثنى من
+ * الاستنتاج (ليس حبة) وتبن القمح كذلك؛ غير الحبوب
+ * المعروفة = null (غير معروف لا تخمين).
+ */
+export function getRumenStarchDegradability(
+  feed: FeedIngredient
+): number | null {
+  const explicit = feed.starchRumenDegradability
+  if (
+    explicit !== undefined &&
+    Number.isFinite(explicit) &&
+    explicit >= 0 &&
+    explicit <= 1
+  ) {
+    return explicit
+  }
+  const text = feedText(feed)
+  const isSilageOrStraw =
+    text.includes("ensilage") ||
+    text.includes("silage") ||
+    text.includes("سيلاج") ||
+    text.includes("paille") ||
+    text.includes("straw") ||
+    text.includes("تبن")
+  if (isSilageOrStraw) return null
+  if (
+    text.includes("maïs") ||
+    text.includes("mais") ||
+    text.includes("corn") ||
+    text.includes("ذرة") ||
+    text.includes("sorgho") ||
+    text.includes("sorghum") ||
+    text.includes("سورغو")
+  ) {
+    return 0.78
+  }
+  if (
+    text.includes("orge") ||
+    text.includes("barley") ||
+    text.includes("شعير") ||
+    text.includes("blé") ||
+    text.includes("ble ") ||
+    text.includes("wheat") ||
+    text.includes("قمح") ||
+    text.includes("avoine") ||
+    text.includes("oats") ||
+    text.includes("شوفان")
+  ) {
+    return 0.95
+  }
+  return null
+}
