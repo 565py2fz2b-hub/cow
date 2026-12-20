@@ -55,7 +55,9 @@ export function RationAnalysis(props: any) {
                     {analysisResult.maxMobilisationUfl.toFixed(2)} UFL،
                     والعجز المتبقي الفعلي{" "}
                     {analysisResult.residualMobilisationUflPerHead.toFixed(2)}{" "}
-                    UFL/رأس/يوم
+                    UFL/رأس/يوم (
+                    {(analysisResult.energyBalanceVsGrossPercent ?? 0).toFixed(1)}
+                    % من الإجمالي)
                   </p>
                 )}
                 {/* الإجماليات */}
@@ -92,13 +94,16 @@ export function RationAnalysis(props: any) {
 
                     <p className="text-xs text-gray-600">
                       الاحتياج
-                      {aggregateNeeds.correctionEEstimated
-                        ? " (شامل E تقديري)"
-                        : ""}
+                      {(analysisResult.maxMobilisationUfl ?? 0) > 0
+                        ? " قبل التعبئة"
+                        : aggregateNeeds.correctionEEstimated
+                          ? " (شامل E تقديري)"
+                          : ""}
                       :{" "}
-                      {aggregateNeeds.energy.total.toFixed(
-                        1
-                      )}
+                      {((analysisResult.maxMobilisationUfl ?? 0) > 0
+                        ? analysisResult.grossEnergyNeed
+                        : aggregateNeeds.energy.total
+                      ).toFixed(1)}
                     </p>
                   </div>
 
@@ -173,7 +178,9 @@ export function RationAnalysis(props: any) {
                 <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
                   <div className="rounded-lg border p-3">
                     <p className="text-gray-600">
-                      توازن الطاقة
+                      {(analysisResult.maxMobilisationUfl ?? 0) > 0
+                        ? "توازن الطاقة مقابل الإجمالي قبل التعبئة"
+                        : "توازن الطاقة"}
                     </p>
 
                     <p
@@ -182,14 +189,17 @@ export function RationAnalysis(props: any) {
                         -5
                           ? "text-red-600"
                           : analysisResult.energyBalance >
-                              10
+                                10 &&
+                              (analysisResult.maxMobilisationUfl ?? 0) ===
+                                0
                             ? "text-orange-600"
                             : "text-green-600"
                       }`}
                     >
-                      {analysisResult.energyBalance.toFixed(
-                        1
-                      )}
+                      {((analysisResult.maxMobilisationUfl ?? 0) > 0
+                        ? (analysisResult.energyBalanceVsGrossPercent ?? 0)
+                        : analysisResult.energyBalance
+                      ).toFixed(1)}
                       %
                     </p>
                   </div>

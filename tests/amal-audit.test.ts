@@ -102,18 +102,30 @@ test("المحسّن يملأ السعة نحو الإجمالي والتعبئ�
   const ration = optimizeRation([amal], library)
   const validation = validateRation([amal], ration, library)
 
-  // لا تجويع: مادة جافة وطاقة أعلى بكثير من 16.0/15.4 قبلًا
-  assert.ok(validation.totalDM > 20, `DM ${validation.totalDM}`)
-  assert.ok(validation.totalUFL > 20, `UFL ${validation.totalUFL}`)
+  // لا تجويع ولا إفراط تفاؤل: بعد عامل IL لبداية الإدرار
+  // تستقر المادة الجافة قرب 19.6كغ (واقع الحظيرة عند
+  // DIM21، لا 21.59 قبل العامل ولا 16.0 قبل إصلاح التعبئة)
+  assert.ok(
+    validation.totalDM > 19 && validation.totalDM < 20.5,
+    `DM ${validation.totalDM}`
+  )
+  assert.ok(validation.totalUFL > 19, `UFL ${validation.totalUFL}`)
   assert.ok(
     Math.abs(validation.grossEnergyNeed - 23.62) < 0.1,
     `gross ${validation.grossEnergyNeed}`
   )
   assert.equal(validation.maxMobilisationUfl, 5.5)
-  // عجز متبقٍّ دون عتبة التنبيه 3.5
+  // عجز متبقٍّ واقعي ~3.7 بعد عامل IL: فوق عتبة التنبيه
+  // 3.5 فيشتغل التنبيه كما يجب ميدانيًا، ودون أقصى تعبئة
   assert.ok(
-    validation.residualMobilisationUflPerHead < 3.5,
+    validation.residualMobilisationUflPerHead > 3.5 &&
+      validation.residualMobilisationUflPerHead < 5.5,
     `residual ${validation.residualMobilisationUflPerHead}`
+  )
+  assert.ok(
+    validation.warnings.some((w) =>
+      w.includes("عجز طاقة متبقٍّ كبير")
+    )
   )
   // صويا لم تعد محشورة: PDI/UFL عادت طبيعية
   assert.ok(

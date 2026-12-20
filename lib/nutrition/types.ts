@@ -105,6 +105,11 @@ export interface RationValidationResult {
   // (gross)، أقصاها المسموح، والعجز المتبقي الفعلي بعد
   // العليقة لكل رأس — التعبئة عجز متبقٍّ لا خصم مسبق
   grossEnergyNeed: number
+  // توازن الطاقة مقابل الإجمالي قبل التعبئة % — هو الرقم
+  // المعروض عند وجود تعبئة تقديرية (Amal: ‏−7.8% من
+  // الإجمالي لا +20% مقابل الصافي المربكة للمربي)؛ بلا
+  // تعبئة يساوي energyBalance
+  energyBalanceVsGrossPercent: number
   maxMobilisationUfl: number
   residualMobilisationUflPerHead: number
   warnings: string[]

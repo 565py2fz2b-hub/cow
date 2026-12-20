@@ -3,7 +3,7 @@ import type { Cow, FeedIngredient, RationComponent } from "@/types"
 import { INRA_STANDARDS } from "@/data/nutrition"
 
 import { getSafeNonNegativeNumber, getSafeNumber, clampNumber } from "./numeric"
-import { isCloseUpAnimal } from "./animal-classification"
+import { isCloseUpAnimal, isDryCowAnimal, isHeiferAnimal, getEffectiveDaysPregnant } from "./animal-classification"
 import { getAggregateNeeds } from "./aggregate-needs"
 import { calculateWaterNeeds, getEstimatedMobilisation } from "./cow-needs"
 import { analyzeGroupAllotment } from "./group-allotment"
@@ -566,6 +566,12 @@ export function validateRation(
     maxMobilisationUfl > 0 && safeTargetCows.length > 0
       ? Math.max(0, grossEnergyNeed - totalUFL) /
         safeTargetCows.length
+      : 0
+  // توازن مقابل الإجمالي قبل التعبئة: رقم العرض عند وجود
+  // تعبئة (عجز متبقٍّ كنسبة من الإجمالي)، لا مقابل الصافي
+  const energyBalanceVsGrossPercent =
+    grossEnergyNeed > 0
+      ? ((totalUFL - grossEnergyNeed) / grossEnergyNeed) * 100
       : 0
   if (
     residualMobilisationUflPerHead >
@@ -1333,6 +1339,26 @@ export function validateRation(
     )
   }
 
+  // تنبيه قرب الولادة ≤3 أيام (حمل ≥277 يومًا) للجافة/
+  // العجلة الحامل: مراقبة ولادة ولبأ وكالسيوم — تحذير
+  // إداري لا يغيّر حكم التوازن
+  for (const cow of safeTargetCows) {
+    const daysPregnant = getEffectiveDaysPregnant(cow)
+    if (
+      (isDryCowAnimal(cow) || isHeiferAnimal(cow)) &&
+      daysPregnant !== undefined &&
+      daysPregnant >= 277
+    ) {
+      const label = cow.name || cow.earTag || "حيوان"
+      warnings.push(
+        `🟡 قرب الولادة (${label}): حمل ${Math.round(daysPregnant)} يومًا — الولادة متوقعة خلال ≤3 أيام: راقب علامات الولادة، جهّز اللبأ، وراجع كالسيوم عليقة التحضير وخطر حمى الحليب`
+      )
+      recommendations.push(
+        "انقلها لحظيرة الولادة وراقبها كل بضع ساعات مع تجهيز لبأ عالي الجودة للعجل"
+      )
+    }
+  }
+
   // ========================================
   // حالة التوازن النهائية
   // ========================================
@@ -1417,7 +1443,7 @@ export function validateRation(
   }
   if (!energyIsBalanced && totalDM > 0) {
     balanceReasons.push(
-      `طاقة ${totalUFL.toFixed(2)} UFL مقابل صافي ${energyNeeds.total.toFixed(2)} وإجمالي قبل التعبئة ${grossEnergyNeed.toFixed(2)} (توازن ${energyBalance.toFixed(1)}%، المطلوب ≥−5% ودون الإجمالي+10%)`
+      `طاقة ${totalUFL.toFixed(2)} UFL مقابل صافي ${energyNeeds.total.toFixed(2)} وإجمالي قبل التعبئة ${grossEnergyNeed.toFixed(2)} (توازن مقابل الإجمالي ${energyBalanceVsGrossPercent.toFixed(1)}%، المطلوب ≥−5% مقابل الصافي ودون الإجمالي+10%)`
     )
   }
   if (!proteinIsBalanced && totalDM > 0) {
@@ -1617,6 +1643,7 @@ export function validateRation(
     isBalanced,
     balanceReasons,
     grossEnergyNeed,
+    energyBalanceVsGrossPercent,
     maxMobilisationUfl,
     residualMobilisationUflPerHead,
 
