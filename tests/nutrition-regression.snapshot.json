@@ -49,7 +49,8 @@
           "phosphorus": 76.9,
           "magnesium": 31.2
         },
-        "intakeCapacity": 21.803046025743
+        "intakeCapacity": 21.803046025743,
+        "intakeCapacityUEL": 17.276092091773
       }
     },
     "dry": {
@@ -100,7 +101,8 @@
           "phosphorus": 30.6,
           "magnesium": 20
         },
-        "intakeCapacity": 13.6
+        "intakeCapacity": 13.6,
+        "intakeCapacityUEL": 14.742991281658
       }
     },
     "growingHeifer": {
@@ -151,7 +153,8 @@
           "phosphorus": 20.4,
           "magnesium": 6.8
         },
-        "intakeCapacity": 7.14
+        "intakeCapacity": 7.14,
+        "intakeCapacityUEL": 7.48
       }
     },
     "closeUpHeifer": {
@@ -202,7 +205,8 @@
           "phosphorus": 39.2,
           "magnesium": 10.4
         },
-        "intakeCapacity": 10.92
+        "intakeCapacity": 10.92,
+        "intakeCapacityUEL": 11.44
       }
     }
   },
@@ -229,7 +233,8 @@
           "phosphorus": 146.8,
           "magnesium": 60.8
         },
-        "intakeCapacity": 42.137622037196
+        "intakeCapacity": 42.137622037196,
+        "intakeCapacityUEL": 33.988833354466
       },
       "analysis": {
         "shouldWarn": false,
@@ -283,7 +288,8 @@
           "phosphorus": 79,
           "magnesium": 40
         },
-        "intakeCapacity": 25.86240069053
+        "intakeCapacity": 25.86240069053,
+        "intakeCapacityUEL": 27.037110616285
       },
       "analysis": {
         "shouldWarn": false,
@@ -346,8 +352,8 @@
         "phosphorus": 76.9,
         "magnesium": 31.2
       },
-      "intakeCapacity": 21.803046025743,
-      "intakeCapacityUEL": 21.803046025743,
+      "intakeCapacity": 17.276092091773,
+      "intakeCapacityUEL": 17.276092091773,
       "dietFillValue": 1,
       "energyBalance": -100,
       "proteinBalance": -100,
@@ -361,7 +367,7 @@
         "protein": 0,
         "calcium": 0,
         "phosphorus": 0,
-        "intakeCapacity": 21.803046025743,
+        "intakeCapacity": 17.276092091773,
         "rationCost": 0
       },
       "allotmentAnalysis": {
@@ -428,8 +434,8 @@
         "phosphorus": 76.9,
         "magnesium": 31.2
       },
-      "intakeCapacity": 21.978638646537,
-      "intakeCapacityUEL": 21.803046025743,
+      "intakeCapacity": 17.415226517481,
+      "intakeCapacityUEL": 17.276092091773,
       "dietFillValue": 0.992010759919,
       "energyBalance": -22.583887341658,
       "proteinBalance": -25.978798623524,
@@ -443,7 +449,7 @@
         "protein": 1293.75,
         "calcium": 63.1,
         "phosphorus": 48.45,
-        "intakeCapacity": 21.978638646537,
+        "intakeCapacity": 17.415226517481,
         "rationCost": 4.263
       },
       "allotmentAnalysis": {
@@ -467,7 +473,6 @@
       "rationCost": 4.263,
       "isBalanced": false,
       "warnings": [
-        "⚠️ سعة استهلاك غير مستغلة: 7.1 كغ MS تقريبًا",
         "⚠️ نقص في الطاقة 22.6% (13.8 مقابل 17.8 UFL)",
         "⚠️ نقص في البروتين 26.0% (1294 مقابل 1748 g PDI)",
         "⚠️ نقص في الكالسيوم (63.1 مقابل 153.4 g)",
@@ -475,7 +480,6 @@
         "⚠️ نسبة Ca:P غير متوازنة (1.30 مقابل المثلى 2)"
       ],
       "recommendations": [
-        "راجع كميات العليقة لاستغلال سعة الاستهلاك دون تجاوز الاحتياجات",
         "زد مصادر الطاقة تدريجيًا مع الحفاظ على مستوى الألياف",
         "أضف مصدرًا بروتينيًا مناسبًا حسب مقدار العجز",
         "اختر مكملًا معدنيًا يوفر الكالسيوم حسب مقدار العجز",
@@ -486,15 +490,15 @@
     "optimized": [
       {
         "ingredientId": "forage-hay",
-        "quantity": 13.081
+        "quantity": 11.616
       },
       {
         "ingredientId": "concentrate-grain",
-        "quantity": 6.371
+        "quantity": 5.657
       },
       {
         "ingredientId": "mineral-mix",
-        "quantity": 0.15
+        "quantity": 0.133
       }
     ],
     "aiOptimized": [
@@ -528,19 +532,19 @@
     },
     "minerals": {
       "maintenance": {
-        "calcium": 0.275825538915,
-        "phosphorus": 0.165495323349,
-        "magnesium": 0.02
+        "calcium": 4.62,
+        "phosphorus": 7.466666666667,
+        "magnesium": 5.74
       },
       "growth": {
-        "calcium": 0.024,
-        "phosphorus": 0.0144,
-        "magnesium": 0.0016
+        "calcium": 7.148732924893,
+        "phosphorus": 8.002490389233,
+        "magnesium": 1.198328611971
       },
       "total": {
-        "calcium": 0.299825538915,
-        "phosphorus": 0.179895323349,
-        "magnesium": 0.0216
+        "calcium": 11.768732924893,
+        "phosphorus": 15.469157055899,
+        "magnesium": 6.938328611971
       }
     },
     "intakeCapacity": 5.25,
@@ -582,20 +586,20 @@
       "maintenance": {
         "energy": 3.861557544804,
         "protein": 159.978812570431,
-        "calcium": 0.275825538915,
-        "phosphorus": 0.165495323349
+        "calcium": 4.62,
+        "phosphorus": 7.466666666667
       },
       "growth": {
         "energy": 3.68,
         "protein": 216,
-        "calcium": 0.024,
-        "phosphorus": 0.0144
+        "calcium": 7.148732924893,
+        "phosphorus": 8.002490389233
       },
       "totals": {
         "energy": 7.541557544804,
         "protein": 375.978812570431,
-        "calcium": 0.299825538915,
-        "phosphorus": 0.179895323349,
+        "calcium": 11.768732924893,
+        "phosphorus": 15.469157055899,
         "estimatedDMI": 5.25
       },
       "alerts": [],

@@ -1,9 +1,8 @@
 import type { Calf } from "@/types"
 
-import { CALF_STANDARDS, DEFAULT_CALF_SETTINGS } from "@/data/nutrition"
+import { CALF_MINERAL_MODEL, CALF_STANDARDS, DEFAULT_CALF_SETTINGS } from "@/data/nutrition"
 
 import { getSafeNonNegativeNumber } from "./numeric"
-import { calculateCalfAgeInDays, parseLocalDate } from "./dates"
 
 function getCalfStandard(calf: Calf): (typeof CALF_STANDARDS)[keyof typeof CALF_STANDARDS] {
   // معيار غير معروف من بيانات قديمة/تالفة لا يجب أن يُسقط الحساب
@@ -225,7 +224,14 @@ export function calculateCalfProteinNeeds(
 }
 
 // ==========================================
-// احتياجات معادن العجل
+// احتياجات معادن العجل — نموذج عاملي مصحح
+// الاحتياج الغذائي (g/day) =
+//   (احتياج ممتص للصيانة + احتياج ممتص للنمو) / معامل الامتصاص AC
+// النموذج موحّد لمفتاحي INRA2018/NRC2001 (انظر CALF_MINERAL_MODEL
+// في data/nutrition/calf-standards.ts للمصادر: NRC 2001، NASEM 2021،
+// AFRC 1991، J Dairy Sci 2019). لا حالة سرسوب خاصة، فلا انقطاع
+// بين عمر 3 و4 أيام. maintenance/growth المرجعان هنا على الأساس
+// الغذائي نفسه (بعد القسمة على AC) حتى يبقى مجموعهما = total.
 // ==========================================
 
 export function calculateCalfMineralNeeds(
@@ -249,9 +255,6 @@ export function calculateCalfMineralNeeds(
     magnesium: number
   }
 } {
-  const standard =
-    getCalfStandard(calf)
-
   const currentWeight =
     getSafeNonNegativeNumber(
       calf.currentWeight
@@ -267,116 +270,111 @@ export function calculateCalfMineralNeeds(
       calf.targetDailyGain
     )
 
-  const metabolicWeight =
-    currentWeight > 0
-      ? Math.pow(
+  // DMI (kg DM/day) من عامل المادة الجافة الحالي حسب المفتاح المختار
+  const dryMatterIntake =
+    calculateCalfIntakeCapacity(calf)
+
+  const model = CALF_MINERAL_MODEL
+
+  const emptyBodyWeight =
+    model.EMPTY_BODY_WEIGHT_FACTOR *
+    currentWeight
+
+  const emptyBodyGain =
+    model.EMPTY_BODY_GAIN_FACTOR *
+    targetDailyGain
+
+  // --- الكالسيوم ---
+  // صيانة ممتصة 0.0154×BW؛ نمو ممتص 14.402×EBW^-0.139×EBG؛ AC=0.70
+  const calciumMaintenance =
+    (model.CALCIUM
+      .MAINTENANCE_ABSORBED_PER_KG_BW *
+      currentWeight) /
+    model.CALCIUM.ABSORPTION_COEFFICIENT
+
+  const calciumGrowth =
+    (model.CALCIUM.GROWTH_COEFFICIENT *
+      Math.pow(
+        emptyBodyWeight,
+        model.CALCIUM.GROWTH_EBW_EXPONENT
+      ) *
+      emptyBodyGain) /
+    model.CALCIUM.ABSORPTION_COEFFICIENT
+
+  // --- الفوسفور ---
+  // صيانة ممتصة 1.0×DMI + 0.0006×BW؛
+  // نمو ممتص (1.2 + 4.635×MW^0.22×BW^-0.22)×ADG ‏(MW=680)؛ AC=0.72
+  const phosphorusMaintenance =
+    (model.PHOSPHORUS
+      .MAINTENANCE_ABSORBED_PER_KG_DMI *
+      dryMatterIntake +
+      model.PHOSPHORUS
+        .MAINTENANCE_ABSORBED_PER_KG_BW *
+        currentWeight) /
+    model.PHOSPHORUS.ABSORPTION_COEFFICIENT
+
+  const phosphorusGrowth =
+    ((model.PHOSPHORUS.GROWTH_BASE +
+      model.PHOSPHORUS.GROWTH_COEFFICIENT *
+        Math.pow(
+          model.PHOSPHORUS.MATURE_WEIGHT_KG,
+          model.PHOSPHORUS
+            .GROWTH_WEIGHT_EXPONENT
+        ) *
+        Math.pow(
           currentWeight,
-          0.75
-        )
-      : 0
+          -model.PHOSPHORUS
+            .GROWTH_WEIGHT_EXPONENT
+        )) *
+      targetDailyGain) /
+    model.PHOSPHORUS.ABSORPTION_COEFFICIENT
 
-  const ageInDays =
-    calculateCalfAgeInDays(
-      calf.birthDate
-    )
+  // --- المغنيسيوم ---
+  // صيانة ممتصة 0.0007×BW + 0.3×DMI؛
+  // نمو ممتص 0.603×EBW^-0.036×EBG؛ AC=0.30
+  const magnesiumMaintenance =
+    (model.MAGNESIUM
+      .MAINTENANCE_ABSORBED_PER_KG_BW *
+      currentWeight +
+      model.MAGNESIUM
+        .MAINTENANCE_ABSORBED_PER_KG_DMI *
+        dryMatterIntake) /
+    model.MAGNESIUM.ABSORPTION_COEFFICIENT
 
-  const isColostrumPeriod =
-    currentWeight > 0 &&
-    parseLocalDate(calf.birthDate) !== null &&
-    ageInDays <= 3
-
-  const maintenanceCalcium =
-    isColostrumPeriod
-      ? getSafeNonNegativeNumber(
-          standard.MINERALS
-            .CALCIUM
-            .COLOSTRUM_DAYS
-        )
-      : getSafeNonNegativeNumber(
-          standard.MINERALS
-            .CALCIUM
-            .MAINTENANCE
-        ) *
-        metabolicWeight
-
-  const growthCalcium =
-    isColostrumPeriod
-      ? 0
-      : getSafeNonNegativeNumber(
-          standard.MINERALS
-            .CALCIUM
-            .GROWTH
-        ) *
-        targetDailyGain
-
-  const maintenancePhosphorus =
-    getSafeNonNegativeNumber(
-      standard.MINERALS
-        .PHOSPHORUS
-        .MAINTENANCE
-    ) *
-    metabolicWeight
-
-  const growthPhosphorus =
-    getSafeNonNegativeNumber(
-      standard.MINERALS
-        .PHOSPHORUS
-        .GROWTH
-    ) *
-    targetDailyGain
-
-  const maintenanceMagnesium =
-    currentWeight > 0
-      ? getSafeNonNegativeNumber(
-          standard.MINERALS
-            .MAGNESIUM
-            .BASE
-        )
-      : 0
-
-  const growthMagnesium =
-    getSafeNonNegativeNumber(
-      standard.MINERALS
-        .MAGNESIUM
-        .GROWTH
-    ) *
-    targetDailyGain
+  const magnesiumGrowth =
+    (model.MAGNESIUM.GROWTH_COEFFICIENT *
+      Math.pow(
+        emptyBodyWeight,
+        model.MAGNESIUM.GROWTH_EBW_EXPONENT
+      ) *
+      emptyBodyGain) /
+    model.MAGNESIUM.ABSORPTION_COEFFICIENT
 
   return {
     maintenance: {
-      calcium:
-        maintenanceCalcium,
-
-      phosphorus:
-        maintenancePhosphorus,
-
-      magnesium:
-        maintenanceMagnesium,
+      calcium: calciumMaintenance,
+      phosphorus: phosphorusMaintenance,
+      magnesium: magnesiumMaintenance,
     },
 
     growth: {
-      calcium:
-        growthCalcium,
-
-      phosphorus:
-        growthPhosphorus,
-
-      magnesium:
-        growthMagnesium,
+      calcium: calciumGrowth,
+      phosphorus: phosphorusGrowth,
+      magnesium: magnesiumGrowth,
     },
 
     total: {
       calcium:
-        maintenanceCalcium +
-        growthCalcium,
+        calciumMaintenance +
+        calciumGrowth,
 
       phosphorus:
-        maintenancePhosphorus +
-        growthPhosphorus,
+        phosphorusMaintenance +
+        phosphorusGrowth,
 
       magnesium:
-        maintenanceMagnesium +
-        growthMagnesium,
+        magnesiumMaintenance +
+        magnesiumGrowth,
     },
   }
 }

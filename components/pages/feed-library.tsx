@@ -457,11 +457,11 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                   <div className="flex justify-between items-center text-sm pt-2 border-t">
                     <div>
                       <p className="text-gray-600">السعر / Prix</p>
-                      <p className="font-bold text-green-600">{feed.price.toFixed(2)} €/kg</p>
+                      <p className="font-bold text-green-600">{feed.price.toFixed(2)} €/kg MS</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-gray-600">المتوفر</p>
-                      <p className="font-medium">{feed.availability} kg</p>
+                      <p className="text-gray-600">المتوفر / Disponible</p>
+                      <p className="font-medium">{feed.availability} kg MS/jour</p>
                     </div>
                   </div>
 
@@ -858,7 +858,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-medium block mb-1">المتوفر (kg)</label>
+                  <label className="text-sm font-medium block mb-1">المتوفر (kg MS/jour — مادة جافة/يوم)</label>
                   <Input
                     type="number"
                     value={formData.availability}

@@ -51,7 +51,7 @@ export interface FeedIngredient {
   type: "forage" | "concentrate" | "mineral" | "supplement"
   
   // Composition nutritionnelle (base sèche - INRA)
-  dryMatter: number // % Matière Sèche
+  dryMatter: number // % Matière Sèche — الكمية كما تُقدَّم (kg brut) = kg MS ÷ (dryMatter/100)
   crudeProtein: number // % MAT (Matières Azotées Totales)
   digestibleProtein: number // g PDI/kg MS (Protéines Digestibles Intestinales)
   
@@ -81,9 +81,12 @@ export interface FeedIngredient {
   // مرجعي: دريس ≈0.44، سيلاج عشب ≈0.53، سيلاج ذرة ≈0.70
   substitutionRate?: number
   
-  // Économie
-  price: number // Prix par kg MS
-  availability: number // kg disponibles
+  // Économie — الأساس كله مادة جافة (MS/DM):
+  // price: € لكل kg MS، availability: kg MS متاح كحدّ يومي للعليقة،
+  // وكمية المكوّن quantity: kg MS/day. للتحويل إلى كما يُقدَّم:
+  // kg brut = kg MS ÷ (dryMatter/100).
+  price: number // €/kg MS
+  availability: number // kg MS متاح (حد يومي للعليقة)
   
   // Métadonnées
   source?: string // Source INRA ou autre
@@ -95,7 +98,7 @@ export interface FeedIngredient {
 
 export interface RationComponent {
   ingredientId: string
-  quantity: number // kg MS par jour
+  quantity: number // kg MS/day — كما تُقدَّم = quantity ÷ (dryMatter/100)
 }
 
 export interface Ration {
