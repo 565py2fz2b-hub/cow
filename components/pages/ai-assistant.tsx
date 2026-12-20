@@ -880,10 +880,12 @@ export function AIAssistant({
                 const {
                   displayText,
                   proposal,
+                  parseError,
                 } = isUser
                   ? {
                       displayText: text,
                       proposal: null,
+                      parseError: null,
                     }
                   : extractRationAction(
                       text
@@ -932,6 +934,12 @@ export function AIAssistant({
                           </div>
 
                           {displayText}
+                        </div>
+                      )}
+
+                      {parseError && (
+                        <div className="rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                          ⚠️ {parseError}
                         </div>
                       )}
 

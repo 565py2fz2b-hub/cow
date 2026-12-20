@@ -4,7 +4,7 @@ import { getSafeNumber, getSafeNonNegativeNumber } from "./numeric"
 import { isHeiferAnimal, isDryCowAnimal, isLactatingCowAnimal, isCloseUpAnimal } from "./animal-classification"
 import { getAggregateNeeds } from "./aggregate-needs"
 import { analyzeGroupAllotment } from "./group-allotment"
-import { calculateRationCost } from "./ration-totals"
+import { calculateRationCost, dedupeFeeds } from "./ration-totals"
 import { validateRation } from "./ration-validation"
 
 // ==========================================
@@ -18,13 +18,14 @@ export function optimizeRation(
 ): RationComponent[] {
   const safeTargetCows =
     Array.isArray(targetCows)
-      ? targetCows
+      ? targetCows.filter(Boolean)
       : []
 
-  const safeFeedLibrary =
+  const safeFeedLibrary = dedupeFeeds(
     Array.isArray(feedLibrary)
-      ? feedLibrary
+      ? feedLibrary.filter(Boolean)
       : []
+  )
 
   if (
     safeTargetCows.length === 0 ||
@@ -465,12 +466,8 @@ export function optimizeRation(
       availableFeeds
         .filter(
           (feed) =>
-            (
-              feed.type ===
-                "concentrate" ||
-              feed.type ===
-                "supplement"
-            ) &&
+            feed.type ===
+              "concentrate" &&
             getSafeNonNegativeNumber(
               feed.digestibleProtein
             ) > 0
@@ -560,12 +557,8 @@ export function optimizeRation(
       availableFeeds
         .filter(
           (feed) =>
-            (
-              feed.type ===
-                "concentrate" ||
-              feed.type ===
-                "supplement"
-            ) &&
+            feed.type ===
+              "concentrate" &&
             getSafeNonNegativeNumber(
               feed.ufl
             ) > 0
@@ -893,24 +886,25 @@ export function optimizeRation(
   // ========================================
 
   return optimized
+    .map(
+      (component) => ({
+        ...component,
+
+        // تقريب للأسفل حتى لا يتجاوز التقريب حد التكلفة أو التوفر
+        quantity:
+          Math.floor(
+            component.quantity *
+              1000
+          ) /
+          1000,
+      })
+    )
     .filter(
       (component) =>
         Number.isFinite(
           component.quantity
         ) &&
         component.quantity > 0
-    )
-    .map(
-      (component) => ({
-        ...component,
-
-        quantity:
-          Math.round(
-            component.quantity *
-              1000
-          ) /
-          1000,
-      })
     )
 }
 

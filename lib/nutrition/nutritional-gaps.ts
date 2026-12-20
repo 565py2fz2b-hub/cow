@@ -1,6 +1,7 @@
 import type { Cow, FeedIngredient, RationComponent } from "@/types"
 
 import { calculatePreciseNeeds } from "./production"
+import { getSafeNonNegativeNumber } from "./numeric"
 
 // ==========================================
 // تحليل الفجوات الغذائية
@@ -22,17 +23,26 @@ export function analyzeNutritionalGaps(
   let providedMagnesium = 0
   let totalDM = 0
   
-  components.forEach(comp => {
-    const ingredient = feedLibrary.find(f => f.id === comp.ingredientId)
+  const safeComponents = Array.isArray(components) ? components.filter(Boolean) : []
+  const safeFeedLibrary = Array.isArray(feedLibrary) ? feedLibrary.filter(Boolean) : []
+
+  safeComponents.forEach(comp => {
+    const ingredient = safeFeedLibrary.find(f => f.id === comp.ingredientId)
     if (!ingredient) return
-    
-    providedEnergy += ingredient.ufl * comp.quantity
-    providedProtein += ingredient.digestibleProtein * comp.quantity
-    providedCalcium += ingredient.calcium * comp.quantity
-    providedPhosphorus += ingredient.phosphorus * comp.quantity
-    providedMagnesium += ingredient.magnesium * comp.quantity
-    totalDM += comp.quantity
+
+    // كمية/قيم سالبة أو NaN/Infinity لا يجب أن تلوّث المجاميع أو النسب
+    const quantity = getSafeNonNegativeNumber(comp.quantity)
+    providedEnergy += getSafeNonNegativeNumber(ingredient.ufl) * quantity
+    providedProtein += getSafeNonNegativeNumber(ingredient.digestibleProtein) * quantity
+    providedCalcium += getSafeNonNegativeNumber(ingredient.calcium) * quantity
+    providedPhosphorus += getSafeNonNegativeNumber(ingredient.phosphorus) * quantity
+    providedMagnesium += getSafeNonNegativeNumber(ingredient.magnesium) * quantity
+    totalDM += quantity
   })
+
+  // نسبة مئوية آمنة عند احتياج صفري (قسمة على صفر)
+  const percentGap = (needed: number, provided: number) =>
+    needed > 0 ? ((needed - provided) / needed) * 100 : 0
   
   // حساب الفجوات
   const gaps = {
@@ -40,37 +50,37 @@ export function analyzeNutritionalGaps(
       needed: needs.energy.total,
       provided: providedEnergy,
       gap: needs.energy.total - providedEnergy,
-      percentGap: ((needs.energy.total - providedEnergy) / needs.energy.total) * 100,
+      percentGap: percentGap(needs.energy.total, providedEnergy),
     },
     protein: {
       needed: needs.protein.total,
       provided: providedProtein,
       gap: needs.protein.total - providedProtein,
-      percentGap: ((needs.protein.total - providedProtein) / needs.protein.total) * 100,
+      percentGap: percentGap(needs.protein.total, providedProtein),
     },
     calcium: {
       needed: needs.minerals.calcium,
       provided: providedCalcium,
       gap: needs.minerals.calcium - providedCalcium,
-      percentGap: ((needs.minerals.calcium - providedCalcium) / needs.minerals.calcium) * 100,
+      percentGap: percentGap(needs.minerals.calcium, providedCalcium),
     },
     phosphorus: {
       needed: needs.minerals.phosphorus,
       provided: providedPhosphorus,
       gap: needs.minerals.phosphorus - providedPhosphorus,
-      percentGap: ((needs.minerals.phosphorus - providedPhosphorus) / needs.minerals.phosphorus) * 100,
+      percentGap: percentGap(needs.minerals.phosphorus, providedPhosphorus),
     },
     magnesium: {
       needed: needs.minerals.magnesium,
       provided: providedMagnesium,
       gap: needs.minerals.magnesium - providedMagnesium,
-      percentGap: ((needs.minerals.magnesium - providedMagnesium) / needs.minerals.magnesium) * 100,
+      percentGap: percentGap(needs.minerals.magnesium, providedMagnesium),
     },
     dryMatter: {
       capacity: needs.intakeCapacity,
       provided: totalDM,
       gap: needs.intakeCapacity - totalDM,
-      percentUsed: (totalDM / needs.intakeCapacity) * 100,
+      percentUsed: needs.intakeCapacity > 0 ? (totalDM / needs.intakeCapacity) * 100 : 0,
     },
   }
   

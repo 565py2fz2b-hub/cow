@@ -34,7 +34,7 @@ export interface ExtractedRationMessage {
 
 const RATION_ACTION_OPEN_TAG = "<RATION_ACTION>"
 const RATION_ACTION_REGEX =
-  /<RATION_ACTION>([\s\S]*?)<\/RATION_ACTION>/
+  /<RATION_ACTION>([\s\S]*?)<\/RATION_ACTION>/g
 
 function isRecord(
   value: unknown
@@ -70,15 +70,17 @@ function toStringArray(
 
 function normalizeComponents(
   value: unknown
-): RationActionComponent[] {
+): { components: RationActionComponent[]; dropped: number } {
   if (!Array.isArray(value)) {
-    return []
+    return { components: [], dropped: 0 }
   }
 
   const result: RationActionComponent[] = []
+  let dropped = 0
 
-  for (const item of value) {
+  for (const item of value.slice(0, 100)) {
     if (!isRecord(item)) {
+      dropped += 1
       continue
     }
 
@@ -92,8 +94,10 @@ function normalizeComponents(
       !ingredientId ||
       typeof quantity !== "number" ||
       !Number.isFinite(quantity) ||
-      quantity <= 0
+      quantity <= 0 ||
+      quantity > 200
     ) {
+      dropped += 1
       continue
     }
 
@@ -103,7 +107,7 @@ function normalizeComponents(
     })
   }
 
-  return result
+  return { components: result, dropped }
 }
 
 function normalizeRationAction(
@@ -119,11 +123,14 @@ function normalizeRationAction(
     "delete_ration",
   ]
 
-  const action = validActions.includes(
-    value.action as RationActionType
-  )
-    ? (value.action as RationActionType)
-    : "create_ration"
+  if (
+    !validActions.includes(
+      value.action as RationActionType
+    )
+  ) {
+    return null
+  }
+  const action = value.action as RationActionType
 
   const name = toCleanString(value.name)
   const targetGroup = toCleanString(
@@ -132,21 +139,29 @@ function normalizeRationAction(
   const rationId =
     toCleanString(value.rationId) || undefined
 
-  const components = normalizeComponents(
+  const { components, dropped } = normalizeComponents(
     value.components
   )
 
   const warnings = toStringArray(
     value.warnings
   )
+  if (dropped > 0) {
+    warnings.push(
+      `تم تجاهل ${dropped} مكون غير صالح من الاقتراح؛ راجع العليقة قبل الحفظ.`
+    )
+  }
 
   const recommendations = toStringArray(
     value.recommendations
   )
 
-  // اقتراح الحذف لا يحتاج مكونات، لكنه يحتاج وسيلة لتحديد العليقة المستهدفة
-  if (action === "delete_ration") {
-    if (!rationId && !name && !targetGroup) {
+  // التعديل والحذف يحتاجان معرف العليقة الحقيقي، لا تخمينًا بالاسم
+  if (action === "delete_ration" || action === "update_ration") {
+    if (!rationId) {
+      return null
+    }
+    if (action === "update_ration" && (!name || !targetGroup)) {
       return null
     }
   } else {
@@ -162,6 +177,7 @@ function normalizeRationAction(
   // (هذا لا يحفظ أي شيء بحد ذاته - فقط يتحكم بتفعيل زر "مراجعة وحفظ")
   const canSave =
     declaredCanSave &&
+    dropped === 0 &&
     (action === "delete_ration" ||
       components.length > 0)
 
@@ -193,13 +209,13 @@ export function extractRationAction(
     }
   }
 
+  const matches = Array.from(rawText.matchAll(RATION_ACTION_REGEX))
   const displayText = rawText
     .replace(RATION_ACTION_REGEX, "")
+    .replace(/<RATION_ACTION>[\s\S]*$/, "")
     .trim()
 
-  const match = rawText.match(
-    RATION_ACTION_REGEX
-  )
+  const match = matches[0]
 
   if (!match || !match[1]) {
     return {
@@ -211,9 +227,11 @@ export function extractRationAction(
   }
 
   try {
-    const parsed: unknown = JSON.parse(
-      match[1].trim()
-    )
+    const jsonText = match[1]
+      .trim()
+      .replace(/^```(?:json)?\s*/i, "")
+      .replace(/\s*```$/, "")
+    const parsed: unknown = JSON.parse(jsonText)
 
     const proposal = normalizeRationAction(
       parsed

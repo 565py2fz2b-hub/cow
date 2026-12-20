@@ -2,6 +2,18 @@ import type { FeedIngredient, RationComponent } from "@/types"
 
 import { getSafeNumber, getSafeNonNegativeNumber } from "./numeric"
 
+/** أول ظهور لكل معرف علف يفوز، حتى لا يُحتسب التوفر مرتين */
+export function dedupeFeeds(
+  feedLibrary: FeedIngredient[]
+): FeedIngredient[] {
+  const seen = new Set<string>()
+  return feedLibrary.filter((feed) => {
+    if (!feed || seen.has(feed.id)) return false
+    seen.add(feed.id)
+    return true
+  })
+}
+
 // ==========================================
 // قيمة إشغال العليقة
 // ==========================================

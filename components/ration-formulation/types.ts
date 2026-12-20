@@ -1,17 +1,19 @@
-import type { Cow, FeedIngredient, ProductionGroup, Ration, RationComponent } from "@/types"
+import type { Cow, FeedIngredient, ProductionGroup, Ration } from "@/types"
 
 export interface RationFormulationProps {
   rations: Ration[]
 
   setRations: (
-    rations: Ration[]
-  ) => void
+    value: Ration[] | ((previous: Ration[]) => Ration[])
+  ) => unknown
 
   feedLibrary: FeedIngredient[]
 
   setFeedLibrary: (
-    feedLibrary: FeedIngredient[]
-  ) => void
+    value:
+      | FeedIngredient[]
+      | ((previous: FeedIngredient[]) => FeedIngredient[])
+  ) => unknown
 
   cows: Cow[]
   groups?: ProductionGroup[]

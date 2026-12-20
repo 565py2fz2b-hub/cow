@@ -1,6 +1,6 @@
 "use client"
 
-import { useEffect, useMemo, useState } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
 import type { Cow, FeedIngredient, ProductionGroup, RationComponent } from "@/types"
 import type { AnalysisResult } from "@/components/ration-formulation/types"
 import type { Ration } from "@/types"
@@ -15,11 +15,17 @@ export interface RationFormulationHookInput {
   groups: ProductionGroup[]
   feedLibrary: FeedIngredient[]
   rations: Ration[]
-  setRations: (rations: Ration[]) => void
-  setFeedLibrary: (feedLibrary: FeedIngredient[]) => void
+  setRations: (
+    value: Ration[] | ((previous: Ration[]) => Ration[])
+  ) => unknown
+  setFeedLibrary: (
+    value:
+      | FeedIngredient[]
+      | ((previous: FeedIngredient[]) => FeedIngredient[])
+  ) => unknown
 }
 
-export function useRationFormulation({ cows, groups, feedLibrary, rations, setRations, setFeedLibrary }: RationFormulationHookInput) {
+export function useRationFormulation({ cows, groups, feedLibrary, setRations, setFeedLibrary }: RationFormulationHookInput) {
   const [selectionMode, setSelectionMode] = useState<"cow" | "group">("cow")
   const [selectedCow, setSelectedCow] = useState<Cow | null>(null)
   const [selectedGroup, setSelectedGroup] = useState<ProductionGroup | null>(null)
@@ -38,15 +44,24 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
   const [selectedTemplateId, setSelectedTemplateId] = useState<string>(formulaTemplates[0]?.id ?? "")
   const [templateTotalKg, setTemplateTotalKg] = useState<number>(formulaTemplates[0]?.totalKg ?? 1000)
 
+  // الهدف يُشتق من البيانات الحالية بالمعرّف، فتعديل بقرة أو حذفها
+  // ينعكس فورًا بدل استعمال لقطة قديمة وقت الاختيار.
+  const currentSelectedCow = selectedCow
+    ? cows.find((cow) => cow.id === selectedCow.id) ?? null
+    : null
+  const currentSelectedGroup = selectedGroup
+    ? groups.find((group) => group.id === selectedGroup.id) ?? null
+    : null
+
   const activeCows = useMemo(() => {
-    if (selectionMode === "group" && selectedGroup) {
-      return cows.filter((cow) => cow.groupId === selectedGroup.id)
+    if (selectionMode === "group" && currentSelectedGroup) {
+      return cows.filter((cow) => cow.groupId === currentSelectedGroup.id)
     }
-    if (selectionMode === "cow" && selectedCow) {
-      return [selectedCow]
+    if (selectionMode === "cow" && currentSelectedCow) {
+      return [currentSelectedCow]
     }
     return []
-  }, [selectionMode, selectedGroup, selectedCow, cows])
+  }, [selectionMode, currentSelectedGroup, currentSelectedCow, cows])
 
   const aggregateNeeds = useMemo(() => getAggregateNeeds(activeCows), [activeCows])
   const headCount = activeCows.length
@@ -58,15 +73,28 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
 
   useEffect(() => {
     if (!showAddIngredient) return
-    const quantities: Record<string, number> = {}
-    const units: Record<string, "kg" | "g"> = {}
-    feedLibrary.forEach((feed) => {
-      const isSmallDose = feed.type === "mineral" || feed.type === "supplement"
-      units[feed.id] = isSmallDose ? "g" : "kg"
-      quantities[feed.id] = isSmallDose ? 0.05 : 1
+    // تهيئة الأعلاف الجديدة فقط؛ لا نمسح كميات أدخلها المستخدم
+    // إذا تغيّرت المكتبة أثناء فتح نافذة الإضافة.
+    setIngredientQuantities((previous) => {
+      const quantities = { ...previous }
+      feedLibrary.forEach((feed) => {
+        if (quantities[feed.id] === undefined) {
+          const isSmallDose = feed.type === "mineral" || feed.type === "supplement"
+          quantities[feed.id] = isSmallDose ? 0.05 : 1
+        }
+      })
+      return quantities
     })
-    setIngredientQuantities(quantities)
-    setIngredientUnits(units)
+    setIngredientUnits((previous) => {
+      const units = { ...previous }
+      feedLibrary.forEach((feed) => {
+        if (units[feed.id] === undefined) {
+          const isSmallDose = feed.type === "mineral" || feed.type === "supplement"
+          units[feed.id] = isSmallDose ? "g" : "kg"
+        }
+      })
+      return units
+    })
   }, [showAddIngredient, feedLibrary])
 
   useEffect(() => {
@@ -79,6 +107,20 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
     if (!normalizedSearchQuery) return true
     return [feed.name, feed.nameAr, feed.nameFr].filter(Boolean).some((name) => name!.toLowerCase().includes(normalizedSearchQuery))
   })
+
+  const activeCowsRef = useRef("")
+  activeCowsRef.current = activeCows.map((cow) => cow.id).join(",")
+  const generationTokenRef = useRef(0)
+  const generationTimeoutRef = useRef<number | null>(null)
+
+  useEffect(() => {
+    return () => {
+      generationTokenRef.current += 1
+      if (generationTimeoutRef.current !== null) {
+        window.clearTimeout(generationTimeoutRef.current)
+      }
+    }
+  }, [])
 
   const handleAutoGenerate =
     () => {
@@ -120,8 +162,21 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
 
       setAnalyzing(true)
 
-      window.setTimeout(
+      const generationToken = ++generationTokenRef.current
+      const targetCowIds = activeCows.map((cow) => cow.id).join(",")
+      if (generationTimeoutRef.current !== null) {
+        window.clearTimeout(generationTimeoutRef.current)
+      }
+      generationTimeoutRef.current = window.setTimeout(
         () => {
+          // تجاهل نتيجة توليد لم يعد هدفه هو الهدف الحالي
+          if (
+            generationToken !== generationTokenRef.current ||
+            targetCowIds !== activeCowsRef.current
+          ) {
+            setAnalyzing(false)
+            return
+          }
           try {
             const optimized =
               optimizeRation(
@@ -386,9 +441,16 @@ export function useRationFormulation({ cows, groups, feedLibrary, rations, setRa
         return
       }
 
-      setFeedLibrary(
-        updatedFeedLibrary
+      const addedFeeds = updatedFeedLibrary.filter(
+        (feed) => !feedLibrary.some((existing) => existing.id === feed.id)
       )
+      setFeedLibrary((previous) => {
+        const existingIds = new Set(previous.map((feed) => feed.id))
+        return [
+          ...previous,
+          ...addedFeeds.filter((feed) => !existingIds.has(feed.id)),
+        ]
+      })
 
       setCurrentRation(
         newComponents
@@ -773,8 +835,8 @@ const handleRemoveIngredient =
           updatedAt: now,
         }
 
-      setRations([
-        ...rations,
+      setRations((previous) => [
+        ...previous,
         newRation,
       ])
 

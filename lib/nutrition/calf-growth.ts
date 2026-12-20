@@ -21,9 +21,13 @@ export function calculateCurrentADG(
           parseLocalDate(
             record.date
           )
+        const birthDate = parseLocalDate(calf.birthDate)
+        const today = getTodayAtMidnight()
 
         return (
           recordDate !== null &&
+          recordDate <= today &&
+          (birthDate === null || recordDate >= birthDate) &&
           Number.isFinite(
             record.weight
           ) &&
@@ -91,12 +95,13 @@ export function calculateCurrentADG(
     return 0
   }
 
-  const differenceInDays =
+  const differenceInDays = Math.round(
     (
       lastDate.getTime() -
       firstDate.getTime()
     ) /
-    DAYS_IN_MILLISECOND
+      DAYS_IN_MILLISECOND
+  )
 
   if (
     differenceInDays <= 0
@@ -322,11 +327,13 @@ export function analyzeCalfGrowth(
 
   const daysSinceLastRecord =
     lastRecordDate
-      ? (
-          getTodayAtMidnight().getTime() -
-          lastRecordDate.getTime()
-        ) /
-        DAYS_IN_MILLISECOND
+      ? Math.round(
+          (
+            getTodayAtMidnight().getTime() -
+            lastRecordDate.getTime()
+          ) /
+            DAYS_IN_MILLISECOND
+        )
       : Infinity
 
   if (

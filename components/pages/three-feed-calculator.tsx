@@ -163,8 +163,8 @@ export function ThreeFeedCalculator({
       <div className="rounded-lg border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800 flex gap-2">
         <Info className="h-4 w-4 shrink-0 mt-0.5" />
         <span>
-          هذي حاسبة مخصّصة لحالة "خشن واحد + مركّزين" بالضبط. لتكوين وجبة
-          كاملة بعدة أعلاف، استخدم صفحة "تكوين الوجبات" العادية.
+          هذي حاسبة مخصّصة لحالة &quot;خشن واحد + مركّزين&quot; بالضبط. لتكوين وجبة
+          كاملة بعدة أعلاف، استخدم صفحة &quot;تكوين الوجبات&quot; العادية.
         </span>
       </div>
 

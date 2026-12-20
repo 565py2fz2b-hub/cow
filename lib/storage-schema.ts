@@ -1,0 +1,242 @@
+import type {
+  Calf,
+  Cow,
+  FeedIngredient,
+  HealthRecord,
+  ProductionGroup,
+  Ration,
+} from "@/types"
+
+// ==========================================
+// التحقق من شكل البيانات المحفوظة في localStorage
+// المفاتيح نفسها لا تتغير أبدًا (cows, feedLibrary, ...)،
+// لكن أي قيمة JSON صحيحة الشكل الخاطئ (مثل "{}" بدل مصفوفة)
+// كانت تُسقط التطبيق عند كل إعادة تحميل. هنا نُبقي العناصر
+// السليمة فقط ونُسقط التالفة بدل الانهيار.
+// ==========================================
+
+type RecordLike = Record<string, unknown>
+
+function isRecord(value: unknown): value is RecordLike {
+  return typeof value === "object" && value !== null && !Array.isArray(value)
+}
+
+function hasStrings(record: RecordLike, fields: string[]): boolean {
+  return fields.every((field) => typeof record[field] === "string")
+}
+
+function hasFiniteNumbers(record: RecordLike, fields: string[]): boolean {
+  return fields.every(
+    (field) =>
+      typeof record[field] === "number" && Number.isFinite(record[field])
+  )
+}
+
+function optionalFieldsValid(
+  record: RecordLike,
+  strings: string[],
+  numbers: string[],
+  booleans: string[] = []
+): boolean {
+  return (
+    strings.every(
+      (field) => record[field] === undefined || typeof record[field] === "string"
+    ) &&
+    numbers.every(
+      (field) =>
+        record[field] === undefined ||
+        (typeof record[field] === "number" && Number.isFinite(record[field]))
+    ) &&
+    booleans.every(
+      (field) =>
+        record[field] === undefined || typeof record[field] === "boolean"
+    )
+  )
+}
+
+function isOneOf(value: unknown, allowed: readonly string[]): boolean {
+  return typeof value === "string" && allowed.includes(value)
+}
+
+function filterValid<T>(
+  raw: unknown,
+  isValid: (value: unknown) => value is T
+): T[] | null {
+  if (!Array.isArray(raw)) return null
+  return raw.filter(isValid)
+}
+
+function isCow(value: unknown): value is Cow {
+  if (!isRecord(value)) return false
+  return (
+    hasStrings(value, ["id", "name", "earTag", "breed", "birthDate"]) &&
+    hasFiniteNumbers(value, [
+      "weight",
+      "lactationNumber",
+      "daysInMilk",
+      "dailyMilkProduction",
+      "milkFat",
+      "milkProtein",
+      "bodyConditionScore",
+    ]) &&
+    isOneOf(value.pregnancyStatus, ["open", "pregnant", "dry"]) &&
+    (value.animalCategory === undefined ||
+      isOneOf(value.animalCategory, ["heifer", "lactatingCow", "dryCow"])) &&
+    (value.dryPhaseOverride === undefined ||
+      isOneOf(value.dryPhaseOverride, ["far-off", "close-up"])) &&
+    (value.healthStatus === undefined ||
+      isOneOf(value.healthStatus, ["healthy", "sick", "treatment"])) &&
+    optionalFieldsValid(
+      value,
+      ["calvingDate", "lastCalvingDate", "notes", "groupId"],
+      ["daysPregnant", "geneticIndex", "targetDailyGain"],
+      ["isHeifer"]
+    )
+  )
+}
+
+function isFeedIngredient(value: unknown): value is FeedIngredient {
+  if (!isRecord(value)) return false
+  return (
+    hasStrings(value, ["id", "name"]) &&
+    isOneOf(value.type, ["forage", "concentrate", "mineral", "supplement"]) &&
+    hasFiniteNumbers(value, [
+      "dryMatter",
+      "crudeProtein",
+      "digestibleProtein",
+      "ufl",
+      "ufv",
+      "ndf",
+      "adf",
+      "calcium",
+      "phosphorus",
+      "magnesium",
+      "potassium",
+      "sodium",
+      "price",
+      "availability",
+    ]) &&
+    optionalFieldsValid(
+      value,
+      ["nameAr", "nameFr", "source", "description", "notes", "analysisDate"],
+      ["fillValue", "substitutionRate"],
+      ["labAnalysis"]
+    )
+  )
+}
+
+function isNeedsBlock(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    hasFiniteNumbers(value, [
+      "maintenance",
+      "production",
+      "pregnancy",
+      "growth",
+      "total",
+    ])
+  )
+}
+
+function isRation(value: unknown): value is Ration {
+  if (!isRecord(value)) return false
+  const componentsValid =
+    Array.isArray(value.components) &&
+    value.components.every(
+      (component) =>
+        isRecord(component) &&
+        typeof component.ingredientId === "string" &&
+        typeof component.quantity === "number" &&
+        Number.isFinite(component.quantity)
+    )
+  const stringArray = (field: unknown) =>
+    Array.isArray(field) && field.every((item) => typeof item === "string")
+
+  return (
+    hasStrings(value, ["id", "name", "targetGroup", "createdAt", "updatedAt"]) &&
+    componentsValid &&
+    hasFiniteNumbers(value, [
+      "totalDryMatter",
+      "totalUFL",
+      "totalPDI",
+      "totalNDF",
+      "totalCalcium",
+      "totalPhosphorus",
+      "costPerDay",
+    ]) &&
+    isNeedsBlock(value.energyNeeds) &&
+    isNeedsBlock(value.proteinNeeds) &&
+    typeof value.isBalanced === "boolean" &&
+    stringArray(value.warnings) &&
+    stringArray(value.recommendations) &&
+    optionalFieldsValid(value, [], ["headCount", "costPerLiter"])
+  )
+}
+
+function isHealthRecord(value: unknown): value is HealthRecord {
+  if (!isRecord(value)) return false
+  return (
+    hasStrings(value, ["id", "cowId", "date", "description"]) &&
+    isOneOf(value.type, [
+      "vaccination",
+      "treatment",
+      "checkup",
+      "calving",
+      "insemination",
+      "other",
+    ]) &&
+    optionalFieldsValid(
+      value,
+      ["veterinarian", "followUpDate", "notes"],
+      ["cost"]
+    )
+  )
+}
+
+function isCalf(value: unknown): value is Calf {
+  if (!isRecord(value)) return false
+  const weightHistoryValid =
+    value.weightHistory === undefined ||
+    (Array.isArray(value.weightHistory) &&
+      value.weightHistory.every(
+        (entry) =>
+          isRecord(entry) &&
+          typeof entry.date === "string" &&
+          typeof entry.weight === "number" &&
+          Number.isFinite(entry.weight)
+      ))
+
+  return (
+    hasStrings(value, ["id", "name", "breed", "birthDate", "createdAt", "updatedAt"]) &&
+    isOneOf(value.sex, ["male", "female"]) &&
+    hasFiniteNumbers(value, [
+      "birthWeight",
+      "currentWeight",
+      "targetWeight",
+      "targetDailyGain",
+    ]) &&
+    isOneOf(value.healthStatus, ["healthy", "sick", "quarantine", "critical"]) &&
+    isOneOf(value.nutritionStandard, ["INRA2018", "NRC2001"]) &&
+    weightHistoryValid &&
+    optionalFieldsValid(value, ["notes"], [])
+  )
+}
+
+function isProductionGroup(value: unknown): value is ProductionGroup {
+  if (!isRecord(value)) return false
+  return (
+    hasStrings(value, ["id", "name", "color", "createdAt"]) &&
+    hasFiniteNumbers(value, ["minMilkProduction", "maxMilkProduction"]) &&
+    optionalFieldsValid(value, ["description"], [], ["isDryGroup"])
+  )
+}
+
+export const validateStoredCows = (raw: unknown) => filterValid(raw, isCow)
+export const validateStoredFeedLibrary = (raw: unknown) =>
+  filterValid(raw, isFeedIngredient)
+export const validateStoredRations = (raw: unknown) => filterValid(raw, isRation)
+export const validateStoredHealthRecords = (raw: unknown) =>
+  filterValid(raw, isHealthRecord)
+export const validateStoredCalves = (raw: unknown) => filterValid(raw, isCalf)
+export const validateStoredProductionGroups = (raw: unknown) =>
+  filterValid(raw, isProductionGroup)

@@ -26,30 +26,68 @@ export function parseLocalDate(
     return null
   }
 
-  const date =
-    new Date(
-      `${dateValue}T00:00:00`
+  // صيغة تاريخ فقط YYYY-MM-DD كما تنتجها حقول الإدخال.
+  // التحقق من المكونات يمنع قبول تواريخ مستحيلة مثل 2025-02-30
+  // التي يحوّلها Date بصمت إلى 2025-03-02.
+  const match =
+    /^(\d{4})-(\d{2})-(\d{2})$/.exec(
+      dateValue.trim()
     )
 
-  if (
-    Number.isNaN(
-      date.getTime()
+  if (!match) {
+    // بعض البيانات المحفوظة (سجل أوزان العجول) بصيغة ISO كاملة
+    // من toISOString؛ نحوّلها إلى منتصف الليل المحلي لذلك اليوم
+    // بدل استبعادها من الحسابات.
+    const prefix = /^(\d{4})-(\d{2})-(\d{2})T/.exec(dateValue.trim())
+    if (!prefix) {
+      return null
+    }
+    const prefixMonth = Number(prefix[2])
+    const prefixDay = Number(prefix[3])
+    if (prefixMonth < 1 || prefixMonth > 12 || prefixDay < 1 || prefixDay > 31) {
+      return null
+    }
+    const instant = new Date(dateValue.trim())
+    if (Number.isNaN(instant.getTime())) {
+      return null
+    }
+    const pad = (n: number) => String(n).padStart(2, "0")
+    return new Date(
+      `${instant.getFullYear()}-${pad(instant.getMonth() + 1)}-${pad(instant.getDate())}T00:00:00`
     )
+  }
+
+  const year = Number(match[1])
+  const month = Number(match[2])
+  const day = Number(match[3])
+
+  const isLeapYear =
+    year % 4 === 0 &&
+    (year % 100 !== 0 || year % 400 === 0)
+  const daysInMonth = [
+    31, isLeapYear ? 29 : 28, 31, 30, 31, 30,
+    31, 31, 30, 31, 30, 31,
+  ][month - 1]
+
+  if (
+    month < 1 ||
+    month > 12 ||
+    day < 1 ||
+    day > daysInMonth
   ) {
     return null
   }
 
-  return date
+  return new Date(
+    `${dateValue.trim()}T00:00:00`
+  )
 }
 
 export function getTodayAtMidnight(): Date {
-  const today =
-    new Date()
-
+  const today = new Date()
+  const pad = (n: number) => String(n).padStart(2, "0")
   return new Date(
-    today.getFullYear(),
-    today.getMonth(),
-    today.getDate()
+    `${today.getFullYear()}-${pad(today.getMonth() + 1)}-${pad(today.getDate())}T00:00:00`
   )
 }
 export function calculateCowAgeInMonths(
@@ -110,7 +148,7 @@ export function calculateDaysUntilCalving(
     getTodayAtMidnight()
 
   const difference =
-    Math.ceil(
+    Math.round(
       (
         expectedCalvingDate.getTime() -
         today.getTime()
@@ -185,7 +223,7 @@ export function calculateCalfAgeInDays(
     return 0
   }
 
-  return Math.floor(
+  return Math.round(
     differenceInMilliseconds /
     DAYS_IN_MILLISECOND
   )

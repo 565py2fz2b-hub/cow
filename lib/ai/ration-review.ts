@@ -6,6 +6,7 @@
 
 import type { Ration } from "@/types"
 import type { RationActionType } from "@/lib/ai/ration-action"
+import { validateStoredRations } from "@/lib/storage-schema"
 
 export interface RationReviewResult {
   action: RationActionType
@@ -62,13 +63,25 @@ export function parseRationReviewResponse(
       ? data.message
       : ""
 
+  const rations = validateStoredRations(data.rations)
+  if (!rations || rations.length !== data.rations.length) {
+    return null
+  }
+
+  let ration: Ration | undefined
+  if (data.ration !== undefined) {
+    const validated = validateStoredRations([data.ration])
+    if (!validated || validated.length !== 1) {
+      return null
+    }
+    ration = validated[0]
+  }
+
   return {
     action,
     message,
-    ration: isRecord(data.ration)
-      ? (data.ration as unknown as Ration)
-      : undefined,
-    rations: data.rations as Ration[],
+    ration,
+    rations,
     deletedRationId:
       typeof data.deletedRationId === "string"
         ? data.deletedRationId

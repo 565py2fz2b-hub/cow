@@ -13,7 +13,6 @@ import {
   Edit,
   Trash2,
   Users,
-  Droplet,
   Shuffle,
   ChevronDown,
   ChevronUp,

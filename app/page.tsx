@@ -17,18 +17,30 @@ import { CalfManagement } from "@/components/pages/calf-management"
 import { CalfNutrition } from "@/components/pages/calf-nutrition"
 import { ProductionGroups } from "@/components/pages/production-groups"
 import { useLocalStorage } from "@/hooks/use-local-storage"
+import {
+  validateStoredCalves,
+  validateStoredCows,
+  validateStoredFeedLibrary,
+  validateStoredHealthRecords,
+  validateStoredProductionGroups,
+  validateStoredRations,
+} from "@/lib/storage-schema"
 import type { Cow, FeedIngredient, Ration, HealthRecord, Calf, ProductionGroup } from "@/types"
 
 export default function Home() {
   const [currentPage, setCurrentPage] = useState("dashboard")
   const [sidebarOpen, setSidebarOpen] = useState(false)
   
-  const [cows, setCows] = useLocalStorage<Cow[]>("cows", [])
-  const [feedLibrary, setFeedLibrary] = useLocalStorage<FeedIngredient[]>("feedLibrary", [])
-  const [rations, setRations] = useLocalStorage<Ration[]>("rations", [])
-  const [healthRecords, setHealthRecords] = useLocalStorage<HealthRecord[]>("healthRecords", [])
-  const [calves, setCalves] = useLocalStorage<Calf[]>("calves", [])
-  const [productionGroups, setProductionGroups] = useLocalStorage<ProductionGroup[]>("productionGroups", [])
+  // مفاتيح localStorage ثابتة كما هي؛ المدققات تحمي من بيانات تالفة الشكل
+  const [cows, setCows, cowsReady] = useLocalStorage<Cow[]>("cows", [], validateStoredCows)
+  const [feedLibrary, setFeedLibrary, feedReady] = useLocalStorage<FeedIngredient[]>("feedLibrary", [], validateStoredFeedLibrary)
+  const [rations, setRations, rationsReady] = useLocalStorage<Ration[]>("rations", [], validateStoredRations)
+  const [healthRecords, setHealthRecords, healthReady] = useLocalStorage<HealthRecord[]>("healthRecords", [], validateStoredHealthRecords)
+  const [calves, setCalves, calvesReady] = useLocalStorage<Calf[]>("calves", [], validateStoredCalves)
+  const [productionGroups, setProductionGroups, groupsReady] = useLocalStorage<ProductionGroup[]>("productionGroups", [], validateStoredProductionGroups)
+
+  const dataReady =
+    cowsReady && feedReady && rationsReady && healthReady && calvesReady && groupsReady
 
   const renderPage = () => {
     switch (currentPage) {
@@ -95,7 +107,13 @@ export default function Home() {
       />
       <main className="lg:ml-64 pt-16 min-h-[100dvh]">
         <div className="p-4 lg:p-8">
-          {renderPage()}
+          {dataReady ? (
+            renderPage()
+          ) : (
+            <div className="flex min-h-[40vh] items-center justify-center text-muted-foreground">
+              جارٍ تحميل البيانات المحفوظة…
+            </div>
+          )}
         </div>
       </main>
     </div>

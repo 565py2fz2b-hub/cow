@@ -2,7 +2,7 @@
 
 import { useState, useEffect } from "react"
 import { motion, AnimatePresence } from "framer-motion"
-import { Plus, Search, Trash2, Edit, Wheat, FlaskConical, BookOpen, Download, Upload, TrendingUp, AlertCircle, CheckCircle2, Calendar } from "lucide-react"
+import { Plus, Search, Trash2, Edit, Wheat, FlaskConical, BookOpen, Download, TrendingUp, AlertCircle, CheckCircle2, Calendar } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,7 +15,6 @@ import {
   DialogTitle,
   DialogFooter,
 } from "@/components/ui/dialog"
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { DEFAULT_FEED_LIBRARY } from "@/lib/constants"
 import type { FeedIngredient } from "@/types"
 import { generateId, formatDate } from "@/lib/utils"
@@ -25,7 +24,11 @@ import { useToast } from "@/hooks/use-toast"
 
 interface FeedLibraryProps {
   feedLibrary: FeedIngredient[]
-  setFeedLibrary: (library: FeedIngredient[]) => void
+  setFeedLibrary: (
+    value:
+      | FeedIngredient[]
+      | ((previous: FeedIngredient[]) => FeedIngredient[])
+  ) => unknown
 }
 
 export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
@@ -136,8 +139,8 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
     }
 
     if (editingFeed) {
-      setFeedLibrary(
-        feedLibrary.map((f) =>
+      setFeedLibrary((previous) =>
+        previous.map((f) =>
           f.id === editingFeed.id ? { ...formData, id: editingFeed.id } as FeedIngredient : f
         )
       )
@@ -150,7 +153,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
         ...formData,
         id: generateId(),
       } as FeedIngredient
-      setFeedLibrary([...feedLibrary, newFeed])
+      setFeedLibrary((previous) => [...previous, newFeed])
       toast({
         title: "✅ تمت الإضافة / Ajouté",
         description: `${formData.name} تمت إضافته للمكتبة`,
@@ -162,7 +165,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
 
   const handleDelete = (id: string) => {
     const feed = feedLibrary.find(f => f.id === id)
-    setFeedLibrary(feedLibrary.filter((f) => f.id !== id))
+    setFeedLibrary((previous) => previous.filter((f) => f.id !== id))
     toast({
       title: "🗑️ تم الحذف / Supprimé",
       description: `${feed?.name} تم حذفه من المكتبة`,
@@ -182,7 +185,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
       return
     }
 
-    setFeedLibrary([...feedLibrary, ...missingFeeds])
+    setFeedLibrary((previous) => [...previous, ...missingFeeds])
     const labAnalysisCount = missingFeeds.filter((f) => f.labAnalysis).length
     toast({
       title: "✅ تم تحميل أعلاف INRA / Aliments INRA ajoutés",
@@ -225,7 +228,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
       >
         <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
           <Wheat className="h-8 w-8 text-green-600" />
-          مكتبة الأعلاف / Bibliothèque d'aliments
+          مكتبة الأعلاف / Bibliothèque d&apos;aliments
         </h1>
         <p className="text-gray-600">
           {feedLibrary.length} علف متوفر • {labAnalysisCount} محلل مخبرياً ({labAnalysisPercent.toFixed(0)}%)
@@ -832,7 +835,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                       }
                     />
                     <p className="text-xs text-gray-400 mt-1">
-                      قيمة تقريبية قابلة للتعديل - تُستخدم بحاسبة "خشن + مركّزين". دريس ≈0.44، سيلاج عشب ≈0.53، سيلاج ذرة ≈0.70
+                      قيمة تقريبية قابلة للتعديل - تُستخدم بحاسبة &quot;خشن + مركّزين&quot;. دريس ≈0.44، سيلاج عشب ≈0.53، سيلاج ذرة ≈0.70
                     </p>
                   </div>
                 )}

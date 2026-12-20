@@ -2,8 +2,8 @@ import type { Cow } from "@/types"
 
 import { INRA_STANDARDS, BREED_FACTORS } from "@/data/nutrition"
 
-import { getSafeNumber, getSafeNonNegativeNumber, clampNumber } from "./numeric"
-import { isLactatingCowAnimal } from "./animal-classification"
+import { getSafeNonNegativeNumber, clampNumber } from "./numeric"
+import { isDryCowAnimal, isHeiferAnimal, isLactatingCowAnimal } from "./animal-classification"
 import {
   getSafeBodyConditionScore,
   calculateEnergyNeeds,
@@ -174,9 +174,12 @@ export function predictMilkProduction(
 // ==========================================
 
 export function getLactationStage(cow: Cow): keyof typeof INRA_STANDARDS.LACTATION_STAGES {
-  if (cow.pregnancyStatus === "dry") return "DRY"
+  // التصنيف الموحد: بقرة جافة بالفئة حتى لو حالة الحمل "pregnant"،
+  // والعجلة ليست "جافة" علميًا حتى لو سُجلت dry خطأً
+  if (isDryCowAnimal(cow)) return "DRY"
+  if (isHeiferAnimal(cow)) return "GROWTH"
   
-  const dim = cow.daysInMilk
+  const dim = getSafeNonNegativeNumber(cow.daysInMilk)
   
   if (dim <= 100) return "EARLY"
   if (dim <= 200) return "MID"
@@ -190,63 +193,18 @@ export function getLactationStage(cow: Cow): keyof typeof INRA_STANDARDS.LACTATI
 
 export function calculatePreciseNeeds(cow: Cow) {
   const stage = getLactationStage(cow)
-  const breedFactor = BREED_FACTORS[cow.breed as keyof typeof BREED_FACTORS] || BREED_FACTORS.Holstein
-  
-  // احتياجات الطاقة
-  let energyMaintenance = INRA_STANDARDS.ENERGY_MAINTENANCE.BASE + 
-    (INRA_STANDARDS.ENERGY_MAINTENANCE.WEIGHT_FACTOR * cow.weight)
-  
-  // تصحيح حسب حالة الجسم
-  const bcsCorrection = 1 + (cow.bodyConditionScore - 3.0) * 0.05
-  energyMaintenance *= bcsCorrection
-  
-  // احتياجات الإنتاج مع تصحيح الدهن
-  let energyProduction = 0
-  if (cow.dailyMilkProduction > 0) {
-    const fatCorrection = Math.max(0, cow.milkFat - 4.0) * INRA_STANDARDS.ENERGY_PRODUCTION.FAT_CORRECTION
-    energyProduction = cow.dailyMilkProduction * INRA_STANDARDS.ENERGY_PRODUCTION.PER_KG_MILK * (1 + fatCorrection)
-  }
-  
-  // الحمل والنمو: نفس المصدر المستعمل في شاشة الاحتياجات (cow-needs)
-  // حتى لا تختلف أهداف العليقة عن الأرقام المعروضة
-  const sharedEnergy = calculateEnergyNeeds(cow)
-  const energyPregnancy = sharedEnergy.pregnancy
-  const energyGrowth = sharedEnergy.growth
-  
-  const totalEnergy = energyMaintenance + energyProduction + energyPregnancy + energyGrowth
-  
-  // احتياجات البروتين
-  const proteinMaintenance = INRA_STANDARDS.PROTEIN_MAINTENANCE.FACTOR * 
-    Math.pow(cow.weight, INRA_STANDARDS.PROTEIN_MAINTENANCE.EXPONENT)
-  
-  const proteinProduction = cow.dailyMilkProduction * INRA_STANDARDS.PROTEIN_PRODUCTION.PER_KG_MILK
-  
-  const sharedProtein = calculateProteinNeeds(cow)
-  const proteinPregnancy = sharedProtein.pregnancy
-  const proteinGrowth = sharedProtein.growth
-  
-  const totalProtein = proteinMaintenance + proteinProduction + proteinPregnancy + proteinGrowth
-  
-  // سعة الاستهلاك والمعادن: من cow-needs (معادلة NRC 2001 وجداول INRA)
+
+  // مصدر واحد للاحتياجات (cow-needs) حتى لا تختلف أهداف العليقة
+  // عن شاشة الاحتياجات: الإنتاج للحلوب فقط، وبدون تصحيح BCS منفصل.
+  const energy = calculateEnergyNeeds(cow)
+  const protein = calculateProteinNeeds(cow)
   const intakeCapacity = calculateIntakeCapacity(cow)
   const { calcium, phosphorus, magnesium } = calculateMineralNeeds(cow)
-  
+
   return {
     stage,
-    energy: {
-      maintenance: energyMaintenance,
-      production: energyProduction,
-      pregnancy: energyPregnancy,
-      growth: energyGrowth,
-      total: totalEnergy,
-    },
-    protein: {
-      maintenance: proteinMaintenance,
-      production: proteinProduction,
-      pregnancy: proteinPregnancy,
-      growth: proteinGrowth,
-      total: totalProtein,
-    },
+    energy,
+    protein,
     minerals: {
       calcium,
       phosphorus,
@@ -298,9 +256,9 @@ function generateStageRecommendations(cow: Cow, stage: string): string[] {
   }
   
   // توصيات حسب حالة الجسم
-  if (cow.bodyConditionScore < INRA_STANDARDS.BODY_CONDITION.MIN_ACCEPTABLE) {
+  if (getSafeBodyConditionScore(cow) < INRA_STANDARDS.BODY_CONDITION.MIN_ACCEPTABLE) {
     recommendations.push("⚠️ حالة جسم منخفضة جداً: زيادة الطاقة فوراً")
-  } else if (cow.bodyConditionScore > INRA_STANDARDS.BODY_CONDITION.MAX_ACCEPTABLE) {
+  } else if (getSafeBodyConditionScore(cow) > INRA_STANDARDS.BODY_CONDITION.MAX_ACCEPTABLE) {
     recommendations.push("⚠️ حالة جسم عالية جداً: تقليل الطاقة")
   }
   

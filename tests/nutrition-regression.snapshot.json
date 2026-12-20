@@ -177,8 +177,8 @@
         "total": 675.404323860475
       },
       "minerals": {
-        "calcium": 41.6,
-        "phosphorus": 31.2,
+        "calcium": 66.6,
+        "phosphorus": 39.2,
         "magnesium": 10.4
       },
       "intakeCapacity": 10.92,
@@ -198,8 +198,8 @@
           "total": 675.404323860475
         },
         "minerals": {
-          "calcium": 41.6,
-          "phosphorus": 31.2,
+          "calcium": 66.6,
+          "phosphorus": 39.2,
           "magnesium": 10.4
         },
         "intakeCapacity": 10.92
@@ -238,6 +238,8 @@
         "dryCowCount": 0,
         "lactatingCowCount": 2,
         "closeUpCount": 0,
+        "minimumAgeMonths": 48,
+        "maximumAgeMonths": 48,
         "ageGapMonths": 0,
         "hasYoungHeifers": false,
         "hasOlderHeifers": false,
@@ -290,6 +292,8 @@
         "dryCowCount": 0,
         "lactatingCowCount": 2,
         "closeUpCount": 0,
+        "minimumAgeMonths": 48,
+        "maximumAgeMonths": 48,
         "ageGapMonths": 0,
         "hasYoungHeifers": false,
         "hasOlderHeifers": false,
@@ -367,6 +371,8 @@
         "dryCowCount": 0,
         "lactatingCowCount": 1,
         "closeUpCount": 0,
+        "minimumAgeMonths": 48,
+        "maximumAgeMonths": 48,
         "ageGapMonths": 0,
         "hasYoungHeifers": false,
         "hasOlderHeifers": false,
@@ -447,6 +453,8 @@
         "dryCowCount": 0,
         "lactatingCowCount": 1,
         "closeUpCount": 0,
+        "minimumAgeMonths": 48,
+        "maximumAgeMonths": 48,
         "ageGapMonths": 0,
         "hasYoungHeifers": false,
         "hasOlderHeifers": false,
@@ -478,7 +486,7 @@
     "optimized": [
       {
         "ingredientId": "forage-hay",
-        "quantity": 13.082
+        "quantity": 13.081
       },
       {
         "ingredientId": "concentrate-grain",
@@ -505,7 +513,7 @@
     ]
   },
   "calves": {
-    "ageInDays": 0,
+    "ageInDays": 184,
     "targetDailyGain": 0.3,
     "targetWeight": 300,
     "energy": {
@@ -520,17 +528,17 @@
     },
     "minerals": {
       "maintenance": {
-        "calcium": 20,
+        "calcium": 0.275825538915,
         "phosphorus": 0.165495323349,
         "magnesium": 0.02
       },
       "growth": {
-        "calcium": 0,
+        "calcium": 0.024,
         "phosphorus": 0.0144,
         "magnesium": 0.0016
       },
       "total": {
-        "calcium": 20,
+        "calcium": 0.299825538915,
         "phosphorus": 0.179895323349,
         "magnesium": 0.0216
       }
@@ -567,35 +575,33 @@
         "createdAt": "2024-07-15T00:00:00.000Z",
         "updatedAt": "2025-01-15T00:00:00.000Z"
       },
-      "ageInDays": 0,
+      "ageInDays": 184,
       "currentADG": 0.94262295082,
       "targetADG": 0.8,
       "weightProgress": 48.837209302326,
       "maintenance": {
         "energy": 3.861557544804,
         "protein": 159.978812570431,
-        "calcium": 20,
+        "calcium": 0.275825538915,
         "phosphorus": 0.165495323349
       },
       "growth": {
         "energy": 3.68,
         "protein": 216,
-        "calcium": 0,
+        "calcium": 0.024,
         "phosphorus": 0.0144
       },
       "totals": {
         "energy": 7.541557544804,
         "protein": 375.978812570431,
-        "calcium": 20,
+        "calcium": 0.299825538915,
         "phosphorus": 0.179895323349,
         "estimatedDMI": 5.25
       },
       "alerts": [],
       "recommendations": []
     },
-    "validation": [
-      "La date de naissance ne peut pas être dans le futur"
-    ]
+    "validation": []
   },
   "groupHomogeneity": {
     "lactating": {
@@ -605,6 +611,8 @@
       "dryCowCount": 0,
       "lactatingCowCount": 2,
       "closeUpCount": 0,
+      "minimumAgeMonths": 48,
+      "maximumAgeMonths": 48,
       "ageGapMonths": 0,
       "hasYoungHeifers": false,
       "hasOlderHeifers": false,
@@ -620,6 +628,8 @@
       "dryCowCount": 0,
       "lactatingCowCount": 2,
       "closeUpCount": 0,
+      "minimumAgeMonths": 48,
+      "maximumAgeMonths": 48,
       "ageGapMonths": 0,
       "hasYoungHeifers": false,
       "hasOlderHeifers": false,
@@ -635,15 +645,19 @@
       "dryCowCount": 0,
       "lactatingCowCount": 1,
       "closeUpCount": 0,
-      "ageGapMonths": 0,
+      "minimumAgeMonths": 18,
+      "maximumAgeMonths": 48,
+      "ageGapMonths": 30,
       "hasYoungHeifers": false,
-      "hasOlderHeifers": false,
+      "hasOlderHeifers": true,
       "hasCloseUpAnimals": false,
       "hasMixedPhysiologicalStages": true,
       "warnings": [
+        "⚠️ تنبيه Allotement: الفارق العمري داخل المجموعة هو 30 شهرًا",
         "⚠️ المجموعة تجمع أبقارًا حلوبًا مع حيوانات غير حلوب"
       ],
       "recommendations": [
+        "قلل التباين العمري داخل المجموعة لتحسين تجانس الاستهلاك وتقليل المنافسة على المعلف",
         "خصص مجموعات مستقلة للحلوب والجافة والعجلات والتحضير للولادة"
       ]
     }
