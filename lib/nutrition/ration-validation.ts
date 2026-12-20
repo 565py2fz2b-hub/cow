@@ -759,16 +759,13 @@ export function validateRation(
           0
         ) / safeTargetCows.length
       : 0
+  // أرضية الخشن 45% للحلوب (هدف البناء أعلى) مع NDF خشن
+  // ≥19% قيدًا صلبًا منفصلًا — انظر RATION_CONSTRAINTS
   const minimumForage =
     averageMilkProduction >
     rationConstraints.HIGH_PRODUCER_MILK_KG
       ? rationConstraints.FORAGE_MIN_HIGH_PRODUCER_PERCENT
-      : Math.max(
-          getSafeNonNegativeNumber(
-            INRA_STANDARDS.FIBER.FORAGE_MIN
-          ),
-          rationConstraints.FORAGE_MIN_PERCENT
-        )
+      : rationConstraints.FORAGE_MIN_PERCENT
 
   if (totalDM > 0) {
     if (

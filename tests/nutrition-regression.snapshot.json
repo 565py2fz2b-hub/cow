@@ -14,10 +14,11 @@
         "production": 12.9052,
         "pregnancy": 0,
         "growth": 0,
-        "correctionE": 0,
+        "correctionE": 1.39104,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
-        "total": 18.0252
+        "growthGainMerged": false,
+        "total": 19.41624
       },
       "protein": {
         "maintenance": 403.810054338246,
@@ -38,10 +39,11 @@
           "production": 12.9052,
           "pregnancy": 0,
           "growth": 0,
-          "correctionE": 1.0528,
+          "correctionE": 1.39104,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
-          "total": 19.078
+          "growthGainMerged": false,
+          "total": 19.41624
         },
         "protein": {
           "maintenance": 403.810054338246,
@@ -81,6 +83,7 @@
         "correctionE": 0,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
+        "growthGainMerged": false,
         "total": 5.48
       },
       "protein": {
@@ -105,6 +108,7 @@
           "correctionE": 0,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
+          "growthGainMerged": false,
           "total": 5.48
         },
         "protein": {
@@ -145,6 +149,7 @@
         "correctionE": 0,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
+        "growthGainMerged": false,
         "total": 6.89
       },
       "protein": {
@@ -169,6 +174,7 @@
           "correctionE": 0,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
+          "growthGainMerged": false,
           "total": 6.89
         },
         "protein": {
@@ -209,6 +215,7 @@
         "correctionE": 0,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
+        "growthGainMerged": false,
         "total": 9.19
       },
       "protein": {
@@ -233,6 +240,7 @@
           "correctionE": 0,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
+          "growthGainMerged": false,
           "total": 9.19
         },
         "protein": {
@@ -267,10 +275,11 @@
           "production": 23.9668,
           "pregnancy": 0,
           "growth": 0,
-          "correctionE": 1.9552,
+          "correctionE": 2.58336,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
-          "total": 36.162
+          "growthGainMerged": false,
+          "total": 36.79016
         },
         "protein": {
           "maintenance": 807.620108676493,
@@ -334,6 +343,7 @@
           "correctionE": 0,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
+          "growthGainMerged": false,
           "total": 16.4
         },
         "protein": {
@@ -436,6 +446,7 @@
         "correctionE": 0,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
+        "growthGainMerged": false,
         "total": 18.0252
       },
       "proteinNeeds": {
@@ -558,6 +569,7 @@
         "correctionE": 1.2768,
         "mobilisation": 0,
         "weightChangeAdjustment": 0,
+        "growthGainMerged": false,
         "total": 19.302
       },
       "proteinNeeds": {
@@ -646,15 +658,15 @@
     "optimized": [
       {
         "ingredientId": "forage-hay",
-        "quantity": 11.409
+        "quantity": 9.809
       },
       {
         "ingredientId": "concentrate-grain",
-        "quantity": 9.246
+        "quantity": 10.846
       },
       {
         "ingredientId": "mineral-mix",
-        "quantity": 0.246
+        "quantity": 0.35
       }
     ],
     "aiOptimized": [

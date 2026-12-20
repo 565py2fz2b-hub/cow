@@ -107,6 +107,14 @@ export const INRA_STANDARDS = {
     CENTER_VEF: 0.975,
     CENTER_UFL: 0.825,
     CENTER_E: 0.94,
+    // تقدير E قبل تركيب عليقة: قيم خشن نموذجي من مكتبة
+    // التطبيق (سيلاج عشب مخبري VEF=1.00، UFL=0.88) لا مركز
+    // جدول TD، لأن خشن المكتبة أعلى إشغالًا/طاقة من المركز
+    // فكان E الفعلي أعلى من التقديري بمعامل ~1.27–1.34 في
+    // الأمثلة المدققة. يبقى تقديرًا موسومًا ويُستبدل بالخشن
+    // الأساسي الفعلي في المحسّن/التحقق.
+    ESTIMATED_FORAGE_VEF: 1.0,
+    ESTIMATED_FORAGE_UFL: 0.88,
     VEF_SLOPE: 4.6,
     UFL_SLOPE: 3.4,
     MAX_E: 2.0,
@@ -140,8 +148,11 @@ export const INRA_STANDARDS = {
   // حدود عملية شائعة في تركيب علائق الحلوب (حماية الكرش من
   // الحماض تحت الإكلينيكي وهبوط دهن الحليب)، لا ثوابت INRA
   // جداولية: دبس ≤5، كسب قطن ≤15 (جوسيبول/دهن)، سكريات ≤8،
-  // نشا ≤28، دهن خام ≤6، أرضية NDF خشن ≥19، وخشن ≥45 للحلوب
-  // عالي الإنتاج (>35 كغ) و≥50 لغيره.
+  // نشا ≤28، دهن خام ≤6، أرضية NDF خشن ≥19 (القيد الصلب
+  // لصحة الكرش)، وخشن ≥45% للحلوب عمومًا: هدف البناء أعلى
+  // (47% عالي الإنتاج، 55% غيره) لكن النزول حتى 45% مسموح
+  // عند عجز طاقة/بروتين وسعة إشغال محدودة (بكرة) ما دام
+  // NDF الخشن فوق أرضيته.
   RATION_CONSTRAINTS: {
     MOLASSES_MAX_PERCENT: 5,
     COTTONSEED_MAX_PERCENT: 15,
@@ -159,7 +170,7 @@ export const INRA_STANDARDS = {
     ETHER_EXTRACT_MAX_PERCENT: 6,
     FORAGE_NDF_MIN_PERCENT: 19,
     FORAGE_MIN_HIGH_PRODUCER_PERCENT: 45,
-    FORAGE_MIN_PERCENT: 50,
+    FORAGE_MIN_PERCENT: 45,
     HIGH_PRODUCER_MILK_KG: 35,
     SALT_TARGET_PERCENT: 0.45,
     SALT_MIN_PERCENT: 0.4,

@@ -519,7 +519,7 @@ export function calculateEnergyNeeds(
   const pregnancy =
     resolvePregnancyStage(cow)?.ufl ?? 0
 
-  const growth =
+  const baseGrowth =
     isHeifer
       ? getSafeNonNegativeNumber(
           INRA_STANDARDS
@@ -531,10 +531,19 @@ export function calculateEnergyNeeds(
         )
       : getFirstLactationGrowth(cow).ufl
 
+  // غياب options كليًا = عرض احتياج قبل تركيب عليقة:
+  // E تقديري بقيم خشن نموذجي من المكتبة (سيلاج عشب
+  // VEF=1.00/UFL=0.88) حتى تتطابق كل شاشات الملخص مع
+  // التفصيل. options={} صراحة = لا E (سياق عليقة بلا
+  // خشن)، وقيم خشن فعلية = E الفعلي للمحسّن/التحقق.
   const correctionE = calculateCorrectionE(
     cow,
-    options?.forageFillValue,
-    options?.forageUfl
+    options === undefined
+      ? INRA_STANDARDS.CORRECTION_E.ESTIMATED_FORAGE_VEF
+      : options.forageFillValue,
+    options === undefined
+      ? INRA_STANDARDS.CORRECTION_E.ESTIMATED_FORAGE_UFL
+      : options.forageUfl
   )
 
   // تغيّر الوزن الصريح ΔBW يلغي التعبئة التقديرية تمامًا:
@@ -561,14 +570,27 @@ export function calculateEnergyNeeds(
     ? 0
     : calculateMobilisation(cow)
   let weightChangeAdjustment = 0
+  // نمو أول إدرار وكسب ΔBW>0 عند البكرة هما الكسب نفسه:
+  // يُدمجان بالأكبر لا بالجمع، موحّدًا مع قاعدة PDI.
+  // الجمع كان يعطي Lina-P1 ‏0.70+0.75=1.45 UFL أي كسب
+  // ~0.48 كغ/يوم بدل +0.25 المدخلة. البالغة بلا نمو أول
+  // إدرار تبقى كلفة كسب فقط، والبكرة بلا ΔBW نموًا فقط.
+  let growth = baseGrowth
+  let growthGainMerged = false
   if (weightChange < 0) {
     effectiveMobilisation =
       -weightChange *
       INRA_STANDARDS.WEIGHT_CHANGE.LOSS_CREDIT_UFL_PER_KG
   } else if (weightChange > 0) {
-    weightChangeAdjustment =
+    const gainCost =
       weightChange *
       INRA_STANDARDS.WEIGHT_CHANGE.GAIN_COST_UFL_PER_KG
+    if (!isHeifer && baseGrowth > 0) {
+      growth = Math.max(baseGrowth, gainCost)
+      growthGainMerged = true
+    } else {
+      weightChangeAdjustment = gainCost
+    }
   }
 
   // التعبئة لا تتجاوز مجموع البنود حتى لا يصبح الاحتياج سالبًا
@@ -599,6 +621,7 @@ export function calculateEnergyNeeds(
     correctionE,
     mobilisation,
     weightChangeAdjustment,
+    growthGainMerged,
     total,
   }
 }

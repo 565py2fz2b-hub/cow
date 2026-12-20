@@ -69,7 +69,11 @@ export function RationAnalysis(props: any) {
                     </p>
 
                     <p className="text-xs text-gray-600">
-                      الاحتياج:{" "}
+                      الاحتياج
+                      {aggregateNeeds.correctionEEstimated
+                        ? " (شامل E تقديري)"
+                        : ""}
+                      :{" "}
                       {aggregateNeeds.energy.total.toFixed(
                         1
                       )}

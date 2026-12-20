@@ -1086,6 +1086,245 @@ export function optimizeRation(
   }
 
   // ========================================
+  // استبدال خشن←مركّز عند بقاء عجز بعد قيود الإشغال:
+  // هدف الخشن الابتدائي (55% لمتوسطة الإنتاج) وقيد
+  // الاستبدال Sg قد يتركان بكرة محدودة السعة (CI منخفض
+  // بمؤشر النضج) بعجز طاقة/بروتين رغم هامش NDF خشن واسع.
+  // عندها تُستبدل خطوات صغيرة من الخشن الأساسي بمركّزات
+  // أكثف (ذرة/شعير/صويا) ما دام الخشن ≥45% وNDF الخشن
+  // ≥19% وكل سقوف النشا/RDS/السكريات/الدهن/الدبس/القطن
+  // محترمة، ولا تُقبل خطوة إلا إن حسّنت العجز فعليًا في
+  // التحقق الكامل (بما فيه سعة الإشغال بالاستبدال).
+  // ========================================
+
+  if (allLactatingCows) {
+    const deficitScore = (
+      result: ReturnType<typeof validateRation>
+    ) =>
+      Math.max(0, -result.energyBalance) +
+      Math.max(0, -result.proteinBalance)
+
+    for (let guard = 0; guard < 120; guard += 1) {
+      validation = validateRation(
+        safeTargetCows,
+        optimized,
+        availableFeeds
+      )
+      const currentScore = deficitScore(validation)
+      if (
+        currentScore <= 1 ||
+        validation.foragePercent <= 45.5 ||
+        validation.forageNdfPercent <= 19.5
+      ) {
+        break
+      }
+
+      const forageComponent = [...optimized]
+        .filter(
+          (component) =>
+            getIngredient(component.ingredientId)?.type ===
+              "forage" && component.quantity > 0.1
+        )
+        .sort((a, b) => b.quantity - a.quantity)[0]
+      if (!forageComponent) break
+
+      const stepKg = 0.1 * safeTargetCows.length
+      let best:
+        | {
+            components: RationComponent[]
+            score: number
+          }
+        | undefined
+
+      for (const feed of concentrateFeeds) {
+        // مكملات دهنية (EE>10%: بذور كتان/دهن محمي) ليست
+        // مصادر طاقة أساسية للاستبدال رغم كثافتها
+        if (
+          getRemainingAvailability(feed) < stepKg ||
+          (feed.etherExtract !== undefined &&
+            feed.etherExtract > 10) ||
+          // لا نسخة ثانية لعلف موجود أصلًا في العليقة
+          optimized.some((component) => {
+            const existing = getIngredient(component.ingredientId)
+            return (
+              existing !== undefined &&
+              existing.id !== feed.id &&
+              baseFeedKey(existing) === baseFeedKey(feed)
+            )
+          }) ||
+          !canAddWithinCaps(feed, stepKg)
+        ) {
+          continue
+        }
+        const trial = optimized.map((component) => ({
+          ...component,
+        }))
+        const trialForage = trial.find(
+          (component) =>
+            component.ingredientId ===
+            forageComponent.ingredientId
+        )
+        if (!trialForage) continue
+        trialForage.quantity = Math.max(
+          0,
+          trialForage.quantity - stepKg
+        )
+        const trialConcentrate = trial.find(
+          (component) => component.ingredientId === feed.id
+        )
+        if (trialConcentrate) {
+          trialConcentrate.quantity += stepKg
+        } else {
+          trial.push({ ingredientId: feed.id, quantity: stepKg })
+        }
+
+        const trialValidation = validateRation(
+          safeTargetCows,
+          trial,
+          availableFeeds
+        )
+        const withinLimits =
+          trialValidation.foragePercent >= 45 &&
+          trialValidation.forageNdfPercent >= 19 &&
+          trialValidation.totalDM <=
+            trialValidation.intakeCapacity + 0.05 &&
+          (trialValidation.starchPercent ?? 0) <=
+            constraints.STARCH_MAX_PERCENT + 0.1 &&
+          (trialValidation.rumenDegradableStarchPercent ?? 0) <=
+            constraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT +
+              0.1 &&
+          (trialValidation.sugarsPercent ?? 0) <=
+            constraints.SUGARS_MAX_PERCENT + 0.1 &&
+          (trialValidation.etherExtractPercent ?? 0) <=
+            constraints.ETHER_EXTRACT_MAX_PERCENT + 0.1 &&
+          trialValidation.molassesPercent <=
+            constraints.MOLASSES_MAX_PERCENT + 0.1 &&
+          trialValidation.cottonseedPercent <=
+            constraints.COTTONSEED_MAX_PERCENT + 0.1
+        if (!withinLimits) continue
+
+        // درجة القبول: العجز أولًا، مع عقوبة خفيفة على فائض
+        // بروتين/طاقة جديد وعلى كلفة العليقة حتى لا يختار
+        // الاستبدال مكوّنًا غاليًا كثيفًا (بذور كتان) فوق
+        // الحاجة بينما ذرة/شعير/صويا أرخص تكفي
+        const score =
+          deficitScore(trialValidation) +
+          0.3 * Math.max(0, trialValidation.proteinBalance - 2) +
+          0.3 * Math.max(0, trialValidation.energyBalance - 2) +
+          0.05 * trialValidation.rationCost
+        if (
+          deficitScore(trialValidation) < currentScore - 0.01 &&
+          (!best || score < best.score)
+        ) {
+          best = { components: trial, score }
+        }
+      }
+
+      if (!best) break
+      optimized.splice(
+        0,
+        optimized.length,
+        ...best.components.filter(
+          (component) => component.quantity > 0
+        )
+      )
+    }
+    validation = validateRation(
+      safeTargetCows,
+      optimized,
+      availableFeeds
+    )
+
+    // تكميل معدني بعد الاستبدال: تقليل الخشن قد يفتح عجز
+    // Ca/P لم يكن موجودًا عند اختيار المكمل الأول، فيُزاد
+    // مكمل مناسب (كربونات/فوسفات ثنائي الكالسيوم) ضمن سقف
+    // عملي إجمالي 350غ/رأس للمكملات المعدنية غير الملح/البريمكس
+    for (let guard = 0; guard < 3; guard += 1) {
+      validation = validateRation(
+        safeTargetCows,
+        optimized,
+        availableFeeds
+      )
+      const deficits = {
+        calcium: mineralNeeds.calcium - validation.totalCalcium,
+        phosphorus:
+          mineralNeeds.phosphorus - validation.totalPhosphorus,
+        magnesium:
+          mineralNeeds.magnesium - validation.totalMagnesium,
+      }
+      if (
+        deficits.calcium <= 1 &&
+        deficits.phosphorus <= 1 &&
+        deficits.magnesium <= 1
+      ) {
+        break
+      }
+      const currentMineralKg = optimized
+        .filter((component) => {
+          const feed = getIngredient(component.ingredientId)
+          return (
+            feed?.type === "mineral" &&
+            !isSaltFeed(feed) &&
+            !isPremixFeed(feed)
+          )
+        })
+        .reduce((sum, component) => sum + component.quantity, 0)
+      const roomKg =
+        0.35 * safeTargetCows.length - currentMineralKg
+      if (roomKg <= 0.001) break
+
+      const candidates = mineralFeeds
+        .map((feed) => {
+          const quantities = [
+            deficits.calcium > 1 &&
+            getSafeNonNegativeNumber(feed.calcium) > 0
+              ? deficits.calcium /
+                getSafeNonNegativeNumber(feed.calcium)
+              : 0,
+            deficits.phosphorus > 1 &&
+            getSafeNonNegativeNumber(feed.phosphorus) > 0
+              ? deficits.phosphorus /
+                getSafeNonNegativeNumber(feed.phosphorus)
+              : 0,
+            deficits.magnesium > 1 &&
+            getSafeNonNegativeNumber(feed.magnesium) > 0
+              ? deficits.magnesium /
+                getSafeNonNegativeNumber(feed.magnesium)
+              : 0,
+          ]
+          const quantity = Math.min(
+            roomKg,
+            Math.max(...quantities),
+            getRemainingAvailability(feed)
+          )
+          const covered =
+            Math.min(
+              Math.max(0, deficits.calcium),
+              quantity *
+                getSafeNonNegativeNumber(feed.calcium)
+            ) +
+            Math.min(
+              Math.max(0, deficits.phosphorus),
+              quantity *
+                getSafeNonNegativeNumber(feed.phosphorus)
+            ) +
+            Math.min(
+              Math.max(0, deficits.magnesium),
+              quantity *
+                getSafeNonNegativeNumber(feed.magnesium)
+            )
+          return { feed, quantity, covered }
+        })
+        .filter((candidate) => candidate.quantity > 0.001)
+        .sort((a, b) => b.covered - a.covered)
+
+      const chosen = candidates[0]
+      if (!chosen) break
+      if (addComponent(chosen.feed, chosen.quantity) <= 0) break
+    }
+  }
+
+  // ========================================
   // تطبيق حد التكلفة
   // ========================================
 

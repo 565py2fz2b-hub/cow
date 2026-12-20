@@ -16,7 +16,8 @@ export function getAggregateNeeds(
   dietPdiPerUfl?: number,
   // قيم العلف الخشن الأساسي لتصحيح E في سياق عليقة معلومة.
   // غيابها (عرض الاحتياجات قبل تركيب عليقة) يعني تقدير E
-  // بقيم مرجعية هي مركز جدول TD (VEF=0.975، UFL=0.825)
+  // بقيم خشن نموذجي من المكتبة (سيلاج عشب VEF=1.00،
+  // UFL=0.88) لا مركز جدول TD، تقريبًا من E الفعلي
   // حتى لا يبدو هدف العرض أقل من هدف المحسّن/التحقق؛
   // المحسّن والتحقق يمرران قيم الخشن الفعلي فيستبدلان
   // التقدير. correctionEEstimated يصرّح بذلك للعرض.
@@ -44,7 +45,7 @@ export function getAggregateNeeds(
   intakeCapacityUEL: number
   // ماء شرب حر تقديري (لتر/يوم، Murphy 1983) — انظر cow-needs
   waterLiters: number
-  // true إن كان correctionE تقديرًا مرجعيًا (مركز جدول TD)
+  // true إن كان correctionE تقديرًا (خشن نموذجي من المكتبة)
   // لا قيمة علف خشن فعلي — للعرض الصريح في بطاقة الاحتياجات
   correctionEEstimated: boolean
 } {
@@ -56,6 +57,7 @@ export function getAggregateNeeds(
     correctionE: 0,
     mobilisation: 0,
     weightChangeAdjustment: 0,
+    growthGainMerged: false,
     total: 0,
   }
 
@@ -84,12 +86,14 @@ export function getAggregateNeeds(
 
   const safeCows = Array.isArray(cows) ? cows.filter(Boolean) : []
 
-  // تقدير E المرجعي عند غياب قيم خشن فعلية (انظر أعلاه)
+  // تقدير E عند غياب قيم خشن فعلية (انظر أعلاه)
   const correctionEEstimated = energyOptions === undefined
   const effectiveEnergyOptions: EnergyNeedsOptions =
     energyOptions ?? {
-      forageFillValue: INRA_STANDARDS.CORRECTION_E.CENTER_VEF,
-      forageUfl: INRA_STANDARDS.CORRECTION_E.CENTER_UFL,
+      forageFillValue:
+        INRA_STANDARDS.CORRECTION_E.ESTIMATED_FORAGE_VEF,
+      forageUfl:
+        INRA_STANDARDS.CORRECTION_E.ESTIMATED_FORAGE_UFL,
     }
 
   if (safeCows.length === 0) {
@@ -159,6 +163,10 @@ export function getAggregateNeeds(
       getSafeNonNegativeNumber(
         cowEnergy.weightChangeAdjustment
       )
+
+    energy.growthGainMerged =
+      Boolean(energy.growthGainMerged) ||
+      Boolean(cowEnergy.growthGainMerged)
 
     energy.total +=
       getSafeNonNegativeNumber(

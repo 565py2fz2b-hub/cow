@@ -361,7 +361,7 @@ export function RationFormulation({
       {activeCows.length > 0 && (
         <>
           {/* الاحتياجات الغذائية */}
-          <NutritionNeedsCard {...{ targetIsMixed, aggregateNeeds, headCount, safeHeadCount }} />
+          <NutritionNeedsCard {...{ targetIsMixed, aggregateNeeds, headCount, safeHeadCount, activeCows }} />
 
           {/* إنشاء العليقة */}
           <RationGenerator {...{ setGenerationMode, generationMode, handleAutoGenerate, analyzing, targetIsMixed, targetIsLactating, selectedTemplateId, setSelectedTemplateId, formulaTemplates, templateTotalKg, setTemplateTotalKg, handleApplyTemplate, feedLibrary, setShowAddIngredient }} />

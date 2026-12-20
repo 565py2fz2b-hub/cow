@@ -43,15 +43,15 @@ test("عرض الاحتياجات: E تقديري مرجعي مصرّح به و�
   const animal = exampleCow()
   const needs = getAggregateNeeds([animal])
 
-  // E عند مركز TD ‏(0.94 عند 25كغ) مقاسًا على حليب 18:
-  // 0.94 × 18/25 = 0.677
+  // E بخشن نموذجي من المكتبة (سيلاج عشب VEF=1.00/UFL=0.88):
+  // ‏1.242 عند 25كغ مقاسًا على حليب 18 = 0.894
   assert.equal(needs.correctionEEstimated, true)
   assert.ok(
-    Math.abs((needs.energy.correctionE ?? 0) - 0.677) < 0.01,
+    Math.abs((needs.energy.correctionE ?? 0) - 0.894) < 0.01,
     `correctionE ${needs.energy.correctionE}`
   )
-  // الإجمالي كان 16.45 بلا E، فصار ~17.13
-  assert.ok(Math.abs(needs.energy.total - 17.13) < 0.02)
+  // الإجمالي كان 16.45 بلا E، فصار ~17.35
+  assert.ok(Math.abs(needs.energy.total - 17.35) < 0.02)
 
   // بتمرير قيم خشن فعلية لا تقدير: العلم false والقيمة من الخشن
   const actual = getAggregateNeeds([animal], undefined, {
@@ -59,7 +59,7 @@ test("عرض الاحتياجات: E تقديري مرجعي مصرّح به و�
     forageUfl: 0.94,
   })
   assert.equal(actual.correctionEEstimated, false)
-  assert.ok((actual.energy.correctionE ?? 0) > 0.677)
+  assert.ok((actual.energy.correctionE ?? 0) > 0.894)
 
   // خيارات فارغة صريحة (محسّن/تحقق بلا خشن): E=0 كما كان
   const none = getAggregateNeeds([animal], undefined, {})
