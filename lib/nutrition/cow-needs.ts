@@ -377,13 +377,17 @@ export function calculateMobilisation(cow: Cow): number {
     cow.potential305MilkKg,
     Number.NaN
   )
-  const potential = clampNumber(
+  // كامن مُدخل فعلًا يُحترم كما هو (3000 يبقى 3000 فيعطي
+  // أساسًا سالبًا يُصفَّر أدناه، لا يُرفع قسرًا إلى 4000)؛
+  // حد MIN يخص التقدير عند غياب الحقل فقط
+  const potential =
     Number.isFinite(enteredPotential) && enteredPotential > 0
-      ? enteredPotential
-      : milk * standard.POTENTIAL_ESTIMATE_FACTOR,
-    standard.MIN_POTENTIAL_KG,
-    standard.MAX_POTENTIAL_KG
-  )
+      ? Math.min(enteredPotential, standard.MAX_POTENTIAL_KG)
+      : clampNumber(
+          milk * standard.POTENTIAL_ESTIMATE_FACTOR,
+          standard.MIN_POTENTIAL_KG,
+          standard.MAX_POTENTIAL_KG
+        )
 
   const base = Math.max(
     0,
@@ -413,16 +417,53 @@ export function calculateMobilisation(cow: Cow): number {
       ? clampNumber(calvingBcsRaw, 1, 5)
       : getSafeBodyConditionScore(cow)
 
-  const bcsFactor = clampNumber(
+  let bcsFactor = clampNumber(
     1 + standard.BCS_SLOPE * (calvingBcs - standard.BCS_REFERENCE),
     standard.BCS_FACTOR_MIN,
     standard.BCS_FACTOR_MAX
   )
 
+  // BCS الحالي هبط فعلًا: note الولادة العالية لا ترفع
+  // التعبئة بعد — تجميد العامل عند 1.0 عند ≤2.75 وإيقاف
+  // الزيادة تمامًا (عامل ≤1.0) عند ≤2.5
+  const currentBcs = getSafeBodyConditionScore(cow)
+  if (
+    currentBcs <= standard.BCS_FREEZE_CURRENT ||
+    currentBcs <= standard.BCS_STOP_CURRENT
+  ) {
+    bcsFactor = Math.min(bcsFactor, 1)
+  }
+
+  // السقف بعد ضرب العامليْن لا قبلهما، وإلا تجاوزته بقرة
+  // سمينة عند الولادة (5.3×1.225=6.49 عند BCS ولادة 4.5)
   const mobilisation = base * weekFactor * bcsFactor
   return Number.isFinite(mobilisation)
-    ? Math.max(0, mobilisation)
+    ? clampNumber(mobilisation, 0, standard.MAX_UFL_PER_DAY)
     : 0
+}
+
+/**
+ * تعبئة تقديرية (منهجية TD) سارية على هذه البقرة: ΔBW
+ * غائب تمامًا، بداية إدرار (≤60 يومًا)، وتعبئة موجبة.
+ * عندها يبني المحسّن نحو الاحتياج قبل التعبئة ويملأ
+ * السعة الآمنة، والتعبئة الفعلية هي العجز المتبقي فقط.
+ * ΔBW الصريح (حتى صفر) يلغيها فيخرج من هذا التعريف.
+ */
+export function getEstimatedMobilisation(cow: Cow): number {
+  const weightChangeRaw = getSafeNumber(
+    cow.dailyWeightChangeKg,
+    Number.NaN
+  )
+  if (Number.isFinite(weightChangeRaw)) {
+    return 0
+  }
+  if (
+    getSafeNonNegativeNumber(cow.daysInMilk) >
+    INRA_STANDARDS.MOBILISATION.EARLY_LACTATION_DAYS
+  ) {
+    return 0
+  }
+  return calculateMobilisation(cow)
 }
 
 /**

@@ -250,7 +250,14 @@ export function NutritionNeedsCard(props: any) {
                         {aggregateNeeds.energy.weightChangeAdjustment.toFixed(
                           2
                         )}{" "}
-                        UFL
+                        UFL (الاحتياج قبلها{" "}
+                        {(
+                          aggregateNeeds.energy.total +
+                          aggregateNeeds.energy.mobilisation
+                        ).toFixed(2)}{" "}
+                        UFL؛ المحسّن يملأ السعة الآمنة نحو
+                        الإجمالي والتعبئة الفعلية هي العجز
+                        المتبقي فقط)
                       </p>
                     )}
 
@@ -280,7 +287,7 @@ export function NutritionNeedsCard(props: any) {
                     {(aggregateNeeds.energy.mobilisation ?? 0) >
                       0 && (
                       <p>
-                        تعبئة الاحتياطي: −
+                        أقصى تعبئة احتياطي مسموحة: −
                         {aggregateNeeds.energy.mobilisation.toFixed(
                           2
                         )}{" "}

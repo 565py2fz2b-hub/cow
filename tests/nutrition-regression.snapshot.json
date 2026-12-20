@@ -508,6 +508,12 @@
       "targetContainsOnlyCloseUpAnimals": false,
       "rationCost": 0,
       "isBalanced": false,
+      "balanceReasons": [
+        "العليقة فارغة"
+      ],
+      "grossEnergyNeed": 18.0252,
+      "maxMobilisationUfl": 0,
+      "residualMobilisationUflPerHead": 0,
       "warnings": [
         "⚠️ العليقة فارغة أو جميع الكميات تساوي صفرًا",
         "⚠️ نقص في الطاقة 100.0% (0.0 مقابل 18.0 UFL)",
@@ -634,6 +640,15 @@
       "targetContainsOnlyCloseUpAnimals": false,
       "rationCost": 4.263,
       "isBalanced": false,
+      "balanceReasons": [
+        "استغلال سعة الاستهلاك 77% (14.9 من 19.3 كغ MS، المطلوب 85–110% للحلوب)",
+        "طاقة 13.79 UFL مقابل صافي 19.30 وإجمالي قبل التعبئة 19.30 (توازن -28.6%، المطلوب ≥−5% ودون الإجمالي+10%)",
+        "بروتين 1294 مقابل 1891 g PDI (توازن -31.6%، المطلوب −5% إلى +15%)",
+        "معادن: Ca -58.9%، P -37.0%، Mg -42.4% (0.17% MS، سقف 0.50%)، Ca:P 1.30 (المطلوب 1.5–2.5)"
+      ],
+      "grossEnergyNeed": 19.302,
+      "maxMobilisationUfl": 0,
+      "residualMobilisationUflPerHead": 0,
       "warnings": [
         "⚠️ سعة استهلاك غير مستغلة: 4.5 كغ MS تقريبًا",
         "⚠️ نقص في الطاقة 28.6% (13.8 مقابل 19.3 UFL)",
