@@ -221,7 +221,7 @@ export function NutritionNeedsCard(props: any) {
               </div>
 
               <p className="text-xs text-gray-600">
-                ماء الشرب تقدير بمعادلة Murphy et al. 1983 (NRC 2001) من المادة
+                ماء الشرب تقدير إرشادي بمعادلة Murphy et al. 1983 (NRC 2001، دقتها R²=0.59 فلا تُقرأ قياسًا مطلقًا) من المادة
                 الجافة المتوقعة والحليب، بافتراض صوديوم 0.2% من MS
                 {aggregateNeeds.waterTemperatureAssumed
                   ? " وعلى افتراض حرارة صغرى 15°م (لم تُدخل) — أدخل الحرارة الصغرى في بيانات البقرة صيفًا، فكل درجة فوقها ترفع الماء 1.20 لتر/رأس"

@@ -5,7 +5,7 @@ import { INRA_STANDARDS } from "@/data/nutrition"
 import { getSafeNonNegativeNumber, getSafeNumber, clampNumber } from "./numeric"
 import { isCloseUpAnimal, isDryCowAnimal, isHeiferAnimal, getEffectiveDaysPregnant } from "./animal-classification"
 import { getAggregateNeeds } from "./aggregate-needs"
-import { calculateWaterNeeds, getEstimatedMobilisation } from "./cow-needs"
+import { calculateDryCowWaterNeeds, calculateWaterNeeds, getEstimatedMobilisation } from "./cow-needs"
 import { analyzeGroupAllotment } from "./group-allotment"
 import { analyzeSubstitution, calculateActualIntakeCapacity, calculateRationCost, dedupeFeeds } from "./ration-totals"
 import type { RationValidationResult } from "./types"
@@ -55,6 +55,8 @@ export function validateRation(
   let totalPhosphorus = 0
   let totalMagnesium = 0
   let totalSodium = 0
+  let totalAsFedKg = 0
+  let totalCrudeProteinKg = 0
   let forageDryMatter = 0
   // PDIN وCa_abs/P_abs: تُجمع فقط إن توفرت لكل مكوّن مستعمل،
   // وإلا null مع تصريح بأن الفحص ناقص (لا تخمين قيم)
@@ -171,6 +173,12 @@ export function validateRation(
         )
 
       totalDM += quantity
+      const dmFraction =
+        clampNumber(getSafeNonNegativeNumber(ingredient.dryMatter), 1, 100) / 100
+      totalAsFedKg += quantity / dmFraction
+      totalCrudeProteinKg +=
+        quantity *
+        (clampNumber(getSafeNonNegativeNumber(ingredient.crudeProtein), 0, 100) / 100)
 
       totalUFL +=
         quantity *
@@ -796,14 +804,19 @@ export function validateRation(
     if (
       Number.isFinite(calvingBcs) &&
       Number.isFinite(currentBcs) &&
-      calvingBcs - currentBcs >=
-        INRA_STANDARDS.MOBILISATION.KETOSIS_BCS_DROP
+      calvingBcs - currentBcs >
+        INRA_STANDARDS.MOBILISATION.BCS_DROP_WARN
     ) {
+      const drop = calvingBcs - currentBcs
+      const strong =
+        drop >= INRA_STANDARDS.MOBILISATION.KETOSIS_BCS_DROP
       warnings.push(
-        `🟡 هبوط حالة جسم سريع (${label}): من ${calvingBcs.toFixed(2)} عند الولادة إلى ${currentBcs.toFixed(2)} (−${(calvingBcs - currentBcs).toFixed(2)} نقطة) خلال أول 60 يومًا، فوق الوتيرة السليمة`
+        strong
+          ? `🔴 هبوط حالة جسم سريع (${label}): من ${calvingBcs.toFixed(2)} عند الولادة إلى ${currentBcs.toFixed(2)} (−${drop.toFixed(2)} نقطة) خلال أول 60 يومًا — عند/فوق 0.75، وتيرة تعبئة خطرة مرتبطة بفرط الكيتونيات`
+          : `🟡 فقدان حالة جسم (${label}): من ${calvingBcs.toFixed(2)} عند الولادة إلى ${currentBcs.toFixed(2)} (−${drop.toFixed(2)} نقطة) خلال أول 60 يومًا — فوق 0.5، راقب الكيتونات والابتلاع`
       )
       recommendations.push(
-        "قلّل تعبئة الاحتياطي برفع سحب الطاقة من العليقة وراقب BCS أسبوعيًا"
+        "قلّل تعبئة الاحتياطي برفع سحب الطاقة من العليقة وراقب BCS وBHB أسبوعيًا"
       )
     }
   }
@@ -862,6 +875,38 @@ export function validateRation(
           )
           recommendations.push(
             "حدّد تاريخ التجفيف وخفّض الإدرار تدريجيًا قبل موعده"
+          )
+        }
+      }
+
+      // مدة تجفيف مثلى 40–60 يومًا (مرجع فيزيولوجيا 2026):
+      // جافة أصلًا ومتبقٍّ للولادة <40 = تجفيف قصير،
+      // ومتبقٍّ >70 وهي جافة = تجفيف طويل؛ كلاهما يخفض
+      // إنتاج الموسم التالي. الاستنتاج من أيام الحمل عند
+      // غياب تاريخ تجفيف صريح في بيانات البقرة.
+      if (
+        isDryCowAnimal(cow) &&
+        daysPregnant !== undefined &&
+        daysPregnant > 0
+      ) {
+        const remainingDry =
+          INRA_STANDARDS.GESTATION.LENGTH_DAYS - daysPregnant
+        if (
+          remainingDry >= 0 &&
+          remainingDry < clinical.DRY_PERIOD_MIN_DAYS
+        ) {
+          warnings.push(
+            `🟡 تجفيف قصير (${label}): متبقٍّ ~${Math.round(remainingDry)} يومًا للولادة وهي جافة — دون مدى 40–60 يومًا الأمثل، خطر انخفاض إنتاج الموسم القادم ولبأ أضعف`
+          )
+          recommendations.push(
+            "راقب الضرع واللبأ عند الولادة، وخطّط تجفيف الموسم القادم قبل الولادة بـ40–60 يومًا"
+          )
+        } else if (remainingDry > clinical.DRY_PERIOD_LONG_DAYS) {
+          warnings.push(
+            `🟡 تجفيف طويل (${label}): متبقٍّ ~${Math.round(remainingDry)} يومًا للولادة وهي جافة أصلًا — فوق 70 يومًا، خطر سمنة وانخفاض إنتاج الموسم القادم`
+          )
+          recommendations.push(
+            "عليقة جفاف مخففة مضبوطة الطاقة بلا تسمين، ومراقبة BCS حتى الولادة؛ لا تنحيف قسري في الجفاف"
           )
         }
       }
@@ -1995,6 +2040,26 @@ export function validateRation(
         )
       : 0
 
+  // ماء الجافة Holter & Urban للمقارنة: يحتاج DM% وCP%
+  // العليقة الفعليين، متوفران هنا من المكونات؛ للجافة/
+  // العجلة العشار فقط، وMurphy يبقى المعتمد أعلاه.
+  const allDryOrPregnantHeifer =
+    safeTargetCows.length > 0 &&
+    safeTargetCows.every(
+      (cow) =>
+        isDryCowAnimal(cow) ||
+        (isHeiferAnimal(cow) && cow.pregnancyStatus === "pregnant")
+    )
+  const dryCowWaterLitersPerHead =
+    allDryOrPregnantHeifer && totalDM > 0 && totalAsFedKg > 0
+      ? calculateDryCowWaterNeeds({
+          dryMatterIntakeKg: totalDM / safeHeadCount,
+          dietDryMatterPercent: (totalDM / totalAsFedKg) * 100,
+          dietCrudeProteinPercent:
+            (totalCrudeProteinKg / totalDM) * 100,
+        })
+      : null
+
   const averagePerHead = {
     dryMatter:
       totalDM /
@@ -2068,6 +2133,7 @@ export function validateRation(
     totalMagnesium,
     totalSodium,
     waterLiters,
+    dryCowWaterLitersPerHead,
     totalPDIN: totalPDINValue,
     totalPDIE: totalPDI,
     limitingProtein,

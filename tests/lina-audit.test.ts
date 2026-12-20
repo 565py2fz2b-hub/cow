@@ -40,8 +40,8 @@ const lina: Cow = {
 
 test("ازدواج النمو: طاقة البكرة بالأكبر لا بالجمع، موحّدة مع PDI", () => {
   const energy = calculateEnergyNeeds(lina, {})
-  // max(نمو أول إدرار 0.70، كلفة كسب 0.25×3.0=0.75) = 0.75
-  assert.ok(Math.abs(energy.growth - 0.75) < 0.001)
+  // max(نمو أول إدرار 0.70، كلفة كسب 0.25×3.01=0.7525) = 0.7525
+  assert.ok(Math.abs(energy.growth - 0.7525) < 0.001)
   assert.equal(energy.weightChangeAdjustment, 0)
   assert.equal(energy.growthGainMerged, true)
   // PDI: max(55، 0.25×130=32.5) = 55
@@ -53,7 +53,7 @@ test("ازدواج النمو: طاقة البكرة بالأكبر لا بال�
     {}
   )
   assert.equal(adult.growth, 0)
-  assert.ok(Math.abs((adult.weightChangeAdjustment ?? 0) - 0.9) < 0.001)
+  assert.ok(Math.abs((adult.weightChangeAdjustment ?? 0) - 0.903) < 0.001)
   assert.equal(adult.growthGainMerged, false)
 
   // بكرة بلا ΔBW: نمو أول إدرار فقط

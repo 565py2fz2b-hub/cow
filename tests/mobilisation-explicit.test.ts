@@ -71,7 +71,7 @@ test("كسب صريح +0.3: كلفة كسب بلا تعبئة", () => {
   )
   assert.equal(energy.mobilisation, 0)
   assert.ok(
-    Math.abs((energy.weightChangeAdjustment ?? 0) - 0.9) <
+    Math.abs((energy.weightChangeAdjustment ?? 0) - 0.903) <
       0.001
   )
 })

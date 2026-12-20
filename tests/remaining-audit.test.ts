@@ -320,10 +320,10 @@ test("P2 Bella: عامل IL عند DIM45 موثق صغير ولا يكسر ال�
     calvingBodyConditionScore: 3.25,
     potential305MilkKg: 6500,
   }
-  // IL = 0.85+0.15×45/56 = 0.971 (خفض ~2.9% مقصود
+  // IL منشور مطبّع عند أسبوع8: IL(6.43)/IL(8)=0.974 (خفض ~2.3% مقصود
   // موثق في INTAKE_CAPACITY_EARLY_LACTATION، لا خطأ)
   assert.ok(
-    Math.abs(getEarlyLactationIntakeFactor(bella) - 0.971) < 0.002
+    Math.abs(getEarlyLactationIntakeFactor(bella) - 0.974) < 0.002
   )
   const v = validateRation([bella], optimizeRation([bella], library), library)
   assert.ok(v.energyBalance > -3, `${v.energyBalance}`)

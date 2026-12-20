@@ -326,7 +326,7 @@ test("economics: بلا حليب — costPerLiter ونسبة الكلفة null �
 
 test("dcad: معادلة mEq/kg MS بالغرامات", () => {
   const r = feedDcad(cornSilage) // Na 0.3, K 12, Cl 2.5, S 1.2
-  const expected = (0.3 / 23 + 12 / 39.1 - 2.5 / 35.45 - 1.2 / 16) * 1000
+  const expected = (0.3 / 22.99 + 12 / 39.1 - 2.5 / 35.45 - 1.2 / 16.03) * 1000
   close(r.dcadMeqPerKgMs as number, expected)
   assert.deepEqual(r.missing, [])
 })

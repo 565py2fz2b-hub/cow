@@ -119,7 +119,7 @@ test("ΔBW ‏-0.5 يخصم نحو 1.45 UFL (0.5×2.89 NRC) دون ازدواج 
     dailyWeightChangeKg: 0.5,
   })
   assert.equal(withGain.mobilisation, 0)
-  assert.ok(Math.abs(withGain.weightChangeAdjustment! - 1.5) < 0.01)
+  assert.ok(Math.abs(withGain.weightChangeAdjustment! - 1.505) < 0.01)
 })
 
 test("التحقق يحذّر عند تجاوز سقوف الدبس والنشا وغياب الملح والبريمكس", () => {

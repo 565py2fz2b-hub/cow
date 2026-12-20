@@ -3,19 +3,21 @@ import type { FeedIngredient } from "@/types"
 
 // ==========================================
 // BACA / DCAD (الفرق كاتيون–أنيون الغذائي) mEq/kg MS:
-//   DCAD = (Na/23 + K/39.1 − Cl/35.45 − S/16) × 1000
+//   DCAD = (Na/22.99 + K/39.10 − Cl/35.45 − S/16.03) × 1000
+//   أي بالمعاملات لكل غ/كغ: Na ‏43.5، K ‏25.58،
+//   Cl ‏28.21، S ‏62.38 (مرجع فيزيولوجيا 2026).
 // العناصر بالغرام/kg MS، والمقامات الأوزان المكافئة
-// (الكبريت ثنائي التكافؤ: 32/2 = 16).
+// (الكبريت ثنائي التكافؤ: 32.06/2 = 16.03).
 // غياب أي عنصر (خصوصًا Cl/S الاختياريين) = لا حساب،
 // يُرجع null مع قائمة الناقص بدل افتراض صفر صامت.
 // الأهداف موثقة في INRA_STANDARDS.DCAD_TARGETS.
 // ==========================================
 
 export const DCAD_EQUIVALENT_WEIGHTS = {
-  sodium: 23,
-  potassium: 39.1,
+  sodium: 22.99,
+  potassium: 39.1, // 39.10
   chloride: 35.45,
-  sulfur: 16,
+  sulfur: 16.03,
 } as const
 
 export type DcadElement = keyof typeof DCAD_EQUIVALENT_WEIGHTS

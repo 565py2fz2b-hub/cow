@@ -46,7 +46,8 @@ const DOCUMENTED: Record<string, [number, number, number, number, number]> = {
 const MUST_STAY_MISSING = [
   "f1", "f2", "f3", "f4", "f5", // أعلاف خشنة بلا مدخل مطابق/Cl-S منشور
   "c12", // رجيع الكسكس لا يطابق Wheat middlings
-  "c14", // دهن محمي خاص
+  // c14 دهن محمي: pdin/Cl/S أصفار بنيوية منذ PR26،
+  // وCa_abs/P_abs فقط يبقيان غائبين (يُفحص في اختبار PR26)
   "s1", // خميرة حية خاصة (ليست Brewers yeast)
   "m1", "m2", "m7", // CMV/بريمكس عام
   "f1_lab", "f2_lab", "f4_lab", "c1_lab", "c2_lab", "c5_lab", "c9_lab",
