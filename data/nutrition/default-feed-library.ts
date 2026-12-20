@@ -1,6 +1,13 @@
 // ==========================================
 // مكتبة الأعلاف الافتراضية (قيم INRA مرجعية غير مربوطة برموز جداول 2018 + تحاليل مخبرية)
 // DEFAULT FEED LIBRARY (INRA reference values + Lab Analysis)
+// الأساس الكلاسيكي 1988/2007 (Tables INRA/Agabriel) لا نموذج 2018
+// التفاعلي — انظر README. حقول starch/sugars/etherExtract (% MS)
+// متوسطات Feedipedia (INRAE/CIRAD/AFZ/FAO) حيث توفرت: ذرة نشا
+// ~73، شعير 59.7/سكريات 2.8/دهن 2.0، قمح 69.1/3.2/1.7، صويا
+// 5.7/9.2/1.8، كولزا 6.3/10.5/2.4، قطن سكريات 5.2/دهن 3.0،
+// نخالة قمح 23.1/7.2/3.9، لب بنجر 0.5/5.2/0.5، دبس قصب
+// سكريات 64.1/دهن 1.0. غياب الحقل = غير معروف لا صفر.
 // ==========================================
 
 export const DEFAULT_FEED_LIBRARY = [
@@ -270,9 +277,9 @@ export const DEFAULT_FEED_LIBRARY = [
   // ==========================================
   {
     id: "c1",
-    name: "حبوب الذرة / Maïs grain",
-    nameAr: "حبوب الذرة",
-    nameFr: "Maïs grain",
+    name: "ذرة مجروشة / Maïs grain concassé",
+    nameAr: "ذرة مجروشة",
+    nameFr: "Maïs grain concassé",
     type: "concentrate" as const,
     dryMatter: 86,
     crudeProtein: 9.0,
@@ -281,6 +288,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.22,
     ndf: 10,
     adf: 3,
+    starch: 73, // % MS
+    sugars: 1.5, // % MS
+    etherExtract: 4.0, // % MS
     calcium: 0.3,
     phosphorus: 3.0,
     magnesium: 1.2,
@@ -306,6 +316,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.25,
     ndf: 9.2,
     adf: 2.8,
+    starch: 73, // % MS
+    sugars: 1.5, // % MS
+    etherExtract: 4.0, // % MS
     calcium: 0.4,
     phosphorus: 3.2,
     magnesium: 1.3,
@@ -332,6 +345,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.15,
     ndf: 18,
     adf: 5,
+    starch: 59.7, // % MS
+    sugars: 2.8, // % MS
+    etherExtract: 2.0, // % MS
     calcium: 0.6,
     phosphorus: 3.8,
     magnesium: 1.3,
@@ -357,6 +373,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.18,
     ndf: 17.3,
     adf: 4.8,
+    starch: 59.7, // % MS
+    sugars: 2.8, // % MS
+    etherExtract: 2.0, // % MS
     calcium: 0.7,
     phosphorus: 4.0,
     magnesium: 1.4,
@@ -383,6 +402,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.20,
     ndf: 12,
     adf: 4,
+    starch: 69.1, // % MS
+    sugars: 3.2, // % MS
+    etherExtract: 1.7, // % MS
     calcium: 0.5,
     phosphorus: 4.0,
     magnesium: 1.4,
@@ -437,6 +459,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.18,
     ndf: 12,
     adf: 7,
+    starch: 5.7, // % MS
+    sugars: 9.2, // % MS
+    etherExtract: 1.8, // % MS
     calcium: 3.5,
     phosphorus: 7.0,
     magnesium: 3.0,
@@ -462,6 +487,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.21,
     ndf: 11.5,
     adf: 6.8,
+    starch: 5.7, // % MS
+    sugars: 9.2, // % MS
+    etherExtract: 1.8, // % MS
     calcium: 3.8,
     phosphorus: 7.3,
     magnesium: 3.2,
@@ -488,6 +516,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.12,
     ndf: 25,
     adf: 15,
+    starch: 6.3, // % MS
+    sugars: 10.5, // % MS
+    etherExtract: 2.4, // % MS
     calcium: 7.0,
     phosphorus: 11.0,
     magnesium: 4.5,
@@ -538,6 +569,8 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.08,
     ndf: 28,
     adf: 18,
+    sugars: 5.2, // % MS
+    etherExtract: 3.0, // % MS
     calcium: 2.0,
     phosphorus: 12.0,
     magnesium: 5.5,
@@ -567,6 +600,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 0.85,
     ndf: 42,
     adf: 12,
+    starch: 23.1, // % MS
+    sugars: 7.2, // % MS
+    etherExtract: 3.9, // % MS
     calcium: 1.2,
     phosphorus: 12.0,
     magnesium: 5.0,
@@ -592,6 +628,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 0.88,
     ndf: 40.5,
     adf: 11.3,
+    starch: 23.1, // % MS
+    sugars: 7.2, // % MS
+    etherExtract: 3.9, // % MS
     calcium: 1.4,
     phosphorus: 12.5,
     magnesium: 5.3,
@@ -607,9 +646,9 @@ export const DEFAULT_FEED_LIBRARY = [
   },
   {
     id: "c10",
-    name: "لب البنجر / Pulpe de betterave",
-    nameAr: "لب البنجر",
-    nameFr: "Pulpe de betterave",
+    name: "لب بنجر مجفف / Pulpe de betterave déshydratée",
+    nameAr: "لب بنجر مجفف",
+    nameFr: "Pulpe de betterave déshydratée",
     type: "concentrate" as const,
     dryMatter: 89,
     crudeProtein: 10.0,
@@ -618,6 +657,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.08,
     ndf: 42,
     adf: 22,
+    starch: 0.5, // % MS
+    sugars: 5.2, // % MS
+    etherExtract: 0.5, // % MS
     calcium: 8.5,
     phosphorus: 1.2,
     magnesium: 2.0,
@@ -643,6 +685,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 0.98,
     ndf: 0,
     adf: 0,
+    starch: 0, // % MS
+    sugars: 64.1, // % MS
+    etherExtract: 1.0, // % MS
     calcium: 8.0,
     phosphorus: 0.8,
     magnesium: 3.5,
@@ -697,6 +742,7 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.70,
     ndf: 28,
     adf: 18,
+    etherExtract: 38, // % MS
     calcium: 2.5,
     phosphorus: 6.0,
     magnesium: 4.0,
@@ -722,6 +768,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 3.30,
     ndf: 0,
     adf: 0,
+    starch: 0, // % MS
+    sugars: 0, // % MS
+    etherExtract: 85, // % MS
     calcium: 25.0,
     phosphorus: 0.5,
     magnesium: 0.3,
@@ -889,6 +938,31 @@ export const DEFAULT_FEED_LIBRARY = [
     description: "مصدر مغنيسيوم نقي، وقاية من تكزز الحليب",
   },
   
+  {
+    id: "m7",
+    name: "بريمكس فيتامينات ومعادن دقيقة / Prémix oligo-vitamines",
+    nameAr: "بريمكس فيتامينات ومعادن دقيقة",
+    nameFr: "Prémix oligo-vitamines",
+    type: "mineral" as const,
+    dryMatter: 96,
+    crudeProtein: 0,
+    digestibleProtein: 0,
+    ufl: 0,
+    ufv: 0,
+    ndf: 0,
+    adf: 0,
+    calcium: 150,
+    phosphorus: 50,
+    magnesium: 20,
+    potassium: 0,
+    sodium: 50,
+    fillValue: 0.02, // قيمة الإشغال UEL/kg MS
+    price: 1.20,
+    availability: 500,
+    source: "Prémix standard (dose ~100 g/vache/jour)",
+    labAnalysis: false,
+    description: "فيتامينات A/D/E وعناصر دقيقة، جرعة قياسية نحو 100غ/بقرة/يوم",
+  },
   // ==========================================
   // أعلاف خاصة
   // ==========================================
@@ -905,6 +979,7 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 1.12,
     ndf: 2,
     adf: 1,
+    etherExtract: 2.4, // % MS
     calcium: 1.5,
     phosphorus: 15.0,
     magnesium: 2.5,

@@ -97,6 +97,7 @@ function isCow(value: unknown): value is Cow {
         "targetDailyGain",
         "calvingBodyConditionScore",
         "potential305MilkKg",
+        "dailyWeightChangeKg",
       ],
       ["isHeifer"]
     )
@@ -127,7 +128,7 @@ function isFeedIngredient(value: unknown): value is FeedIngredient {
     optionalFieldsValid(
       value,
       ["nameAr", "nameFr", "source", "description", "notes", "analysisDate"],
-      ["fillValue", "substitutionRate", "pdin", "calciumAbsorbable", "phosphorusAbsorbable"],
+      ["fillValue", "substitutionRate", "pdin", "calciumAbsorbable", "phosphorusAbsorbable", "starch", "sugars", "etherExtract"],
       ["labAnalysis"]
     )
   )

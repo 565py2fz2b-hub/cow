@@ -36,6 +36,7 @@ export interface Cow {
   housingSystem?: HousingSystem // إسكان/نشاط A1/A2/A3 — يعدّل صيانة الطاقة
   calvingBodyConditionScore?: number // note d'état عند الولادة — لتعبئة الاحتياطي؛ غيابها = BCS الحالي
   potential305MilkKg?: number // الإنتاج الكامن على 305 أيام (كغ) — للتعبئة؛ غيابه يُقدَّر من الإنتاج اليومي
+  dailyWeightChangeKg?: number // تغيّر الوزن اليومي ΔBW (كغ/يوم، سالب = فقدان) — يعدّل الطاقة الواجب تغطيتها؛ غيابه = تعبئة تقديرية فقط
 }
 
 // مجموعة إنتاج - لتصنيف الأبقار حسب مستوى الإنتاج وتغذية كل مجموعة بنفس الوجبة
@@ -73,6 +74,13 @@ export interface FeedIngredient {
   // Fibres
   ndf: number // % NDF (Neutral Detergent Fiber)
   adf: number // % ADF (Acid Detergent Fiber)
+
+  // كربوهيدرات ودهن (% من المادة الجافة) — اختيارية لقيود المحسّن
+  // والتحقق (نشا ≤28%، سكريات ≤8%، دهن خام ≤6% من MS العليقة).
+  // غيابها = غير معروف لا صفر، فلا تُحتسب في الفحص ويُصرَّح بنقصه.
+  starch?: number // % amidon / نشا
+  sugars?: number // % sucres totaux / سكريات كلية
+  etherExtract?: number // % matière grasse brute (EE) / دهن خام
   
   // Minéraux
   calcium: number // g/kg MS
@@ -204,6 +212,9 @@ export interface NutritionNeeds {
   // correctionE تُضاف، وmobilisation مقدار موجب يُخصم من total.
   correctionE?: number
   mobilisation?: number
+  // تعديل تغيّر الوزن ΔBW: كلفة اكتساب موجبة تُضاف إلى total؛
+  // ائتمان الفقدان يدخل في mobilisation الفعالة (لا ازدواج).
+  weightChangeAdjustment?: number
   total: number
 }
 

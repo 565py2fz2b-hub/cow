@@ -537,10 +537,46 @@ export function calculateEnergyNeeds(
     options?.forageUfl
   )
 
+  // تغيّر الوزن الصريح ΔBW وقاعدة عدم الازدواج مع التعبئة
+  // التقديرية: فقدان صريح يرفع الخصم إلى الأكبر بين ائتمان
+  // الفقدان (1.45 UFL/كغ) والتعبئة التقديرية لا مجموعهما،
+  // واكتساب صريح يلغي التعبئة ويضيف كلفة الاكتساب (3.0 UFL/كغ).
+  const weightChangeRaw = getSafeNumber(
+    cow.dailyWeightChangeKg,
+    Number.NaN
+  )
+  const weightChange = Number.isFinite(weightChangeRaw)
+    ? clampNumber(
+        weightChangeRaw,
+        -INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY,
+        INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY
+      )
+    : 0
+  const estimatedMobilisation = calculateMobilisation(cow)
+  let effectiveMobilisation = estimatedMobilisation
+  let weightChangeAdjustment = 0
+  if (weightChange < 0) {
+    effectiveMobilisation = Math.max(
+      estimatedMobilisation,
+      -weightChange *
+        INRA_STANDARDS.WEIGHT_CHANGE.LOSS_CREDIT_UFL_PER_KG
+    )
+  } else if (weightChange > 0) {
+    effectiveMobilisation = 0
+    weightChangeAdjustment =
+      weightChange *
+      INRA_STANDARDS.WEIGHT_CHANGE.GAIN_COST_UFL_PER_KG
+  }
+
   // التعبئة لا تتجاوز مجموع البنود حتى لا يصبح الاحتياج سالبًا
   const mobilisation = Math.min(
-    calculateMobilisation(cow),
-    maintenance + production + pregnancy + growth + correctionE
+    effectiveMobilisation,
+    maintenance +
+      production +
+      pregnancy +
+      growth +
+      correctionE +
+      weightChangeAdjustment
   )
 
   const total =
@@ -548,7 +584,8 @@ export function calculateEnergyNeeds(
     production +
     pregnancy +
     growth +
-    correctionE -
+    correctionE +
+    weightChangeAdjustment -
     mobilisation
 
   return {
@@ -558,6 +595,7 @@ export function calculateEnergyNeeds(
     growth,
     correctionE,
     mobilisation,
+    weightChangeAdjustment,
     total,
   }
 }
