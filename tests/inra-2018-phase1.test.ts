@@ -48,7 +48,7 @@ function near(
 
 test("المثال المرجعي 650كغ/30كغ/دهن3.5/بروتين3.0: طاقة وبروتين ومغنيسيوم مصححة", () => {
   const c = cow({})
-  const energy = calculateEnergyNeeds(c)
+  const energy = calculateEnergyNeeds(c, {}) // بلا E صراحة: مجموع البنود الأساسية
   // UFL/kg = 0.44 + 0.0055×(35−40) + 0.0033×(30−31) = 0.4092
   near(energy.production, 12.28, 0.02, "UFL production")
   near(energy.maintenance, 5.3, 0.01, "UFL maintenance")

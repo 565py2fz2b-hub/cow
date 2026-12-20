@@ -239,7 +239,7 @@ test("مثال عالي الإنتاج 680كغ/42كغ DIM60 حظيرة حرة", 
     bodyConditionScore: 2.75,
     housingSystem: "A2",
   })
-  const energy = calculateEnergyNeeds(hi)
+  const energy = calculateEnergyNeeds(hi, {}) // بلا E صراحة
   near(energy.maintenance, 6.03, 0.02, "maintenance A2")
   near(energy.production, 19.36, 0.02, "production")
   // كامن مقدّر 42×240=10080، أسبوع 8.6، BCS ‏2.75

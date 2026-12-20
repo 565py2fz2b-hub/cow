@@ -4,7 +4,16 @@ import { AlertCircle, Info } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 
 export function NutritionNeedsCard(props: any) {
-  const { targetIsMixed, aggregateNeeds, headCount, safeHeadCount } = props
+  const { targetIsMixed, aggregateNeeds, headCount, safeHeadCount, activeCows } = props
+  // نزول حالة مسجل مع ΔBW صريح ≥0: التعبئة التقديرية
+  // أُلغيت بالقيمة الصريحة، لا تجاهلًا لحقل note الولادة
+  const bcsDropWithExplicitGain = (activeCows ?? []).some(
+    (cow: { calvingBodyConditionScore?: number; bodyConditionScore: number; dailyWeightChangeKg?: number }) =>
+      cow.calvingBodyConditionScore !== undefined &&
+      cow.calvingBodyConditionScore > cow.bodyConditionScore &&
+      cow.dailyWeightChangeKg !== undefined &&
+      cow.dailyWeightChangeKg >= 0
+  )
 
   return (
     <>
@@ -75,6 +84,10 @@ export function NutritionNeedsCard(props: any) {
                 <div className="rounded-lg border border-blue-200 bg-white p-3 text-center">
                   <p className="text-xs text-gray-600">
                     طاقة UFL
+                    {aggregateNeeds.correctionEEstimated &&
+                      (aggregateNeeds.energy.correctionE ?? 0) > 0
+                      ? " (شامل E تقديري)"
+                      : ""}
                   </p>
 
                   <p className="text-2xl font-bold text-blue-900">
@@ -209,25 +222,48 @@ export function NutritionNeedsCard(props: any) {
                     </p>
 
                     <p>
-                      النمو:{" "}
+                      النمو
+                      {aggregateNeeds.energy.growthGainMerged
+                        ? " (نمو أول إدرار وكسب ΔBW مدمجان بالأكبر، دون جمع)"
+                        : ""}
+                      :{" "}
                       {aggregateNeeds.energy.growth.toFixed(
-                        1
+                        2
                       )}{" "}
                       UFL
                     </p>
+
+                    {(aggregateNeeds.energy.weightChangeAdjustment ?? 0) >
+                      0 && (
+                      <p>
+                        كسب الوزن ΔBW: +
+                        {aggregateNeeds.energy.weightChangeAdjustment.toFixed(
+                          2
+                        )}{" "}
+                        UFL
+                      </p>
+                    )}
 
                     {(aggregateNeeds.energy.correctionE ?? 0) >
                       0 && (
                       <p>
                         تصحيح E
                         {aggregateNeeds.correctionEEstimated
-                          ? " (تقديري مرجعي، يُستبدل بالخشن الفعلي في العليقة)"
+                          ? " (تقديري بخشن نموذجي، يُستبدل بالخشن الفعلي في العليقة)"
                           : ""}
                         : +
                         {aggregateNeeds.energy.correctionE.toFixed(
                           2
                         )}{" "}
                         UFL
+                      </p>
+                    )}
+
+                    {bcsDropWithExplicitGain && (
+                      <p className="text-xs text-gray-500">
+                        نزول الحالة منذ الولادة مسجل، لكن تعبئة
+                        الاحتياطي التقديرية أُلغيت لأن ΔBW الصريح
+                        (≥0) هو المرجع الحالي.
                       </p>
                     )}
 

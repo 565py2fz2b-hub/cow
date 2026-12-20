@@ -225,6 +225,9 @@ export interface NutritionNeeds {
   // تعديل تغيّر الوزن ΔBW: كلفة اكتساب موجبة تُضاف إلى total؛
   // ائتمان الفقدان يدخل في mobilisation الفعالة (لا ازدواج).
   weightChangeAdjustment?: number
+  // true عند دمج نمو أول إدرار وكلفة كسب ΔBW>0 بالأكبر
+  // بدل الجمع (بكرة أول إدرار) — للعرض الصريح في البطاقة
+  growthGainMerged?: boolean
   total: number
 }
 
