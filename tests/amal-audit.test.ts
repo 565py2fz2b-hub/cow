@@ -175,14 +175,14 @@ test("تنبيهات FPR أول 100 يوم وهبوط BCS أول 60 ولا تغ�
   )
   assert.equal(validation.isBalanced, true)
 
-  // DIM90 داخل نافذة FPR ‏100 يوم (PR #27): مراقبة
-  // صفراء عند 1.45 تبقى، وهبوط BCS يصمت بعد 60
+  // DIM90 داخل نافذة FPR ‏100 يوم: 1.45 مع هبوط 0.75
+  // أحمر مرقّى (رتابة)، وتنبيه هبوط BCS يصمت بعد 60
   const late = validateRation(
     [{ ...amal, daysInMilk: 90 }],
     ration,
     library
   )
-  assert.ok(late.warnings.some((w) => w.includes("مراقبة كيتوزية")))
+  assert.ok(late.warnings.some((w) => w.includes("خطر كيتوزية مرتفع مرقّى")))
   assert.ok(!late.warnings.some((w) => w.includes("هبوط حالة جسم")))
   const afterWindow = validateRation(
     [{ ...amal, daysInMilk: 120 }],

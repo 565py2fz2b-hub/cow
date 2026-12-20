@@ -304,14 +304,18 @@ test("بند7 FPR عتبات مرجعية X02/X03/X06", () => {
   }).cows
   const byTag = (tag: string) =>
     rationOf(x.find((cow) => cow.earTag === tag)!)
-  // X02 ‏1.484 أصفر لا أحمر
+  // X02 ‏1.484 مع هبوط BCS ‏1.25: أحمر مرقّى مع BHB
+  // (رتابة: أشد من C01 ‏1.355/هبوط0.75 الأصفر المرقّى)
   const x02 = byTag("X02")
   assert.ok(
-    x02.warnings.some((w) => w.includes("مراقبة كيتوزية (")),
+    x02.warnings.some(
+      (w) =>
+        w.includes("خطر كيتوزية مرتفع مرقّى") && w.includes("BHB")
+    ),
     x02.warnings.join(" | ")
   )
   assert.ok(
-    !x02.warnings.some((w) => w.includes("خطر كيتوزية مرتفع"))
+    !x02.warnings.some((w) => w.includes("مراقبة كيتوزية ("))
   )
   // X03 ‏1.333 وهبوط 0.5 بالضبط: لا تنبيه FPR
   const x03 = byTag("X03")
@@ -352,4 +356,38 @@ test("بند7 FPR عتبات مرجعية X02/X03/X06", () => {
   )
   // بروتين الاحتياج لا يتأثر بتنبيهات FPR
   assert.ok(calculateProteinNeeds(base).total > 0)
+})
+
+
+test("بند7 رتابة FPR: أعلى نسبة وأكبر هبوط لا يخرج أخفّ", () => {
+  const severity = (ratio: number, drop: number) => {
+    const v = rationOf({
+      ...base,
+      daysInMilk: 30,
+      milkFat: ratio * 3,
+      milkProtein: 3,
+      bodyConditionScore: 3.5 - drop,
+      calvingBodyConditionScore: 3.5,
+    })
+    if (v.warnings.some((w) => w.includes("خطر كيتوزية مرتفع")))
+      return 2
+    if (v.warnings.some((w) => w.includes("كيتوزية"))) return 1
+    return 0
+  }
+  const ratios = [1.2, 1.33, 1.355, 1.4, 1.41, 1.48, 1.5, 1.51, 1.6]
+  const drops = [0, 0.5, 0.51, 0.75, 1.25]
+  for (const drop of drops)
+    for (let i = 1; i < ratios.length; i++)
+      assert.ok(
+        severity(ratios[i], drop) >= severity(ratios[i - 1], drop),
+        `ratio ${ratios[i]} drop ${drop}`
+      )
+  for (const ratio of ratios)
+    for (let i = 1; i < drops.length; i++)
+      assert.ok(
+        severity(ratio, drops[i]) >= severity(ratio, drops[i - 1]),
+        `ratio ${ratio} drop ${drops[i]}`
+      )
+  // الزوج الحرج: X02 أشد من C01
+  assert.ok(severity(1.484, 1.25) > severity(1.355, 0.75))
 })

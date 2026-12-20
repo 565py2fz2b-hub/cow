@@ -220,10 +220,22 @@ test("C01 FPR مرقّاة بهبوط BCS، والأصفر >1.40 والأحمر 
     c01.warnings.some((w) => w.includes("مراقبة كيتوزية مرقّاة")),
     c01.warnings.join(" | ")
   )
-  const yellow: Cow = { ...cow("C01"), milkFat: 4.5 } // 1.45
+  const yellow: Cow = {
+    ...cow("C01"),
+    milkFat: 4.5, // 1.45
+    bodyConditionScore: 3.25, // بلا هبوط: أصفر
+  }
   assert.ok(
     rationOf([yellow]).warnings.some((w) =>
       w.includes("مراقبة كيتوزية (")
+    )
+  )
+  // نفس النسبة مع هبوط 0.75: أحمر مرقّى (رتابة FPR)
+  const upgradedRed: Cow = { ...cow("C01"), milkFat: 4.5 }
+  assert.ok(
+    rationOf([upgradedRed]).warnings.some(
+      (w) =>
+        w.includes("خطر كيتوزية مرتفع مرقّى") && w.includes("BHB")
     )
   )
   const red: Cow = { ...cow("C01"), milkFat: 4.8 } // 1.55

@@ -813,7 +813,9 @@ export function validateRation(
   // عتبات FPR موحدة حسب المرجع (PR #27): طبيعي
   // 1.20–1.40، أصفر >1.40–1.50 أول 100 يوم (وترقية
   // 1.33–1.40 لمراقبة صفراء إن اجتمعت مع هبوط BCS
-  // >0.5)، أحمر >1.50 مع فحص BHB. هبوط BCS وحده
+  // >0.5، وترقية >1.40–1.50 لأحمر مع هبوط BCS >0.5
+  // حفظًا للرتابة: لا حالة أعلى FPR وأكبر هبوط أخفّ)،
+  // أحمر >1.50 مع فحص BHB. هبوط BCS وحده
   // يبقى تنبيهًا أول 60 يومًا كما كان.
   for (const cow of safeTargetCows) {
     if (!isLactatingCowAnimal(cow)) continue
@@ -843,6 +845,16 @@ export function validateRation(
       if (ratio > high) {
         warnings.push(
           `🔴 خطر كيتوزية مرتفع (${label}): TB/TP = ${ratio.toFixed(2)} فوق ${high.toFixed(2)} في أول 100 يوم — افحص BHB بالدم فورًا وراجع طاقة بداية الإدرار`
+        )
+        recommendations.push(
+          "فحص BHB بالدم اليوم، وكثافة طاقة أعلى ضمن حدود الألياف، ومراقبة ابتلاع/BCS يوميًا"
+        )
+      } else if (
+        ratio > watch &&
+        bcsDrop > INRA_STANDARDS.MOBILISATION.BCS_DROP_WARN
+      ) {
+        warnings.push(
+          `🔴 خطر كيتوزية مرتفع مرقّى (${label}): TB/TP = ${ratio.toFixed(2)} في مجال ${watch.toFixed(2)}–${high.toFixed(2)} مع هبوط BCS ‏${bcsDrop.toFixed(2)} نقطة (>0.5) في أول 100 يوم — افحص BHB بالدم فورًا وراجع طاقة بداية الإدرار`
         )
         recommendations.push(
           "فحص BHB بالدم اليوم، وكثافة طاقة أعلى ضمن حدود الألياف، ومراقبة ابتلاع/BCS يوميًا"
