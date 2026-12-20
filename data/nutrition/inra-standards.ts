@@ -1,6 +1,10 @@
 // ==========================================
-// معايير INRA 2018 لتغذية الأبقار الحلوب
-// INRA 2018 Standards for Dairy Cattle Nutrition
+// معايير تغذية الأبقار الحلوب — نظام INRA العاملي الكلاسيكي
+// (أساسًا INRA 1988 وAgabriel et al. 2007، مع إضافات موثقة
+// من NRC 2001 حيث يُذكر). ليست هذه معاملات نموذج INRA 2018
+// التفاعلي؛ انظر تدقيق الفجوات: docs/inra-2018-gap-audit.md
+// Dairy cattle standards — classical INRA factorial system
+// (mainly INRA 1988 / Agabriel 2007, NOT the INRA 2018 model)
 // ==========================================
 
 export const INRA_STANDARDS = {
@@ -12,18 +16,30 @@ export const INRA_STANDARDS = {
   ENERGY_MAINTENANCE: {
     // احتياجات الذات (الحفاظ على الحياة)
     // Formula: UFL_maintenance = 1.4 + (0.006 × الوزن بالكغ)
-    // Source: INRA 2018, Tables d'alimentation des bovins
+    // Source: INRA 1988 (صيغة كلاسيكية؛ صيانة 2018 هي 0.0536×PV^0.75
+    // ولا تُعتمد إلا مع تحديث قيم الأعلاف إلى أساس 1760 kcal — مرحلة 3)
     BASE: 1.4,
     WEIGHT_FACTOR: 0.006,
   },
   
   ENERGY_PRODUCTION: {
-    // احتياجات الإنتاج (للحليب)
-    // Formula: UFL_production = 0.44 × Milk Production (kg)
-    // Correction for fat: +0.15 UFL per 1% fat above 4%
-    // Source: INRA 2018
-    PER_KG_MILK: 0.44,
-    FAT_CORRECTION: 0.15, // تصحيح لكل 1% دهن فوق 4%
+    // احتياجات إنتاج الحليب — تصحيح متماثل الاتجاهين بتركيب الحليب:
+    // UFL/kg milk = 0.44 + 0.0055×(TB−40) + 0.0033×(TP−31)
+    // TB/TP بالغرام/كغ. المصدر: INRA الكلاسيكي (Agabriel et al. 2007)؛
+    // صيغة TB/TP الرسمية المحدثة في 2018 غير منشورة علنًا.
+    // (التصحيح القديم أحادي الاتجاه — زيادة فوق 4% دهن دون خصم تحتها —
+    // كان يبالغ بنحو 1 UFL عند دهن 3.5%؛ أُصلح في المرحلة 1.)
+    PER_KG_MILK_BASE: 0.44, // عند TB=40 وTP=31 غ/كغ
+    TB_REFERENCE: 40, // غ/كغ
+    TP_REFERENCE: 31, // غ/كغ
+    TB_COEFFICIENT: 0.0055, // UFL لكل غ/كغ دهن
+    TP_COEFFICIENT: 0.0033, // UFL لكل غ/كغ بروتين حقيقي
+    // افتراضيات عند غياب/فساد التركيب المدخل (%)
+    DEFAULT_MILK_FAT_PERCENT: 4.0,
+    DEFAULT_MILK_PROTEIN_PERCENT: 3.1,
+    // قصّ معقول لناتج UFL/كغ حليب ضد مدخلات متطرفة
+    MIN_PER_KG_MILK: 0.3,
+    MAX_PER_KG_MILK: 0.65,
   },
   
   // احتياجات الحمل تتغير حسب شهر الحمل (وليس رقماً ثابتاً)
@@ -49,7 +65,7 @@ export const INRA_STANDARDS = {
     // احتياجات النمو (للعجلات والبكاكير)
     // Growth needs for heifers
     // Formula: UFL_growth = 4.6 × (Expected Daily Gain in kg)
-    // Source: INRA 2018
+    // Source: INRA الكلاسيكي (قيمة تقريبية ثابتة لكل كغ زيادة)
     PER_KG_GAIN: 4.6, // UFL لكل كغ زيادة وزن يومية
     TARGET_DAILY_GAIN: {
       // الزيادة اليومية المستهدفة حسب العمر
@@ -67,22 +83,30 @@ export const INRA_STANDARDS = {
   PROTEIN_MAINTENANCE: {
     // احتياجات الذات
     // Formula: PDI_maintenance = 3.25 × (Body Weight)^0.75
-    // Source: INRA 2018 - Metabolic weight calculation
+    // Source: INRA 1988 (كلاسيكي؛ صيانة 2018 تضيف مكوّنًا مرتبطًا
+    // بالمادة الجافة المستهلكة MSI — مرحلة 3)
     FACTOR: 3.25,
     EXPONENT: 0.75, // الوزن الأيضي
   },
   
   PROTEIN_PRODUCTION: {
-    // احتياجات الإنتاج
-    // Formula: PDI_production = 48 g/kg milk
-    // Source: INRA 2018
-    PER_KG_MILK: 48,
+    // احتياجات إنتاج الحليب من البروتين الحقيقي TP:
+    // PDI (g/day) = Milk (kg) × TP (g/kg) ÷ effPDI
+    // effPDI ثابتة 0.64 هنا كخطوة أولى موثقة نحو effPDI المتغيرة
+    // في INRA 2018 (معامل منحنى effPDI غير منشور علنًا — مرحلة 3).
+    // عند TP=31 تعطي 48.4 غ/كغ، أي القيمة الكلاسيكية ≈48 غ/كغ
+    // التي كانت تُطبق ثابتة مهما كان بروتين الحليب.
+    EFF_PDI: 0.64,
+    DEFAULT_MILK_PROTEIN_PERCENT: 3.1, // TP=31 غ/كغ عند الغياب/الفساد
+    // قصّ معقول لـ TP المدخل (غ/كغ) ضد مدخلات متطرفة
+    MIN_TP_G_PER_KG: 15,
+    MAX_TP_G_PER_KG: 60,
   },
   
   PROTEIN_GROWTH: {
     // احتياجات النمو
     // Formula: PDI_growth = 270 g/kg daily gain
-    // Source: INRA 2018
+    // Source: INRA الكلاسيكي (قيمة تقريبية ثابتة لكل كغ زيادة)
     PER_KG_GAIN: 270, // غرام PDI لكل كغ زيادة وزن
   },
   
@@ -126,10 +150,16 @@ export const INRA_STANDARDS = {
       GROWTH: 0.06,
     },
     MAGNESIUM: {
-      // Formula: Mg = 20 + (0.4 × Milk Production)
+      // Formula: Mg = max(20 + 0.4×Milk, حد أدنى عملي للحلوب)
+      // الحد الأدنى العملي = 0.20% من المادة الجافة المتوقعة (DMI)
+      // — ممارسة شائعة (NASEM) لأن 20+0.4×حليب وحده يعطي 32 غ
+      // لبقرة 30 كغ حليب، أي ~0.14% MS وهو دون المستوى العملي.
+      // ملاحظة: INRA 2018 يعبّر عن Mg قابلًا للامتصاص (Mgabs)؛
+      // هذا الاحتياج إجمالي على الأساس الكلاسيكي (مرحلة لاحقة).
       MIN: 20,
       PRODUCTION: 0.4,
       GROWTH: 0.02, // غرام/كغ وزن
+      MIN_FRACTION_OF_DMI: 0.002, // 0.20% من DMI المتوقع (كغ→غ ×1000)
     },
     
     // النسب المثلى بين المعادن

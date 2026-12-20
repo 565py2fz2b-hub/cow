@@ -13,7 +13,8 @@ import type { Calf, Cow, FeedIngredient } from "@/types"
 
 // اختبارات الإصلاحات العلمية: معادن العجول العاملية (NRC 2001 /
 // NASEM 2021 / AFRC 1991 / J Dairy Sci 2019) وفصل سعة الإشغال
-// UEL (INRA / Agabriel 2007) عن سعة كغ المادة الجافة (NRC).
+// UEL (صيغة INRA 2018 المنشورة منذ المرحلة 1) عن سعة كغ
+// المادة الجافة (NRC).
 
 function calf(overrides: Partial<Calf>): Calf {
   return {
@@ -191,10 +192,18 @@ test("intake capacity UEL: rises with milk/weight, falls with BCS and late gesta
       })
     ) < base
   )
-  // أول الحلابة أقل من منتصفها (IL)
+  // صيغة 2018 لا مؤشر أيام حلابة فيها: DIM وحده لا يغيّر CI
+  // (أثر المرحلة يمر عبر إنتاج الحليب نفسه)
+  assert.equal(
+    calculateIntakeCapacityUEL(cow({ daysInMilk: 7 })),
+    base
+  )
+  // Ind_PDI: عليقة فقيرة البروتين (PDI/UFL منخفض) تنقّص CI
   assert.ok(
-    calculateIntakeCapacityUEL(cow({ daysInMilk: 7 })) <
-      base
+    calculateIntakeCapacityUEL(cow({}), 60) < base
+  )
+  assert.ok(
+    calculateIntakeCapacityUEL(cow({}), 120) > base
   )
 })
 
@@ -271,8 +280,11 @@ test("ration validation capacity is UEL / diet fill value, not kg DM / fill", ()
     [{ ingredientId: "hay", quantity: 10 }],
     [feed]
   )
+  // التحقق يمرر نسبة PDI/UFL العليقة (75/0.85) لمؤشر Ind_PDI
+  const dietPdiPerUfl = 75 / 0.85
   const expectedKg =
-    calculateIntakeCapacityUEL(target) / 1.25
+    calculateIntakeCapacityUEL(target, dietPdiPerUfl) /
+    1.25
   assert.ok(
     Math.abs(result.intakeCapacity - expectedKg) < 1e-9,
     `capacity ${result.intakeCapacity} vs UEL-based ${expectedKg}`
@@ -280,7 +292,7 @@ test("ration validation capacity is UEL / diet fill value, not kg DM / fill", ()
   assert.ok(
     Math.abs(
       result.intakeCapacityUEL -
-        calculateIntakeCapacityUEL(target)
+        calculateIntakeCapacityUEL(target, dietPdiPerUfl)
     ) < 1e-9
   )
   // لو استُعملت سعة الكغ NRC لكانت النتيجة مختلفة بوضوح

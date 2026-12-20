@@ -54,7 +54,7 @@ export function Header({ onMenuClick }: HeaderProps) {
             </span>
             <Leaf className="hidden h-3.5 w-3.5 text-emerald-700 sm:block" />
             <span className="text-xs font-bold text-emerald-800 sm:text-sm">
-              <span className="hidden sm:inline">Système </span>INRA 2018
+              <span className="hidden sm:inline">Système </span>INRA
             </span>
           </div>
         </div>

@@ -10,6 +10,7 @@ export interface RationValidationResult {
   totalNDF: number
   totalCalcium: number
   totalPhosphorus: number
+  totalMagnesium: number
   foragePercent: number
   energyDensity: number
   proteinDensity: number
@@ -27,6 +28,7 @@ export interface RationValidationResult {
   proteinBalance: number
   calciumBalance: number
   phosphorusBalance: number
+  magnesiumBalance: number
   calciumToPhosphorus: number
   headCount: number
   averagePerHead: {
@@ -35,6 +37,7 @@ export interface RationValidationResult {
     protein: number
     calcium: number
     phosphorus: number
+    magnesium: number
     intakeCapacity: number
     rationCost: number
   }

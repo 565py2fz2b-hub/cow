@@ -32,7 +32,7 @@ export interface FormulaTemplate {
   items: FormulaTemplateItem[]
 }
 
-// القيم أدناه مأخوذة من جداول INRA (2018 / مراجع تركيب الأعلاف الفرنسية الشائعة)
+// القيم أدناه مأخوذة من جداول INRA ومراجع تركيب الأعلاف الفرنسية الشائعة
 // باستثناء "Recyclage" (تقدير تقريبي - يختلف حسب مصدره الفعلي)
 // و"Prémix" (منتج تجاري، تركيبته تعتمد على الشركة المصنّعة - راجع البطاقة الفنية)
 export const formulaTemplates: FormulaTemplate[] = [

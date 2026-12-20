@@ -8,7 +8,10 @@ import { calculateEnergyNeeds, calculateProteinNeeds, calculateMineralNeeds, cal
 // ==========================================
 
 export function getAggregateNeeds(
-  cows: Cow[]
+  cows: Cow[],
+  // نسبة PDI/UFL في العليقة (غ/UFL) لمؤشر Ind_PDI في CI 2018؛
+  // غيابها يعني Ind_PDI=1 (نسبة ≈100)
+  dietPdiPerUfl?: number
 ): {
   energy: NutritionNeeds
   protein: NutritionNeeds
@@ -21,7 +24,7 @@ export function getAggregateNeeds(
 
   // سعة متوقعة كغ مادة جافة/يوم (NRC) — للمحسّن/الفجوات/العرض
   intakeCapacity: number
-  // سعة إشغال UEL/يوم (INRA) — للتحقق من العليقة وحاسبة F+C1+C2
+  // سعة إشغال UEL/يوم (INRA 2018) — للتحقق من العليقة وحاسبة F+C1+C2
   // سعة الكغ الفعلية = intakeCapacityUEL ÷ قيمة إشغال العليقة
   intakeCapacityUEL: number
 } {
@@ -152,7 +155,8 @@ export function getAggregateNeeds(
     intakeCapacityUEL +=
       getSafeNonNegativeNumber(
         calculateIntakeCapacityUEL(
-          cow
+          cow,
+          dietPdiPerUfl
         )
       )
   })

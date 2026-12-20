@@ -84,7 +84,7 @@ export function CalfNutrition({ calves, setCalves }: CalfNutritionProps) {
         </h1>
         <p className="text-gray-600">
           Calculez les besoins nutritionnels pour la croissance des nouveaux-nés. 
-          Sélectionnez la méthode de référence: INRA 2018 ou NRC 2001
+          Sélectionnez la méthode de référence: INRA (approché) ou NRC 2001
         </p>
       </motion.div>
 
@@ -534,12 +534,12 @@ function CalfGrowthAnalysisView({
             <p>
               <strong>Énergie de Maintenance:</strong> {calf.nutritionStandard === "INRA2018" ? "0.07" : "0.081"} × BW^0.75 UFL/jour
               <br/>
-              (INRA 2018: adapted from heifer formulas, conservative estimate)
+              (INRA: adapted from heifer formulas, conservative estimate)
             </p>
             <p>
               <strong>Énergie de Croissance:</strong> {calf.nutritionStandard === "INRA2018" ? "4.6" : "5.62"} × ADG UFL/jour
               <br/>
-              (INRA 2018: 4.6 UFL/kg gain; NRC 2001: 5.62 UFL/kg gain)
+              (INRA: 4.6 UFL/kg gain; NRC 2001: 5.62 UFL/kg gain)
             </p>
             <p>
               <strong>Protéines de Maintenance:</strong> {calf.nutritionStandard === "INRA2018" ? "2.9" : "2.9"} × BW^0.75 g PDI/jour

@@ -567,7 +567,7 @@ export function getNutritionStandardLabel(
     standard ===
     "INRA2018"
   ) {
-    return "INRA 2018"
+    return "INRA (تقريبي)"
   }
 
   if (

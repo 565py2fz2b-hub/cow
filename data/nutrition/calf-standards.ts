@@ -2,7 +2,7 @@
 // معايير تغذية الأبقار المولودة حديثاً (Veaux)
 // CALF NUTRITION STANDARDS
 // Conservative estimates for newborn calves (0-12 months)
-// Sources: INRA 2018 (adapted from heifer formulas), NRC 2001
+// Sources: INRA classical heifer formulas (adapted, approximate), NRC 2001
 // ==========================================
 
 // ==========================================
@@ -59,15 +59,15 @@ export const CALF_MINERAL_MODEL = {
 export const CALF_STANDARDS = {
   INRA2018: {
     // Energy maintenance: UFL/jour = BASE_FACTOR × BW^0.75
-    // Conservative estimate adapted from INRA 2018 heifer formulas
+    // Conservative estimate adapted from classical INRA heifer formulas
     ENERGY: {
       MAINTENANCE_BASE: 0.07,      // UFL per kg^0.75 (conservative - calves have lower metabolic rate per unit weight than adults)
-      GROWTH_FACTOR: 4.6,          // UFL per kg of ADG (same as heifers in INRA 2018)
+      GROWTH_FACTOR: 4.6,          // UFL per kg of ADG (classical INRA heifer value)
     },
     // Protein: PDI g/jour = FACTOR × BW^0.75
     PROTEIN: {
       MAINTENANCE_FACTOR: 2.9,     // g PDI per kg^0.75 (NRC-based, conservative)
-      GROWTH_FACTOR: 270,          // g PDI per kg of ADG (same as heifers in INRA 2018)
+      GROWTH_FACTOR: 270,          // g PDI per kg of ADG (classical INRA heifer value)
     },
     // المعادن: نموذج موحّد مصحح — انظر CALF_MINERAL_MODEL أعلاه
     // Estimated Dry Matter Intake: kg MS/jour
