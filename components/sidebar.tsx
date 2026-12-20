@@ -14,9 +14,9 @@ import {
   X,
   Brain,
   Moon,
-  Milk,
 } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { BrandLogo, BrandWordmark } from "@/components/brand-logo"
 
 interface SidebarProps {
   currentPage: string
@@ -70,18 +70,9 @@ export function Sidebar({ currentPage, setCurrentPage, isOpen, onClose }: Sideba
           className="pointer-events-none absolute -right-16 -top-16 h-44 w-44 rounded-full bg-amber-400/15 blur-3xl"
         />
         <div className="relative flex items-center justify-between gap-2 px-4 pb-4 pt-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-amber-300 to-amber-500 text-emerald-950 shadow-[0_10px_20px_-8px_hsl(38_92%_50%/0.8)]">
-              <Milk className="h-6 w-6" />
-            </div>
-            <div className="leading-tight">
-              <p className="text-[15px] font-extrabold tracking-tight text-white">
-                Dairy Pro Suite
-              </p>
-              <p className="text-[11px] font-medium text-emerald-200/70">
-                Gestion laitière • INRA
-              </p>
-            </div>
+          <div className="flex min-w-0 items-center gap-3">
+            <BrandLogo />
+            <BrandWordmark variant="dark" />
           </div>
           <Button
             variant="ghost"

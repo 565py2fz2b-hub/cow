@@ -1,8 +1,8 @@
 "use client"
 
 import { Menu, Leaf } from "lucide-react"
-import Image from "next/image"
 import { Button } from "@/components/ui/button"
+import { BrandLogo, BrandWordmark } from "@/components/brand-logo"
 
 interface HeaderProps {
   onMenuClick: () => void
@@ -25,28 +25,9 @@ export function Header({ onMenuClick, farmName, consultantName }: HeaderProps) {
             <Menu className="h-6 w-6" />
           </Button>
           <div className="flex min-w-0 items-center gap-2.5">
-            <div className="relative flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-2xl bg-gradient-to-br from-emerald-700 to-emerald-950 shadow-[0_8px_18px_-8px_hsl(158_72%_27%/0.8)] ring-1 ring-amber-300/50">
-              <Image
-                src="/logo-mark.png"
-                alt="Alae Kerrad"
-                fill
-                className="object-contain p-1"
-                priority
-              />
-            </div>
-            <div className="min-w-0 leading-tight">
-              <h1 className="truncate text-base font-extrabold tracking-tight text-emerald-950 sm:text-xl">
-                Dairy Pro Suite
-                <span className="ml-1.5 rounded-full bg-amber-400/90 px-1.5 py-0.5 align-middle text-[10px] font-extrabold text-amber-950">
-                  V7
-                </span>
-              </h1>
-              <p className="truncate text-[11px] font-medium text-emerald-900/60 sm:text-xs">
-                {farmName
-                  ? `${farmName}${consultantName ? ` • ${consultantName}` : ""}`
-                  : "Professional Edition v7 • by Alaeddine"}
-              </p>
-            </div>
+            <BrandLogo />
+            <h1 className="sr-only">Dairy Pro Suite V7</h1>
+            <BrandWordmark farmName={farmName} consultantName={consultantName} />
           </div>
         </div>
 

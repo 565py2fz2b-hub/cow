@@ -23,9 +23,11 @@ export const metadata: Metadata = {
   title: "Dairy Pro Suite V7 | إدارة القطيع وتكوين العلائق",
   description:
     "تطبيق لإدارة قطيع الأبقار والعجول ومجموعات الإنتاج، وتكوين علائق متوازنة وفق نظام INRA، مع مكتبة أعلاف وحاسبات تغذية ومساعد ذكاء اصطناعي.",
+  // أيقونة SVG داخل app/ تُبنى وتُنشر مع المصدر؛ لا اعتماد على
+  // مجلد public غير الموجود في نشر file-upload.
   icons: {
-    icon: "/favicon-mark.png",
-    apple: "/favicon-mark.png",
+    icon: "/icon.svg",
+    apple: "/icon.svg",
   },
 };
 
