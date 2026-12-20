@@ -219,7 +219,11 @@ export function NutritionNeedsCard(props: any) {
                     {(aggregateNeeds.energy.correctionE ?? 0) >
                       0 && (
                       <p>
-                        تصحيح E: +
+                        تصحيح E
+                        {aggregateNeeds.correctionEEstimated
+                          ? " (تقديري مرجعي، يُستبدل بالخشن الفعلي في العليقة)"
+                          : ""}
+                        : +
                         {aggregateNeeds.energy.correctionE.toFixed(
                           2
                         )}{" "}

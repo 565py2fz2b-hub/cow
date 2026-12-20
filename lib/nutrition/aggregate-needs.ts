@@ -1,5 +1,7 @@
 import type { Cow, NutritionNeeds } from "@/types"
 
+import { INRA_STANDARDS } from "@/data/nutrition"
+
 import { getSafeNonNegativeNumber } from "./numeric"
 import { calculateEnergyNeeds, calculateProteinNeeds, calculateMineralNeeds, calculateAbsorbableMineralNeeds, calculateIntakeCapacity, calculateWaterNeeds, calculateIntakeCapacityUEL, type EnergyNeedsOptions } from "./cow-needs"
 
@@ -12,7 +14,12 @@ export function getAggregateNeeds(
   // نسبة PDI/UFL في العليقة (غ/UFL) لمؤشر Ind_PDI في CI 2018؛
   // غيابها يعني Ind_PDI=1 (نسبة ≈100)
   dietPdiPerUfl?: number,
-  // قيم العلف الخشن الأساسي لتصحيح E في سياق عليقة معلومة
+  // قيم العلف الخشن الأساسي لتصحيح E في سياق عليقة معلومة.
+  // غيابها (عرض الاحتياجات قبل تركيب عليقة) يعني تقدير E
+  // بقيم مرجعية هي مركز جدول TD (VEF=0.975، UFL=0.825)
+  // حتى لا يبدو هدف العرض أقل من هدف المحسّن/التحقق؛
+  // المحسّن والتحقق يمرران قيم الخشن الفعلي فيستبدلان
+  // التقدير. correctionEEstimated يصرّح بذلك للعرض.
   energyOptions?: EnergyNeedsOptions
 ): {
   energy: NutritionNeeds
@@ -37,6 +44,9 @@ export function getAggregateNeeds(
   intakeCapacityUEL: number
   // ماء شرب حر تقديري (لتر/يوم، Murphy 1983) — انظر cow-needs
   waterLiters: number
+  // true إن كان correctionE تقديرًا مرجعيًا (مركز جدول TD)
+  // لا قيمة علف خشن فعلي — للعرض الصريح في بطاقة الاحتياجات
+  correctionEEstimated: boolean
 } {
   const energy: NutritionNeeds = {
     maintenance: 0,
@@ -73,6 +83,15 @@ export function getAggregateNeeds(
   let waterLiters = 0
 
   const safeCows = Array.isArray(cows) ? cows.filter(Boolean) : []
+
+  // تقدير E المرجعي عند غياب قيم خشن فعلية (انظر أعلاه)
+  const correctionEEstimated = energyOptions === undefined
+  const effectiveEnergyOptions: EnergyNeedsOptions =
+    energyOptions ?? {
+      forageFillValue: INRA_STANDARDS.CORRECTION_E.CENTER_VEF,
+      forageUfl: INRA_STANDARDS.CORRECTION_E.CENTER_UFL,
+    }
+
   if (safeCows.length === 0) {
     return {
       energy,
@@ -82,6 +101,7 @@ export function getAggregateNeeds(
       intakeCapacity,
       intakeCapacityUEL,
       waterLiters,
+      correctionEEstimated,
     }
   }
 
@@ -89,7 +109,7 @@ export function getAggregateNeeds(
     const cowEnergy =
       calculateEnergyNeeds(
         cow,
-        energyOptions
+        effectiveEnergyOptions
       )
 
     const cowProtein =
@@ -227,5 +247,6 @@ export function getAggregateNeeds(
     intakeCapacity,
     intakeCapacityUEL,
     waterLiters,
+    correctionEEstimated,
   }
 }

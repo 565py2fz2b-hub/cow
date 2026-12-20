@@ -659,6 +659,21 @@ export function calculateProteinNeeds(
   const pregnancy =
     resolvePregnancyStage(cow)?.pdi ?? 0
 
+  // نمو/كسب: العجلة بزيادة مستهدفة (270 غ/كغ). البالغة:
+  // الأكبر بين نمو أول إدرار وPDI كسب الوزن الصريح ΔBW>0
+  // (~130 غ/كغ، انظر WEIGHT_CHANGE) حتى لا يزدوج البندان
+  // على الكسب نفسه؛ ΔBW≤0 لا يضيف شيئًا.
+  const weightChangeRaw = getSafeNumber(
+    cow.dailyWeightChangeKg,
+    Number.NaN
+  )
+  const weightGainKg = Number.isFinite(weightChangeRaw)
+    ? clampNumber(
+        weightChangeRaw,
+        0,
+        INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY
+      )
+    : 0
   const growth =
     isHeifer
       ? getSafeNonNegativeNumber(
@@ -669,7 +684,11 @@ export function calculateProteinNeeds(
         getHeiferTargetDailyGain(
           cow
         )
-      : getFirstLactationGrowth(cow).pdi
+      : Math.max(
+          getFirstLactationGrowth(cow).pdi,
+          weightGainKg *
+            INRA_STANDARDS.WEIGHT_CHANGE.GAIN_PDI_PER_KG
+        )
 
   const total =
     maintenance +

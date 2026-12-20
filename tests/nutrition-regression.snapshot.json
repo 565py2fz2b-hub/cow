@@ -38,10 +38,10 @@
           "production": 12.9052,
           "pregnancy": 0,
           "growth": 0,
-          "correctionE": 0,
+          "correctionE": 1.0528,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
-          "total": 18.0252
+          "total": 19.078
         },
         "protein": {
           "maintenance": 403.810054338246,
@@ -61,7 +61,8 @@
         },
         "intakeCapacity": 21.803046025743,
         "intakeCapacityUEL": 16.724996069854,
-        "waterLiters": 95.819117323249
+        "waterLiters": 95.819117323249,
+        "correctionEEstimated": true
       }
     },
     "dry": {
@@ -124,7 +125,8 @@
         },
         "intakeCapacity": 13.6,
         "intakeCapacityUEL": 14.59653772588,
-        "waterLiters": 56.838
+        "waterLiters": 56.838,
+        "correctionEEstimated": true
       }
     },
     "growingHeifer": {
@@ -187,7 +189,8 @@
         },
         "intakeCapacity": 7.14,
         "intakeCapacityUEL": 7.48,
-        "waterLiters": 63.9852
+        "waterLiters": 63.9852,
+        "correctionEEstimated": true
       }
     },
     "closeUpHeifer": {
@@ -250,7 +253,8 @@
         },
         "intakeCapacity": 10.92,
         "intakeCapacityUEL": 11.44,
-        "waterLiters": 70.3356
+        "waterLiters": 70.3356,
+        "correctionEEstimated": true
       }
     }
   },
@@ -263,10 +267,10 @@
           "production": 23.9668,
           "pregnancy": 0,
           "growth": 0,
-          "correctionE": 0,
+          "correctionE": 1.9552,
           "mobilisation": 0,
           "weightChangeAdjustment": 0,
-          "total": 34.2068
+          "total": 36.162
         },
         "protein": {
           "maintenance": 807.620108676493,
@@ -286,7 +290,8 @@
         },
         "intakeCapacity": 42.137622037196,
         "intakeCapacityUEL": 33.02039504276,
-        "waterLiters": 185.571205022489
+        "waterLiters": 185.571205022489,
+        "correctionEEstimated": true
       },
       "analysis": {
         "shouldWarn": false,
@@ -349,7 +354,8 @@
         },
         "intakeCapacity": 25.86240069053,
         "intakeCapacityUEL": 27.301105848014,
-        "waterLiters": 111.428833160091
+        "waterLiters": 111.428833160091,
+        "correctionEEstimated": true
       },
       "analysis": {
         "shouldWarn": false,
@@ -391,6 +397,8 @@
       "totalCalcium": 0,
       "totalPhosphorus": 0,
       "totalMagnesium": 0,
+      "totalSodium": 0,
+      "waterLiters": 0,
       "totalPDIN": null,
       "totalPDIE": 0,
       "limitingProtein": null,
@@ -463,7 +471,8 @@
         "phosphorusAbsorbable": null,
         "pdin": null,
         "intakeCapacity": 16.724996069854,
-        "rationCost": 0
+        "rationCost": 0,
+        "waterLiters": 0
       },
       "allotmentAnalysis": {
         "shouldWarn": false,
@@ -510,6 +519,8 @@
       "totalCalcium": 63.1,
       "totalPhosphorus": 48.45,
       "totalMagnesium": 25.125,
+      "totalSodium": 14.87,
+      "waterLiters": 83.4281,
       "totalPDIN": null,
       "totalPDIE": 1293.75,
       "limitingProtein": null,
@@ -582,7 +593,8 @@
         "phosphorusAbsorbable": null,
         "pdin": null,
         "intakeCapacity": 19.348813075415,
-        "rationCost": 4.263
+        "rationCost": 4.263,
+        "waterLiters": 83.4281
       },
       "allotmentAnalysis": {
         "shouldWarn": false,
