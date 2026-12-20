@@ -1336,8 +1336,16 @@ export function optimizeRation(
           availableFeeds
         )
         const withinLimits =
-          trialValidation.foragePercent >= 45 &&
+          // هامش فوق 45 لأن التكميل المعدني اللاحق يخفف
+          // نسبة الخشن قليلًا (Amal بعد عامل IL: ‏44.9%)
+          trialValidation.foragePercent >= 45.25 &&
           trialValidation.forageNdfPercent >= 19 &&
+          // NDF الكلي لا ينكسر تحت حد التحقق 32% بهامش
+          // تخفيف معدني، ولا يتدهور إن كان أصلًا دونه
+          trialValidation.totalNDF >=
+            (validation.totalNDF >= 32.3
+              ? 32.3
+              : validation.totalNDF) &&
           trialValidation.totalDM <=
             trialValidation.intakeCapacity + 0.05 &&
           (trialValidation.starchPercent ?? 0) <=
@@ -1435,7 +1443,7 @@ export function optimizeRation(
     const densifyConcentrates = (
       allowProtectedFat: boolean,
       energyThresholdPercent: number,
-      ndfFloorTargetPercent = 32.1
+      ndfFloorTargetPercent = 32.3
     ) => {
       // أرضية NDF الكلي تثبت عند بدء المرحلة حتى لا تنزلق
       // خطوة بعد خطوة تحت حد التحقق
@@ -1446,7 +1454,7 @@ export function optimizeRation(
       ).totalNDF
       // هامش فوق 32 لأن التكميل المعدني اللاحق وتقريب
       // الكميات يخففان النسبة قليلًا بعد التكثيف؛ مرحلة
-      // الدهن المحمي بهامش أضيق (32.02) حتى لا تحجبها
+      // الدهن المحمي بهامش أضيق (32.25) حتى لا تحجبها
       // الأرضية كليًا وهي ملاذ أخير لعجز عميق
       const ndfFloorPercent =
         startNdfPercent >= 32
@@ -1578,7 +1586,7 @@ export function optimizeRation(
               trialValidation.totalDM
             )
             const withinLimits =
-              trialValidation.foragePercent >= 45 &&
+              trialValidation.foragePercent >= 45.25 &&
               trialValidation.forageNdfPercent >= 19 &&
               // NDF الكلي لا ينكسر تحت حد التحقق 32% (استبدال
               // لب البنجر الليفي بذرة يخفضه) ولا يتدهور إن كان
@@ -1657,7 +1665,7 @@ export function optimizeRation(
     // ذرة/مركّزات أكثف أولًا عند عجز أعمق من −1.5%، ثم
     // الدهن المحمي فقط إن بقي العجز أعمق من −2.5%
     densifyConcentrates(false, -1.5)
-    densifyConcentrates(true, -2.5, 32.02)
+    densifyConcentrates(true, -2.5, 32.15)
     validation = validateRation(
       safeTargetCows,
       optimized,

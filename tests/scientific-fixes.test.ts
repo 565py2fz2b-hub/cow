@@ -192,10 +192,15 @@ test("intake capacity UEL: rises with milk/weight, falls with BCS and late gesta
       })
     ) < base
   )
-  // صيغة 2018 لا مؤشر أيام حلابة فيها: DIM وحده لا يغيّر CI
-  // (أثر المرحلة يمر عبر إنتاج الحليب نفسه)
+  // صيغة 2018 لا مؤشر DIM فيها، لكن عامل IL الكلاسيكي
+  // المضاف فوقها يخفّض CI أول الإدرار (DIM7 ← نحو 0.87)
+  assert.ok(
+    calculateIntakeCapacityUEL(cow({ daysInMilk: 7 })) <
+      base * 0.9
+  )
+  // ويختفي أثره من DIM56 فصاعدًا
   assert.equal(
-    calculateIntakeCapacityUEL(cow({ daysInMilk: 7 })),
+    calculateIntakeCapacityUEL(cow({ daysInMilk: 56 })),
     base
   )
   // Ind_PDI: عليقة فقيرة البروتين (PDI/UFL منخفض) تنقّص CI

@@ -987,6 +987,9 @@ export function calculateIntakeCapacity(
 //   يحتاج نسبة PDI/UFL في العليقة، فتُمرَّر اختياريًا
 //   (dietPdiPerUfl). عند غيابها Ind_PDI=1، وهو ما يقابل
 //   نسبة ≈100 غ PDI/UFL (عليقة متوازنة نموذجية).
+// إضافة كلاسيكية موثقة فوق الصيغة: عامل انخفاض سعة
+// الابتلاع IL أول الإدرار (0.85 عند الولادة ← 1.0 عند
+// DIM56، انظر INTAKE_CAPACITY_EARLY_LACTATION) للحلوب فقط.
 // تقريبات موثقة باقية: «حليب» هنا إنتاج كامن/وهمي في 2018،
 // نقرّبه بالإنتاج اليومي الحالي للحلوب وبصفر للجافة (لا حقل
 // إنتاج كامن في البيانات). العجلة: CI ≈ 0.022×BW، وهي
@@ -996,6 +999,21 @@ export function calculateIntakeCapacity(
 // كتقريب UEB في بطاقة الاحتياجات حتى مرحلة لاحقة.
 // هذه الكمية UEL/day، وسعة الكغ الفعلية = CI ÷ إشغال العليقة.
 // ==========================================
+
+/**
+ * عامل انخفاض سعة الابتلاع IL في بداية الإدرار للحلوب:
+ * خطي من START_FACTOR عند الولادة إلى 1.0 عند FULL_DIM
+ * (انظر توثيق الثوابت). الجافة/العجلة = 1 دائمًا.
+ */
+export function getEarlyLactationIntakeFactor(cow: Cow): number {
+  if (isHeiferAnimal(cow) || isDryCowAnimal(cow)) {
+    return 1
+  }
+  const standard = INRA_STANDARDS.INTAKE_CAPACITY_EARLY_LACTATION
+  const dim = getSafeNonNegativeNumber(cow.daysInMilk)
+  const progress = Math.min(dim, standard.FULL_DIM) / standard.FULL_DIM
+  return standard.START_FACTOR + (1 - standard.START_FACTOR) * progress
+}
 
 export function calculateIntakeCapacityUEL(
   cow: Cow,
@@ -1084,7 +1102,9 @@ export function calculateIntakeCapacityUEL(
     baseCapacity *
     gestationIndex *
     maturityIndex *
-    pdiIndex
+    pdiIndex *
+    // IL بداية الإدرار (إضافة كلاسيكية موثقة، انظر الترويسة)
+    getEarlyLactationIntakeFactor(cow)
 
   return Number.isFinite(capacity)
     ? Math.max(0, capacity)

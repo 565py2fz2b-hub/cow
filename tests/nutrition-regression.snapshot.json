@@ -512,6 +512,7 @@
         "العليقة فارغة"
       ],
       "grossEnergyNeed": 18.0252,
+      "energyBalanceVsGrossPercent": -100,
       "maxMobilisationUfl": 0,
       "residualMobilisationUflPerHead": 0,
       "warnings": [
@@ -642,11 +643,12 @@
       "isBalanced": false,
       "balanceReasons": [
         "استغلال سعة الاستهلاك 77% (14.9 من 19.3 كغ MS، المطلوب 85–110% للحلوب)",
-        "طاقة 13.79 UFL مقابل صافي 19.30 وإجمالي قبل التعبئة 19.30 (توازن -28.6%، المطلوب ≥−5% ودون الإجمالي+10%)",
+        "طاقة 13.79 UFL مقابل صافي 19.30 وإجمالي قبل التعبئة 19.30 (توازن مقابل الإجمالي -28.6%، المطلوب ≥−5% مقابل الصافي ودون الإجمالي+10%)",
         "بروتين 1294 مقابل 1891 g PDI (توازن -31.6%، المطلوب −5% إلى +15%)",
         "معادن: Ca -58.9%، P -37.0%، Mg -42.4% (0.17% MS، سقف 0.50%)، Ca:P 1.30 (المطلوب 1.5–2.5)"
       ],
       "grossEnergyNeed": 19.302,
+      "energyBalanceVsGrossPercent": -28.569578282043,
       "maxMobilisationUfl": 0,
       "residualMobilisationUflPerHead": 0,
       "warnings": [
@@ -679,11 +681,11 @@
     "optimized": [
       {
         "ingredientId": "forage-hay",
-        "quantity": 9.809
+        "quantity": 11.309
       },
       {
         "ingredientId": "concentrate-grain",
-        "quantity": 10.846
+        "quantity": 9.346
       },
       {
         "ingredientId": "mineral-mix",
