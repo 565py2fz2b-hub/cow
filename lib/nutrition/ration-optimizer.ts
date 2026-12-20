@@ -1235,6 +1235,283 @@ export function optimizeRation(
       availableFeeds
     )
 
+    // ========================================
+    // تكثيف المركّز عند بقاء عجز طاقة عند حد الخشن:
+    // بلوغ أرضية الخشن 45% لا يعني انعدام التكثيف؛ مركّز
+    // أقل كثافة (شعير 1.15/لب بنجر 1.05 UFL) يمكن استبداله
+    // خطوة بخطوة بمركّز أكثف (ذرة 1.23 UFL، ونشاها أبطأ
+    // تحللًا كرشيًا 0.78 مقابل شعير 0.95 فلا يرفع RDS بنفس
+    // القدر) دون مساس بنسبة الخشن. الدهن المحمي (3.20 UFL)
+    // ملاذ أخير فقط عند عجز أعمق وبسقف جرعة 300غ/رأس
+    // (نفس سقف محسّن البقرة الواحدة)، لأن كلفته ودهنه
+    // أعلى. لا تُقبل خطوة إلا إن حسّنت العجز فعليًا في
+    // التحقق الكامل وبقيت كل السقوف: نشا/RDS/سكريات/دهن
+    // (تُحسب من القيم المعروفة كحد أدنى عند نقص بيانات
+    // الخشن، مع هامش أمان للدهن)، NDF خشن ≥19%، خشن
+    // ≥45%، وسعة الإشغال. مثال Bella-J (جيرسي A3): شعير
+    // 4.37 وذرة 0.20 وعجز −4.1% عند خشن 45.4%.
+    // ========================================
+
+    const knownNutrientPercent = (
+      components: RationComponent[],
+      pick: (feed: FeedIngredient) => number | undefined,
+      totalDM: number
+    ): number => {
+      if (totalDM <= 0) return 0
+      let knownKg = 0
+      for (const component of components) {
+        const feed = getIngredient(component.ingredientId)
+        const percent = feed ? pick(feed) : undefined
+        if (percent !== undefined && Number.isFinite(percent)) {
+          knownKg +=
+            component.quantity *
+            (Math.min(100, getSafeNonNegativeNumber(percent)) /
+              100)
+        }
+      }
+      return (knownKg / totalDM) * 100
+    }
+
+    const protectedFatFeeds = availableFeeds.filter(
+      (feed) =>
+        feed.type === "supplement" &&
+        feed.etherExtract !== undefined &&
+        feed.etherExtract >= 50 &&
+        getSafeNonNegativeNumber(feed.ufl) > 0
+    )
+
+    const densifyConcentrates = (
+      allowProtectedFat: boolean,
+      energyThresholdPercent: number,
+      ndfFloorTargetPercent = 32.1
+    ) => {
+      // أرضية NDF الكلي تثبت عند بدء المرحلة حتى لا تنزلق
+      // خطوة بعد خطوة تحت حد التحقق
+      const startNdfPercent = validateRation(
+        safeTargetCows,
+        optimized,
+        availableFeeds
+      ).totalNDF
+      // هامش فوق 32 لأن التكميل المعدني اللاحق وتقريب
+      // الكميات يخففان النسبة قليلًا بعد التكثيف؛ مرحلة
+      // الدهن المحمي بهامش أضيق (32.02) حتى لا تحجبها
+      // الأرضية كليًا وهي ملاذ أخير لعجز عميق
+      const ndfFloorPercent =
+        startNdfPercent >= 32
+          ? ndfFloorTargetPercent
+          : startNdfPercent
+      for (let guard = 0; guard < 160; guard += 1) {
+        validation = validateRation(
+          safeTargetCows,
+          optimized,
+          availableFeeds
+        )
+        const currentScore = deficitScore(validation)
+        if (
+          validation.energyBalance >= energyThresholdPercent ||
+          validation.foragePercent > 47 ||
+          validation.forageNdfPercent <= 19.5
+        ) {
+          break
+        }
+
+        const stepKg = 0.1 * safeTargetCows.length
+        const outComponents = optimized.filter((component) => {
+          const feed = getIngredient(component.ingredientId)
+          return (
+            feed?.type === "concentrate" &&
+            component.quantity >= stepKg
+          )
+        })
+        const inFeeds = [
+          ...concentrateFeeds,
+          ...(allowProtectedFat ? protectedFatFeeds : []),
+        ]
+        let best:
+          | { components: RationComponent[]; score: number }
+          | undefined
+
+        for (const outComponent of outComponents) {
+          const outFeed = getIngredient(outComponent.ingredientId)
+          if (!outFeed) continue
+          for (const feed of inFeeds) {
+            const isProtectedFat = protectedFatFeeds.some(
+              (fat) => fat.id === feed.id
+            )
+            if (
+              feed.id === outFeed.id ||
+              // أكثف طاقة فعلًا من الخارج، لا استبدال جانبي
+              getSafeNonNegativeNumber(feed.ufl) <=
+                getSafeNonNegativeNumber(outFeed.ufl) + 0.02 ||
+              // مكملات دهنية غير محمية (كتان) خارج التكثيف
+              (!isProtectedFat &&
+                feed.etherExtract !== undefined &&
+                feed.etherExtract > 10) ||
+              getRemainingAvailability(feed) < stepKg ||
+              optimized.some((component) => {
+                const existing = getIngredient(
+                  component.ingredientId
+                )
+                return (
+                  existing !== undefined &&
+                  existing.id !== feed.id &&
+                  baseFeedKey(existing) === baseFeedKey(feed)
+                )
+              })
+            ) {
+              continue
+            }
+            // سقف جرعة الدهن المحمي 300غ/رأس
+            if (
+              isProtectedFat &&
+              getUsedQuantity(feed.id) + stepKg >
+                constraints.PROTECTED_FAT_MAX_KG_PER_HEAD *
+                  safeTargetCows.length +
+                  1e-9
+            ) {
+              continue
+            }
+
+            const trial = optimized.map((component) => ({
+              ...component,
+            }))
+            const trialOut = trial.find(
+              (component) =>
+                component.ingredientId === outComponent.ingredientId
+            )
+            if (!trialOut) continue
+            trialOut.quantity = Math.max(
+              0,
+              trialOut.quantity - stepKg
+            )
+            const trialIn = trial.find(
+              (component) => component.ingredientId === feed.id
+            )
+            if (trialIn) {
+              trialIn.quantity += stepKg
+            } else {
+              trial.push({ ingredientId: feed.id, quantity: stepKg })
+            }
+
+            const trialValidation = validateRation(
+              safeTargetCows,
+              trial,
+              availableFeeds
+            )
+            const knownStarch = knownNutrientPercent(
+              trial,
+              (f) => f.starch,
+              trialValidation.totalDM
+            )
+            const knownRumenStarch = knownNutrientPercent(
+              trial,
+              (f) => {
+                const degradability =
+                  getRumenStarchDegradability(f)
+                return f.starch !== undefined &&
+                  degradability !== null
+                  ? f.starch * degradability
+                  : undefined
+              },
+              trialValidation.totalDM
+            )
+            const knownSugars = knownNutrientPercent(
+              trial,
+              (f) => f.sugars,
+              trialValidation.totalDM
+            )
+            const knownEtherExtract = knownNutrientPercent(
+              trial,
+              (f) => f.etherExtract,
+              trialValidation.totalDM
+            )
+            const withinLimits =
+              trialValidation.foragePercent >= 45 &&
+              trialValidation.forageNdfPercent >= 19 &&
+              // NDF الكلي لا ينكسر تحت حد التحقق 32% (استبدال
+              // لب البنجر الليفي بذرة يخفضه) ولا يتدهور إن كان
+              // أصلًا دونه قبل التكثيف
+              trialValidation.totalNDF >= ndfFloorPercent &&
+              trialValidation.totalDM <=
+                trialValidation.intakeCapacity + 0.05 &&
+              Math.max(
+                trialValidation.starchPercent ?? 0,
+                knownStarch
+              ) <=
+                constraints.STARCH_MAX_PERCENT + 0.1 &&
+              Math.max(
+                trialValidation.rumenDegradableStarchPercent ?? 0,
+                knownRumenStarch
+              ) <=
+                constraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT +
+                  0.1 &&
+              Math.max(
+                trialValidation.sugarsPercent ?? 0,
+                knownSugars
+              ) <=
+                constraints.SUGARS_MAX_PERCENT + 0.1 &&
+              // دهن الخشن غير معروف غالبًا في المكتبة، فالحد
+              // الأدنى المعروف يُبقى دون 5% هامشَ أمان تحت
+              // سقف 6% ما لم تكتمل البيانات فيُستعمل الفعلي
+              (trialValidation.etherExtractPercent !== null
+                ? trialValidation.etherExtractPercent <=
+                  constraints.ETHER_EXTRACT_MAX_PERCENT + 0.1
+                : knownEtherExtract <= 5) &&
+              trialValidation.molassesPercent <=
+                constraints.MOLASSES_MAX_PERCENT + 0.1 &&
+              trialValidation.cottonseedPercent <=
+                constraints.COTTONSEED_MAX_PERCENT + 0.1
+            if (!withinLimits) continue
+
+            // عقوبة استهلاك ميزانية NDF الكلي: لب بنجر←ذرة
+            // يكسب طاقة أسرع خطوةً لكنه يستهلك أرضية NDF
+            // 32% بأربعة أضعاف شعير←ذرة، فيُفضَّل الاستبدال
+            // الحافظ للألياف ليصل التكثيف أبعد بنفس الميزانية
+            const score =
+              deficitScore(trialValidation) +
+              0.3 *
+                Math.max(0, trialValidation.proteinBalance - 2) +
+              0.3 *
+                Math.max(0, trialValidation.energyBalance - 2) +
+              0.5 *
+                Math.max(
+                  0,
+                  validation.totalNDF - trialValidation.totalNDF
+                ) +
+              0.05 * trialValidation.rationCost
+            if (
+              deficitScore(trialValidation) <
+                currentScore - 0.01 &&
+              trialValidation.energyBalance >
+                validation.energyBalance + 0.01 &&
+              (!best || score < best.score)
+            ) {
+              best = { components: trial, score }
+            }
+          }
+        }
+
+        if (!best) break
+        optimized.splice(
+          0,
+          optimized.length,
+          ...best.components.filter(
+            (component) => component.quantity > 0
+          )
+        )
+      }
+    }
+
+    // ذرة/مركّزات أكثف أولًا عند عجز أعمق من −1.5%، ثم
+    // الدهن المحمي فقط إن بقي العجز أعمق من −2.5%
+    densifyConcentrates(false, -1.5)
+    densifyConcentrates(true, -2.5, 32.02)
+    validation = validateRation(
+      safeTargetCows,
+      optimized,
+      availableFeeds
+    )
+
     // تكميل معدني بعد الاستبدال: تقليل الخشن قد يفتح عجز
     // Ca/P لم يكن موجودًا عند اختيار المكمل الأول، فيُزاد
     // مكمل مناسب (كربونات/فوسفات ثنائي الكالسيوم) ضمن سقف

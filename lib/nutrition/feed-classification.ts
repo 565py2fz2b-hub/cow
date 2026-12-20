@@ -83,7 +83,29 @@ export function baseFeedKey(feed: FeedIngredient): string {
     .replace(/تحليل مخبري.*$/, "")
   const tokens = cleaned
     .split(/[^a-zà-ÿ0-9\u0600-\u06FF]+/i)
-    .filter((token) => token && !["d", "de", "du", "des", "la", "le"].includes(token))
+    // صفات الشكل (مجروش/مطحون) لا تصنع علفًا مختلفًا:
+    // «Maïs grain concassé» و«Maïs grain - Labo» نسختا ذرة
+    // واحدة، فلا يجمعهما المحسّن كأنهما علفان
+    .filter(
+      (token) =>
+        token &&
+        ![
+          "d",
+          "de",
+          "du",
+          "des",
+          "la",
+          "le",
+          "concassé",
+          "concasse",
+          "broyé",
+          "broye",
+          "مجروشة",
+          "مجروش",
+          "مطحونة",
+          "مطحون",
+        ].includes(token)
+    )
     .sort()
   const nameKey = tokens.join(" ")
   return nameKey

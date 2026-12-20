@@ -577,6 +577,53 @@ export function validateRation(
     )
   }
 
+  // تنبيه أصفر بداية الإدرار: عجز طاقة أعمق من −3% داخل
+  // أول 60 يومًا يبقى داخل هامش الحكم ±5% فلا يغيّر
+  // isBalanced، لكنه عمليًا يعني حليبًا مفقودًا أو خسارة
+  // احتياطي إضافية في مرحلة نزلت فيها الحالة أصلًا، فيُصرَّح
+  // به مع معادله التقريبي بكغ حليب/رأس/يوم (عجز UFL/رأس ÷
+  // UFL كغ الحليب من مكوّن الإنتاج في الاحتياج).
+  const earlyLactationCows = safeTargetCows.filter(
+    (cow) =>
+      isLactatingCowAnimal(cow) &&
+      getSafeNonNegativeNumber(cow.daysInMilk) <= 60 &&
+      getSafeNonNegativeNumber(cow.dailyMilkProduction) > 0
+  )
+  if (
+    energyNeeds.total > 0 &&
+    energyBalance < -3 &&
+    earlyLactationCows.length > 0 &&
+    safeTargetCows.length > 0
+  ) {
+    const deficitUflPerHead =
+      (energyNeeds.total - totalUFL) / safeTargetCows.length
+    const totalMilkKg = safeTargetCows.reduce(
+      (sum, cow) =>
+        sum + getSafeNonNegativeNumber(cow.dailyMilkProduction),
+      0
+    )
+    const uflPerKgMilk =
+      totalMilkKg > 0 && energyNeeds.production > 0
+        ? energyNeeds.production / totalMilkKg
+        : 0
+    const milkEquivalentKg =
+      uflPerKgMilk > 0
+        ? deficitUflPerHead / uflPerKgMilk
+        : 0
+    warnings.push(
+      `🟡 عجز طاقة في بداية الإدرار (≤60 يومًا): ${Math.abs(
+        energyBalance
+      ).toFixed(1)}% (${deficitUflPerHead.toFixed(
+        2
+      )} UFL/رأس/يوم ≈ ${milkEquivalentKg.toFixed(
+        1
+      )} كغ حليب/يوم أو خسارة احتياطي إضافية) — داخل هامش الحكم ±5% لكنه يستحق المتابعة في هذه المرحلة`
+    )
+    recommendations.push(
+      "كثّف مصادر الطاقة (ذرة/دهن محمي ضمن الحدود) أو راقب نزول حالة الجسم في بداية الإدرار"
+    )
+  }
+
   // ========================================
   // توازن البروتين
   // ========================================
