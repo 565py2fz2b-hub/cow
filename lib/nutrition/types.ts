@@ -112,6 +112,17 @@ export interface RationValidationResult {
   energyBalanceVsGrossPercent: number
   maxMobilisationUfl: number
   residualMobilisationUflPerHead: number
+  // توزيع عليقة المجموعة على أفرادها (حصة رأس واحدة):
+  // أدنى/أعلى توازن طاقة وبروتين فردي — التجميع على
+  // المتوسط يجوّع القمة، وعامل القيادة يخففه؛ null لفردي
+  groupDistribution: {
+    minEnergyBalancePercent: number
+    maxEnergyBalancePercent: number
+    minProteinBalancePercent: number
+    maxProteinBalancePercent: number
+    lowestCowLabel: string
+    highestCowLabel: string
+  } | null
   warnings: string[]
   recommendations: string[]
 }

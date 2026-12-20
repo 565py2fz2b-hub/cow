@@ -1006,7 +1006,14 @@ export function calculateIntakeCapacity(
  * (انظر توثيق الثوابت). الجافة/العجلة = 1 دائمًا.
  */
 export function getEarlyLactationIntakeFactor(cow: Cow): number {
-  if (isHeiferAnimal(cow) || isDryCowAnimal(cow)) {
+  // لا IL لجافة/عجلة، ولا لحيوان بلا حليب فعلي (dim=null
+  // يُحوَّل صفرًا في بعض الإدخالات فكان يسرّب عامل 0.85
+  // لجافة مصنفة خطأً حلوبًا بلا إنتاج)
+  if (
+    isHeiferAnimal(cow) ||
+    isDryCowAnimal(cow) ||
+    getSafeMilkProduction(cow) <= 0
+  ) {
     return 1
   }
   const standard = INRA_STANDARDS.INTAKE_CAPACITY_EARLY_LACTATION

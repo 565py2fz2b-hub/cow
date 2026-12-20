@@ -970,15 +970,20 @@ export function validateRation(
         .FIBER.NDF_MIN
     )
 
-  const maximumNDF =
-    Math.max(
-      minimumNDF,
-      getSafeNonNegativeNumber(
-        INRA_STANDARDS
-          .FIBER.NDF_MAX,
-        minimumNDF
-      )
+  const allNonLactating =
+    safeTargetCows.length > 0 &&
+    safeTargetCows.every(
+      (cow) => !isLactatingCowAnimal(cow)
     )
+  const maximumNDF = Math.max(
+    minimumNDF,
+    getSafeNonNegativeNumber(
+      allNonLactating
+        ? INRA_STANDARDS.FIBER.NDF_MAX_NON_LACTATING
+        : INRA_STANDARDS.FIBER.NDF_MAX,
+      minimumNDF
+    )
+  )
 
   const rationConstraints =
     INRA_STANDARDS.RATION_CONSTRAINTS
@@ -1569,6 +1574,71 @@ export function validateRation(
     mineralsAreBalanced &&
     allotmentIsAcceptable
 
+  // توزيع المجموعة: حصة الرأس الواحدة مقابل احتياج كل
+  // فرد (طاقة صافية وبروتين) — تنبيه إن نزل فرد تحت
+  // −5% رغم توازن المتوسط (قمة مجوّعة بالتجميع)
+  const groupDistribution =
+    safeTargetCows.length > 1 && totalDM > 0
+      ? (() => {
+          const perHeadUfl = totalUFL / safeTargetCows.length
+          const perHeadPdi = totalPDI / safeTargetCows.length
+          const rows = safeTargetCows.map((cow) => {
+            const needs = getAggregateNeeds(
+              [cow],
+              totalUFL > 0 ? totalPDI / totalUFL : undefined,
+              primaryForage
+                ? {
+                    forageFillValue:
+                      primaryForage.fillValue !== undefined &&
+                      Number.isFinite(primaryForage.fillValue)
+                        ? primaryForage.fillValue
+                        : substitutionAnalysis.forageFillValue,
+                    forageUfl: primaryForage.ufl,
+                  }
+                : {}
+            )
+            return {
+              label: cow.name || cow.earTag || "بقرة",
+              energy:
+                needs.energy.total > 0
+                  ? ((perHeadUfl - needs.energy.total) /
+                      needs.energy.total) *
+                    100
+                  : 0,
+              protein:
+                needs.protein.total > 0
+                  ? ((perHeadPdi - needs.protein.total) /
+                      needs.protein.total) *
+                    100
+                  : 0,
+            }
+          })
+          const lowest = [...rows].sort(
+            (a, b) => a.energy - b.energy
+          )[0]
+          const highest = [...rows].sort(
+            (a, b) => b.energy - a.energy
+          )[0]
+          if (lowest.energy < -5) {
+            warnings.push(
+              `⚠️ توزيع المجموعة: ${lowest.label} ناقصة طاقة ${lowest.energy.toFixed(1)}% على حصة الرأس رغم متوسط المجموعة — فصّل حديثات الولادة/القمة أو فعّل عامل القيادة Lead Factor`
+            )
+          }
+          return {
+            minEnergyBalancePercent: lowest.energy,
+            maxEnergyBalancePercent: highest.energy,
+            minProteinBalancePercent: Math.min(
+              ...rows.map((row) => row.protein)
+            ),
+            maxProteinBalancePercent: Math.max(
+              ...rows.map((row) => row.protein)
+            ),
+            lowestCowLabel: lowest.label,
+            highestCowLabel: highest.label,
+          }
+        })()
+      : null
+
   // ========================================
   // متوسط الرأس الواحد
   // ========================================
@@ -1740,6 +1810,7 @@ export function validateRation(
     energyBalanceVsGrossPercent,
     maxMobilisationUfl,
     residualMobilisationUflPerHead,
+    groupDistribution,
 
     warnings:
       Array.from(
