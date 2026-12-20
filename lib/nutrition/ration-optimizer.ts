@@ -11,6 +11,7 @@ import {
   isBeetPulpFeed,
   isBicarbonateFeed,
   isCottonseedFeed,
+  isMeaningfulMineralSource,
   isMolassesFeed,
   isPhosphateFeed,
   isPremixFeed,
@@ -553,9 +554,11 @@ export function optimizeRation(
   const nutrientCapKg = (percent: number) =>
     (referenceDryMatter * 0.96 * percent) / 100
 
-  // كمية مكمل معدني مبررة: تُحسب فقط لعنصر تركيزه معنوي
-  // (≥50غ/كغ) فلا يُقاس فوسفات/كربونات بعجز Mg الأثري
-  // فيهما، وبسقف جرعة لكل مصدر (فوسفات ≤150غ/رأس و
+  // كمية مكمل معدني مبررة: تُحسب فقط لعنصر تركيزه فوق
+  // حدّه الأدنى الخاص (Mg/P ‏≥50غ/كغ، Ca/Na ‏≥100غ/كغ)
+  // فلا يُقاس فوسفات/كربونات بعجز Mg الأثري فيهما ولا
+  // مصدر Ca خفيف بعجز Ca، وبسقف جرعة لكل مصدر
+  // (فوسفات ≤150غ/رأس و
   // ≤0.8% MS؛ غيره ≤250غ/رأس ابتداءً ضمن سقف التكميل
   // الإجمالي 350غ/رأس في حلقات التكميل). Ca المحمول مع
   // الفوسفات (240غ/كغ) يدخل مجاميع التحقق فلا تُضاف
@@ -570,19 +573,18 @@ export function optimizeRation(
   ): number => {
     const quantities = (
       [
-        [deficits.calcium, feed.calcium],
-        [deficits.phosphorus, feed.phosphorus],
-        [deficits.magnesium, feed.magnesium],
-      ] as Array<[number, number | undefined]>
+        ["calcium", deficits.calcium, feed.calcium],
+        ["phosphorus", deficits.phosphorus, feed.phosphorus],
+        ["magnesium", deficits.magnesium, feed.magnesium],
+      ] as const
     )
       .filter(
-        ([deficit, content]) =>
+        ([element, deficit]) =>
           deficit > 1 &&
-          getSafeNonNegativeNumber(content) >=
-            constraints.MINERAL_MEANINGFUL_G_PER_KG
+          isMeaningfulMineralSource(feed, element)
       )
       .map(
-        ([deficit, content]) =>
+        ([, deficit, content]) =>
           deficit / getSafeNonNegativeNumber(content)
       )
     if (quantities.length === 0) return 0
@@ -610,10 +612,7 @@ export function optimizeRation(
     const magnesiumContent = getSafeNonNegativeNumber(
       feed.magnesium
     )
-    if (
-      magnesiumContent >=
-      constraints.MINERAL_MEANINGFUL_G_PER_KG
-    ) {
+    if (isMeaningfulMineralSource(feed, "magnesium")) {
       const totals = calculateTotals()
       const ceilingGPerKg =
         constraints.MAGNESIUM_MAX_FRACTION_OF_DM * 1000 * 0.98
@@ -1183,8 +1182,7 @@ export function optimizeRation(
     ): number => {
       const calciumContribution =
         mineralNeeds.calcium > 0 &&
-        getSafeNonNegativeNumber(feed.calcium) >=
-          constraints.MINERAL_MEANINGFUL_G_PER_KG
+        isMeaningfulMineralSource(feed, "calcium")
           ? (
               calciumDeficit /
               mineralNeeds.calcium
@@ -1196,8 +1194,7 @@ export function optimizeRation(
 
       const phosphorusContribution =
         mineralNeeds.phosphorus > 0 &&
-        getSafeNonNegativeNumber(feed.phosphorus) >=
-          constraints.MINERAL_MEANINGFUL_G_PER_KG
+        isMeaningfulMineralSource(feed, "phosphorus")
           ? (
               phosphorusDeficit /
               mineralNeeds.phosphorus
@@ -1209,8 +1206,7 @@ export function optimizeRation(
 
       const magnesiumContribution =
         mineralNeeds.magnesium > 0 &&
-        getSafeNonNegativeNumber(feed.magnesium) >=
-          constraints.MINERAL_MEANINGFUL_G_PER_KG
+        isMeaningfulMineralSource(feed, "magnesium")
           ? (
               magnesiumDeficit /
               mineralNeeds.magnesium

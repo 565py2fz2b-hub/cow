@@ -1,4 +1,5 @@
 import type { Cow } from "@/types"
+import { INRA_STANDARDS } from "@/data/nutrition"
 
 import { calculateCowAgeInMonths } from "./dates"
 import {
@@ -302,6 +303,63 @@ export function analyzeGroupAllotment(
     recommendations.push(
       "خصص مجموعات مستقلة للحلوب والجافة والعجلات والتحضير للولادة"
     )
+  }
+
+  // دمج حديثات ولادة (DIM≤40) مع ذروة/وسط في مجموعة
+  // واحدة: سعة ابتلاع الحديثات منخفضة (عامل IL) واحتياج
+  // الذروة أعلى، فعليقة المتوسط/القيادة تفرط في إطعام
+  // الحديثات أو تجوّع القمة (سارة DIM18 وندى DIM24 على
+  // عليقة بداية إدرار 22.2كغ MS مع ذروة DIM65).
+  const freshCows = lactatingCows.filter(
+    (cow) =>
+      (cow.daysInMilk ?? Number.POSITIVE_INFINITY) <=
+        INRA_STANDARDS.RATION_CONSTRAINTS
+          .ALLOTMENT_FRESH_COW_MAX_DIM &&
+      (cow.dailyMilkProduction ?? 0) > 0
+  )
+  const peakCows = lactatingCows.filter(
+    (cow) =>
+      (cow.daysInMilk ?? 0) >
+      INRA_STANDARDS.RATION_CONSTRAINTS
+        .ALLOTMENT_FRESH_COW_MAX_DIM
+  )
+  if (freshCows.length > 0 && peakCows.length > 0) {
+    warnings.push(
+      `⚠️ تنبيه Allotment: المجموعة تدمج حديثات ولادة (DIM ≤${INRA_STANDARDS.RATION_CONSTRAINTS.ALLOTMENT_FRESH_COW_MAX_DIM}: ${freshCows.length} رأس) مع ذروة/وسط إدرار (${peakCows.length} رأس)`
+    )
+    recommendations.push(
+      "افصل حديثات الولادة (DIM ≤30–40) مجموعة مستقلة عن ذروة الإدرار، أو استثنها من دمجها معها حتى تستقر سعة ابتلاعها"
+    )
+  }
+
+  // انتشار FCM واسع داخل مجموعة حلوب: التجميع بالسلالة/
+  // المرحلة وحدها غير عادل (تالا جيرسي FCM أعلى ~26%
+  // من ورد فجاءت −6% مقابل +7.5% على حصة واحدة)؛
+  // يُفضّل التجميع حسب FCM/الكثافة الطاقية.
+  const fcmValues = lactatingCows
+    .map((cow) => {
+      const milk = cow.dailyMilkProduction ?? 0
+      const fatPercent = cow.milkFat ?? 0
+      return milk > 0 && fatPercent > 0
+        ? 0.4 * milk + 15 * ((milk * fatPercent) / 100)
+        : 0
+    })
+    .filter((value) => value > 0)
+  if (fcmValues.length > 1) {
+    const spread =
+      Math.max(...fcmValues) / Math.min(...fcmValues)
+    if (
+      spread >
+      INRA_STANDARDS.RATION_CONSTRAINTS
+        .ALLOTMENT_FCM_SPREAD_RATIO
+    ) {
+      warnings.push(
+        `⚠️ تنبيه Allotment: انتشار FCM داخل المجموعة واسع (أعلى/أدنى = ${spread.toFixed(2)}×، العتبة ${INRA_STANDARDS.RATION_CONSTRAINTS.ALLOTMENT_FCM_SPREAD_RATIO}×)`
+      )
+      recommendations.push(
+        "جمّع الحلوب حسب FCM أو الكثافة الطاقية بدل السلالة/مرحلة الإدرار وحدها، خصوصًا عند قلة عدد الجيرسي"
+      )
+    }
   }
 
   if (

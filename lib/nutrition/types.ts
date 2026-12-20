@@ -97,6 +97,19 @@ export interface RationValidationResult {
   targetContainsOnlyCloseUpAnimals: boolean
   rationCost: number
   isBalanced: boolean
+  // حكم العرض الموحد: متوازنة بالكامل، أو أفضل ممكن ضمن
+  // السعة بعجز طاقة حرج (عجز متبقٍّ >3.5 UFL/رأس أو
+  // طاقة <−5% مقابل الإجمالي قبل أي خصم — تعبئة تقديرية
+  // أو ائتمان ΔBW سالب صريح بمعيار واحد)، أو غير
+  // متوازنة. isBalanced يبقى حكم قيود التركيب مقابل
+  // الصافي، وverdict ما يُعرض للمربي حتى لا تظهر عليقة
+  // بعجز حرج «متوازنة» لمجرد أن الخصم كان تلقائيًا.
+  verdict: "balanced" | "critical_deficit" | "unbalanced"
+  verdictLabel: string
+  criticalEnergyDeficit: boolean
+  // ائتمان فقد وزن صريح ΔBW<0 (UFL للمجموعة) داخل
+  // الإجمالي قبل الخصم، لتوحيد معيار الحكم مع التعبئة
+  explicitWeightLossCreditUfl: number
   // أسباب رفض حكم التوازن صراحة (فارغة عند التوازن):
   // كل قيد فرعي ساقط بقيمته وحدّه، حتى لا يظهر «غير
   // متوازنة» دون سبب قابل للتدقيق بجانب الحكم

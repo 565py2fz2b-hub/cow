@@ -154,8 +154,9 @@ test("عجز متبقٍّ فوق 3.5 ينبّه وأسباب الرفض صريح
   )
   assert.ok(small.residualMobilisationUflPerHead > 3.5)
   assert.ok(
-    small.warnings.some((w) => w.includes("عجز طاقة متبقٍّ كبير"))
+    small.warnings.some((w) => w.includes("عجز طاقة حرج"))
   )
+  assert.equal(small.verdict, "critical_deficit")
   assert.equal(small.isBalanced, false)
   assert.ok(small.balanceReasons.length > 0)
   assert.ok(

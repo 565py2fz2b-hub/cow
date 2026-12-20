@@ -126,14 +126,57 @@ export function getPregnancyStage(
     return undefined
   }
 
-  let current: PregnancyStage | undefined
+  const stages = INRA_STANDARDS.PREGNANCY_STAGES
+  const halfWindow =
+    INRA_STANDARDS.GESTATION.STAGE_SMOOTHING_HALF_WINDOW_DAYS
 
-  for (const stage of INRA_STANDARDS.PREGNANCY_STAGES) {
+  // تنعيم خطي بعد حدود الأشهر (14 يومًا): قيم الجدول
+  // متوسطات شهرية، فقفزة 210→211 (+0.7 UFL) و240→241
+  // (+1.0 UFL) بيوم واحد مصطنعة. الاستيفاء من قيمة
+  // الشهر السابق عند الحد إلى قيمة الشهر الجديد بعد
+  // 14 يومًا يحفظ قيم ما قبل الحد ومنتصف الشهر كما هي
+  // ويجعل التغير اليومي ≤0.08 UFL.
+  const zeroStage: PregnancyStage = {
+    month: 6,
+    fromDay: stages[0].fromDay - 30,
+    ufl: 0,
+    pdi: 0,
+    ca: 0,
+    p: 0,
+    caAbs: 0,
+    pAbs: 0,
+  }
+  const points = [zeroStage, ...stages]
+
+  for (let i = 1; i < points.length; i++) {
+    const boundary = points[i].fromDay
+    if (
+      daysPregnant > boundary &&
+      daysPregnant < boundary + 2 * halfWindow
+    ) {
+      const prev = points[i - 1]
+      const next = points[i]
+      const t = (daysPregnant - boundary) / (2 * halfWindow)
+      const mix = (a: number, b: number) => a + (b - a) * t
+      return {
+        month: t < 0.5 ? prev.month : next.month,
+        fromDay: boundary,
+        ufl: mix(prev.ufl, next.ufl),
+        pdi: mix(prev.pdi, next.pdi),
+        ca: mix(prev.ca, next.ca),
+        p: mix(prev.p, next.p),
+        caAbs: mix(prev.caAbs, next.caAbs),
+        pAbs: mix(prev.pAbs, next.pAbs),
+      }
+    }
+  }
+
+  let current: PregnancyStage | undefined
+  for (const stage of stages) {
     if (daysPregnant > stage.fromDay) {
       current = stage
     }
   }
-
   return current
 }
 
