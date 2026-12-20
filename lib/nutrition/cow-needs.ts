@@ -668,7 +668,7 @@ export function calculateEnergyNeeds(
   // تغيّر الوزن الصريح ΔBW يلغي التعبئة التقديرية تمامًا:
   // قيمة مُدخلة فعلًا (سالبة أو صفر أو موجبة) هي المصدر
   // الوحيد — فقدان صريح = ائتمان 1.45 UFL/كغ فقط، صفر
-  // صريح = لا تعبئة، كسب صريح = كلفة 3.0 UFL/كغ.
+  // صريح = لا تعبئة، كسب صريح = كلفة 3.01 UFL/كغ.
   // التعبئة التقديرية (منهجية TD) تُستعمل فقط عند غياب
   // الحقل (undefined/NaN). أخذ max بينهما كان يضخّم
   // الخصم: فقدان -0.5 عند DIM60 أعطى 2.81 بدل 0.725.
@@ -1030,9 +1030,14 @@ export function calculateIntakeCapacity(
 //   يحتاج نسبة PDI/UFL في العليقة، فتُمرَّر اختياريًا
 //   (dietPdiPerUfl). عند غيابها Ind_PDI=1، وهو ما يقابل
 //   نسبة ≈100 غ PDI/UFL (عليقة متوازنة نموذجية).
-// إضافة كلاسيكية موثقة فوق الصيغة: عامل انخفاض سعة
-// الابتلاع IL أول الإدرار (0.85 عند الولادة ← 1.0 عند
-// DIM56، انظر INTAKE_CAPACITY_EARLY_LACTATION) للحلوب فقط.
+// إضافة موثقة فوق الصيغة: مؤشر IL المنشور مطبّعًا عند
+// الأسبوع 8 (انظر INTAKE_CAPACITY_EARLY_LACTATION لتشخيص
+// العدّ المزدوج) للحلوب فقط. IG وIM المنشوران هما نفسهما
+// Ind_gest وInd_mat أعلاه، فلا يُضربان مرة ثانية. العجلة
+// تبقى تقريب UEB ‏0.022×BW دون ضرب IG/IM فوقه: القيمة
+// التجريبية للنامية تتضمن أثر العمر/الحمل ضمنيًا وضرب
+// المؤشرين فوقها عدّ مزدوج بلا معادلة قاعدة منشورة
+// (Eq. 2.3 غير متاحة)؛ يُعرضان تشخيصيًا فقط.
 // تقريبات موثقة باقية: «حليب» هنا إنتاج كامن/وهمي في 2018،
 // نقرّبه بالإنتاج اليومي الحالي للحلوب وبصفر للجافة (لا حقل
 // إنتاج كامن في البيانات). العجلة: CI ≈ 0.022×BW، وهي
@@ -1044,14 +1049,66 @@ export function calculateIntakeCapacity(
 // ==========================================
 
 /**
- * عامل انخفاض سعة الابتلاع IL في بداية الإدرار للحلوب:
- * خطي من START_FACTOR عند الولادة إلى 1.0 عند FULL_DIM
- * (انظر توثيق الثوابت). الجافة/العجلة = 1 دائمًا.
+ * مؤشر الإدرار IL المنشور خامًا:
+ * IL = a + (1−a)(1−e^(−0.16·SemL))، a=0.6 للبكيرة
+ * (موسم أول) و0.7 لمتعددة المواسم. أسبوع1: 0.659/0.744،
+ * أسبوع8: 0.889/0.917، أسبوع16: 0.969/0.977.
+ */
+export function calculateLactationIntakeIndex(
+  weekInMilk: number,
+  lactationNumber?: number
+): number {
+  const standard = INRA_STANDARDS.INTAKE_CAPACITY_EARLY_LACTATION
+  const a =
+    lactationNumber !== undefined && lactationNumber <= 1
+      ? standard.IL_A_PRIMIPAROUS
+      : standard.IL_A_MULTIPAROUS
+  const week = getSafeNonNegativeNumber(weekInMilk)
+  return a + (1 - a) * (1 - Math.exp(-standard.IL_RATE * week))
+}
+
+/**
+ * مؤشر الحمل IG المنشور:
+ * IG = 0.8 + 0.2(1−e^(−0.25(40−SemG)))؛ أسبوع38=0.879،
+ * أسبوع40=0.800. هو Ind_gest نفسه في CI أدناه.
+ */
+export function calculateGestationIntakeIndex(
+  weekPregnant: number
+): number {
+  const standard = INRA_STANDARDS.INTAKE_CAPACITY_EARLY_LACTATION
+  const week = getSafeNonNegativeNumber(weekPregnant)
+  return (
+    0.8 +
+    0.2 *
+      (1 -
+        Math.exp(
+          -standard.IG_RATE *
+            (standard.IG_REFERENCE_WEEK - week)
+        ))
+  )
+}
+
+/**
+ * مؤشر النضج IM المنشور خامًا:
+ * IM = −0.1 + 1.1(1−e^(−0.08·العمر_شهر))؛ 24 شهرًا=0.839.
+ * في CI يُقصّ عند [0.7, 1] كما كان.
+ */
+export function calculateMaturityIntakeIndex(
+  ageInMonths: number
+): number {
+  const standard = INRA_STANDARDS.INTAKE_CAPACITY_EARLY_LACTATION
+  const age = getSafeNonNegativeNumber(ageInMonths)
+  return -0.1 + 1.1 * (1 - Math.exp(-standard.IM_RATE * age))
+}
+
+/**
+ * عامل سعة بداية الإدرار المستعمل فعليًا في CI: IL
+ * المنشور مطبّعًا عند الأسبوع 8، min(1, IL(SemL)/IL(8))،
+ * تجنبًا لخصم أثر بداية الإدرار مرتين فوق قاعدة CI
+ * بالحليب الحالي (التشخيص الكامل في الثوابت). الجافة/
+ * العجلة/بلا حليب فعلي = 1 دائمًا.
  */
 export function getEarlyLactationIntakeFactor(cow: Cow): number {
-  // لا IL لجافة/عجلة، ولا لحيوان بلا حليب فعلي (dim=null
-  // يُحوَّل صفرًا في بعض الإدخالات فكان يسرّب عامل 0.85
-  // لجافة مصنفة خطأً حلوبًا بلا إنتاج)
   if (
     isHeiferAnimal(cow) ||
     isDryCowAnimal(cow) ||
@@ -1060,9 +1117,17 @@ export function getEarlyLactationIntakeFactor(cow: Cow): number {
     return 1
   }
   const standard = INRA_STANDARDS.INTAKE_CAPACITY_EARLY_LACTATION
-  const dim = getSafeNonNegativeNumber(cow.daysInMilk)
-  const progress = Math.min(dim, standard.FULL_DIM) / standard.FULL_DIM
-  return standard.START_FACTOR + (1 - standard.START_FACTOR) * progress
+  const weekInMilk = getSafeNonNegativeNumber(cow.daysInMilk) / 7
+  const lactationNumber = getSafeNumber(cow.lactationNumber, 0)
+  const raw = calculateLactationIntakeIndex(
+    weekInMilk,
+    lactationNumber
+  )
+  const reference = calculateLactationIntakeIndex(
+    standard.IL_NORMALIZATION_WEEK,
+    lactationNumber
+  )
+  return Math.min(1, raw / reference)
 }
 
 export function calculateIntakeCapacityUEL(
@@ -1106,17 +1171,10 @@ export function calculateIntakeCapacityUEL(
     const gestationWeek = daysPregnant / 7
 
     gestationIndex =
-      0.8 +
-      0.2 *
-        (1 -
-          Math.exp(
-            -0.25 * (40 - gestationWeek)
-          ))
+      calculateGestationIntakeIndex(gestationWeek)
   } else if (isCloseUpAnimal(cow)) {
     // Close-up دون أيام حمل معروفة: نفترض الأسبوع 37
-    gestationIndex =
-      0.8 +
-      0.2 * (1 - Math.exp(-0.25 * (40 - 37)))
+    gestationIndex = calculateGestationIntakeIndex(37)
   }
 
   // Ind_mat — مؤشر النضج
@@ -1127,10 +1185,7 @@ export function calculateIntakeCapacityUEL(
     ageInMonths === undefined
       ? 1
       : clampNumber(
-          -0.1 +
-            1.1 *
-              (1 -
-                Math.exp(-0.08 * ageInMonths)),
+          calculateMaturityIntakeIndex(ageInMonths),
           0.7,
           1
         )
@@ -1520,5 +1575,31 @@ export function calculateWaterNeeds(
     standard.PER_C_MIN_TEMP *
       Math.max(minTemperature, standard.MIN_EFFECTIVE_TEMP_C)
 
+  return Math.max(0, water)
+}
+
+/**
+ * ماء شرب الجافة بمعادلة Holter & Urban 1992 (لتر/يوم):
+ * −10.34 + 0.2296·DM% + 2.212·DMI + 0.03944·CP%
+ * (DM وCP نسبتان مئويتان لعليقة الجافة كما في الصيغة
+ * المنشورة). تُعرض مقارنةً بجانب Murphy في بطاقة
+ * الاحتياجات للجافة/العجلة العشار دون استبدال Murphy
+ * في التجميع/التحقق، حتى لا يتغير رقم الماء المعتمد
+ * بصمت بين الشاشات؛ Murphy مشتقة على حلوب أصلًا.
+ */
+export function calculateDryCowWaterNeeds(options: {
+  dryMatterIntakeKg: number
+  dietDryMatterPercent: number
+  dietCrudeProteinPercent: number
+}): number {
+  const standard = INRA_STANDARDS.WATER.HOLTER_URBAN
+  const water =
+    standard.INTERCEPT +
+    standard.PER_DM_PERCENT *
+      getSafeNonNegativeNumber(options.dietDryMatterPercent) +
+    standard.PER_KG_DMI *
+      getSafeNonNegativeNumber(options.dryMatterIntakeKg) +
+    standard.PER_CP_PERCENT *
+      getSafeNonNegativeNumber(options.dietCrudeProteinPercent)
   return Math.max(0, water)
 }

@@ -21,6 +21,15 @@
 // الحية s1 (منتجان خاصان لا مدخل مطابق)، CMV m1/m2 والبريمكس m7
 // (خلطات عامة بلا تركيب منشور)، وكل مداخل *_lab (تحاليل لم تُقَس
 // فيها هذه العناصر فلا تُملأ بقيم جدولية). K/Na موجودة في الكل.
+// أصفار بنيوية (PR #26، مرجع فيزيولوجيا 2026): المكونات المعدنية
+// النقية/الخلطات المعدنية (m1–m7) وبيكربونات الصوديوم (s2) لا تحوي
+// نشا/سكريات/دهنًا بتركيبها المعلن فتُسجَّل 0 صراحة بدل «ناقص»،
+// والدهن المحمي (c14، صابون كالسيوم دهني) بلا آزوت/كلور/كبريت
+// تركيبيًا: pdin=0 وchloride=0 وsulfur=0 (نشاه/سكرياته 0 أصلًا).
+// قيم Na/Cl للملح وNa للبيكربونات وCa للحجر الجيري وMg للمغنيسيا
+// القائمة قيم جداول أعلاف لمنتجات تجارية، لا تُستبدل بستوكيومترية
+// نقية أعلى (NaCl نقي 393/607). نقص Cl/S/PDIN/Ca_abs في CMV
+// والبريمكس والسيلاج نقص حقيقي يبقى فارغًا ومصعّدًا في Close-up.
 // ==========================================
 
 export const DEFAULT_FEED_LIBRARY = [
@@ -859,6 +868,9 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 0.3,
     potassium: 0,
     sodium: 0,
+    pdin: 0, // صفر بنيوي: دهن محمي بلا آزوت
+    chloride: 0, // g Cl/kg MS — صفر بنيوي
+    sulfur: 0, // g S/kg MS — صفر بنيوي
     fillValue: 0.3, // قيمة الإشغال UEL/kg MS
     price: 1.20,
     availability: 300,
@@ -883,6 +895,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 0,
     ndf: 0,
     adf: 0,
+    starch: 0, // % MS — صفر بنيوي معدني
+    sugars: 0, // % MS — صفر بنيوي معدني
+    etherExtract: 0, // % MS — صفر بنيوي معدني
     calcium: 50,
     phosphorus: 200,
     magnesium: 50,
@@ -908,6 +923,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 0,
     ndf: 0,
     adf: 0,
+    starch: 0, // % MS — صفر بنيوي معدني
+    sugars: 0, // % MS — صفر بنيوي معدني
+    etherExtract: 0, // % MS — صفر بنيوي معدني
     calcium: 100,
     phosphorus: 100,
     magnesium: 100,
@@ -933,6 +951,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 0,
     ndf: 0,
     adf: 0,
+    starch: 0, // % MS — صفر بنيوي معدني
+    sugars: 0, // % MS — صفر بنيوي معدني
+    etherExtract: 0, // % MS — صفر بنيوي معدني
     calcium: 380,
     phosphorus: 0,
     magnesium: 2,
@@ -963,6 +984,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 0,
     ndf: 0,
     adf: 0,
+    starch: 0, // % MS — صفر بنيوي معدني
+    sugars: 0, // % MS — صفر بنيوي معدني
+    etherExtract: 0, // % MS — صفر بنيوي معدني
     calcium: 240,
     phosphorus: 180,
     magnesium: 1,
@@ -993,6 +1017,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 0,
     ndf: 0,
     adf: 0,
+    starch: 0, // % MS — صفر بنيوي معدني
+    sugars: 0, // % MS — صفر بنيوي معدني
+    etherExtract: 0, // % MS — صفر بنيوي معدني
     calcium: 0,
     phosphorus: 0,
     magnesium: 0,
@@ -1023,6 +1050,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 0,
     ndf: 0,
     adf: 0,
+    starch: 0, // % MS — صفر بنيوي معدني
+    sugars: 0, // % MS — صفر بنيوي معدني
+    etherExtract: 0, // % MS — صفر بنيوي معدني
     calcium: 0,
     phosphorus: 0,
     magnesium: 550,
@@ -1054,6 +1084,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 0,
     ndf: 0,
     adf: 0,
+    starch: 0, // % MS — صفر بنيوي معدني
+    sugars: 0, // % MS — صفر بنيوي معدني
+    etherExtract: 0, // % MS — صفر بنيوي معدني
     calcium: 150,
     phosphorus: 50,
     magnesium: 20,
@@ -1108,6 +1141,9 @@ export const DEFAULT_FEED_LIBRARY = [
     ufv: 0,
     ndf: 0,
     adf: 0,
+    starch: 0, // % MS — صفر بنيوي معدني
+    sugars: 0, // % MS — صفر بنيوي معدني
+    etherExtract: 0, // % MS — صفر بنيوي معدني
     calcium: 0,
     phosphorus: 0,
     magnesium: 0,

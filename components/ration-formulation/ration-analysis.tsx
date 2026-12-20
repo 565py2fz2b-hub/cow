@@ -528,14 +528,22 @@ export function RationAnalysis(props: any) {
 
                 {(analysisResult.waterLiters ?? 0) > 0 && (
                   <p className="text-sm text-gray-700">
-                    ماء الشرب الفعلي (Murphy 1983، من صوديوم
-                    العليقة الفعلي):{" "}
+                    ماء الشرب التقديري (Murphy 1983، R²=0.59،
+                    من صوديوم العليقة الفعلي):{" "}
                     {(
                       analysisResult.averagePerHead
                         ?.waterLiters ??
                       analysisResult.waterLiters
                     ).toFixed(0)}{" "}
                     لتر/رأس/يوم
+                    {analysisResult.dryCowWaterLitersPerHead != null && (
+                      <>
+                        {" "}— وللجافة بمعادلة Holter &amp; Urban 1992
+                        للمقارنة:{" "}
+                        {analysisResult.dryCowWaterLitersPerHead.toFixed(0)}{" "}
+                        لتر/رأس/يوم
+                      </>
+                    )}
                   </p>
                 )}
 

@@ -39,15 +39,15 @@ const amal: Cow = {
   lastCalvingDate: "2026-11-29",
 }
 
-test("عامل IL: 0.85 عند الولادة، ~0.906 عند DIM21، 1 من DIM56", () => {
+test("عامل IL المنشور مطبّعًا عند أسبوع8: ~0.764 عند الولادة، ~0.888 عند DIM21، 1 من DIM56 (PR26)", () => {
   assert.ok(
     Math.abs(
       getEarlyLactationIntakeFactor({ ...amal, daysInMilk: 0 }) -
-        0.85
-    ) < 0.001
+        0.764
+    ) < 0.002
   )
   assert.ok(
-    Math.abs(getEarlyLactationIntakeFactor(amal) - 0.906) < 0.002
+    Math.abs(getEarlyLactationIntakeFactor(amal) - 0.888) < 0.002
   )
   assert.equal(
     getEarlyLactationIntakeFactor({ ...amal, daysInMilk: 56 }),
@@ -68,14 +68,14 @@ test("عامل IL: 0.85 عند الولادة، ~0.906 عند DIM21، 1 من DIM
     }),
     1
   )
-  // CI عند DIM21 أخفض بنحو 9.4% من قيمته بلا عامل (DIM56)
+  // CI عند DIM21 أخفض بنحو 11.2% من قيمته بلا عامل (DIM56)
   const ci21 = calculateIntakeCapacityUEL(amal)
   const ci56 = calculateIntakeCapacityUEL({
     ...amal,
     daysInMilk: 56,
   })
-  assert.ok(Math.abs(ci21 / ci56 - 0.906) < 0.002)
-  assert.ok(ci21 > 16.5 && ci21 < 17.2, `CI ${ci21}`)
+  assert.ok(Math.abs(ci21 / ci56 - 0.888) < 0.002)
+  assert.ok(ci21 > 16.2 && ci21 < 16.9, `CI ${ci21}`)
 })
 
 test("Amal: عليقة واقعية ~19.6كغ وعرض مقابل الإجمالي لا الصافي", () => {
@@ -129,7 +129,7 @@ test("Bella DIM45: أثر IL صغير وتبقى متوازنة", () => {
     dailyWeightChangeKg: 0,
   }
   assert.ok(
-    Math.abs(getEarlyLactationIntakeFactor(bella) - 0.971) < 0.002
+    Math.abs(getEarlyLactationIntakeFactor(bella) - 0.974) < 0.002
   )
   const validation = validateRation(
     [bella],

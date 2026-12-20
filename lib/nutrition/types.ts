@@ -17,6 +17,10 @@ export interface RationValidationResult {
   // العليقة الفعلي وصوديومها الفعلي — بخلاف تقدير بطاقة
   // الاحتياجات الافتراضي (Na ‏0.2% MS)
   waterLiters: number
+  // ماء جافة Holter & Urban 1992 (لتر/رأس/يوم) للمقارنة
+  // عندما تكون كل المستهدفات جافة/عجلة عشار؛ null لغيرها.
+  // Murphy يبقى الرقم المعتمد في waterLiters.
+  dryCowWaterLitersPerHead: number | null
   // bilan PDIN/PDIE (Agabriel 2007): PDIE هو totalPDI، وPDIN
   // null عند غياب pdin عن أي مكوّن مستعمل (فحص ناقص مصرّح به)
   totalPDIN: number | null

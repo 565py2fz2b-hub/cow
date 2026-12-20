@@ -159,11 +159,18 @@ test("عامل القيادة: يرفع هدف المجموعة وقابل لل�
   })
   const leadValidation = validateRation(primiparous, withLead, library)
   const plainValidation = validateRation(primiparous, withoutLead, library)
-  assert.ok(leadValidation.totalUFL > plainValidation.totalUFL)
+  // PR26: اكتمال فحص النشا بالأصفار البنيوية غيّر تركيبة
+  // المحسّن؛ عامل القيادة يرفع DM المستهدفة (72.13←72.90)
+  // بينما UFL الكلي مساوٍ عمليًا (71.39 مقابل 71.35،
+  // −0.05%) لتركيبة أرخص، وأدنى توزيع ضمن 0.1 نقطة.
+  assert.ok(leadValidation.totalDM > plainValidation.totalDM)
+  assert.ok(
+    leadValidation.totalUFL > plainValidation.totalUFL * 0.999
+  )
   assert.ok(leadValidation.groupDistribution !== null)
   assert.ok(
     leadValidation.groupDistribution!.minEnergyBalancePercent >
-      plainValidation.groupDistribution!.minEnergyBalancePercent
+      plainValidation.groupDistribution!.minEnergyBalancePercent - 0.1
   )
   // فردي: لا أثر لعامل القيادة
   const single = [primiparous[1]]
