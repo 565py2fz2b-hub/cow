@@ -127,17 +127,17 @@ test("حكم موحد: تعبئة تلقائية وΔBW صريح بعجز حرج
       cow.name
     )
   }
-  // ائتمان ΔBW الصريح داخل الإجمالي: ريم 0.6×1.45=0.87
+  // ائتمان ΔBW الصريح داخل الإجمالي: ريم 0.6×2.89=1.734
   const reemV = validateRation(
     [reem],
     optimizeRation([reem], library),
     library
   )
-  assert.ok(Math.abs(reemV.explicitWeightLossCreditUfl - 0.87) < 0.001)
+  assert.ok(Math.abs(reemV.explicitWeightLossCreditUfl - 1.734) < 0.001)
   assert.ok(
     Math.abs(
       reemV.grossEnergyNeed -
-        (reemV.energyNeeds.total + 0.87)
+        (reemV.energyNeeds.total + 1.734)
     ) < 0.01
   )
   assert.ok(reemV.residualMobilisationUflPerHead > 0)

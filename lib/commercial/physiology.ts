@@ -7,19 +7,22 @@
 // 3) تنبيه مشارب عند حرارة ≥ 25°م.
 // ==========================================
 
-import { parseLocalDate } from "@/lib/nutrition/dates"
+import {
+  DEFAULT_GESTATION_DAYS as UNIFIED_GESTATION_DAYS,
+  parseLocalDate,
+} from "@/lib/nutrition/dates"
 import type { FeedIngredient } from "@/types"
 
 // ---------- مدة الحمل القابلة للتعديل ----------
 
 /**
- * الافتراضي 280 يومًا موافقًا INRA_STANDARDS.GESTATION.LENGTH_DAYS
- * (أساس تنبيهات التجفيف/قرب الولادة الحالية). ملاحظة موثقة:
- * lib/nutrition/dates.ts يستعمل 285 في calculateDaysPregnant —
- * توحيد الأساسين قرار محرك لاحق؛ هنا مصدر واحد قابل للتعديل
+ * الافتراضي 280 يومًا من المصدر الموحد
+ * (INRA_STANDARDS.GESTATION.LENGTH_DAYS عبر dates.ts)،
+ * وقابل للتعديل من إعداد المزرعة FarmSettings.gestationDays
  * (سلالة/قطيع: هولشتاين ~279–282، مونبيليارد ~282، براون ~288).
+ * وُحّدت قراءات 285 القديمة (dates/cow-dialog/dry-cow) هنا.
  */
-export const DEFAULT_GESTATION_DAYS = 280
+export const DEFAULT_GESTATION_DAYS = UNIFIED_GESTATION_DAYS
 export const MIN_GESTATION_DAYS = 260
 export const MAX_GESTATION_DAYS = 300
 /** تنبيه قرب الولادة يبدأ قبل الولادة المتوقعة بهذا العدد. */
@@ -232,13 +235,15 @@ function murphyFormula(
   sodiumG: number,
   minTempC: number
 ): number {
+  // أرضية حرارة فعّالة −10°م: لا انهيار خطي عند سوالب شديدة
+  const effectiveTempC = Math.max(minTempC, -10)
   return Math.max(
     0,
     MURPHY.INTERCEPT +
       MURPHY.PER_KG_DMI * dmi +
       MURPHY.PER_KG_MILK * milk +
       MURPHY.PER_G_SODIUM * sodiumG +
-      MURPHY.PER_C_MIN_TEMP * minTempC
+      MURPHY.PER_C_MIN_TEMP * effectiveTempC
   )
 }
 

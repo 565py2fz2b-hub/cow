@@ -1,4 +1,8 @@
 import type { Cow, HousingSystem } from "@/types"
+import {
+  DEFAULT_GESTATION_DAYS,
+  expectedCalvingFromInsemination,
+} from "@/lib/nutrition/dates"
 
 // ==========================================
 // P1-9: مستورد CSV/Excel مع ربط أعمدة (column mapping)
@@ -403,6 +407,8 @@ export interface ImportOptions {
   existingEarTags?: Iterable<string>
   /** مرجع «اليوم» لفحص التواريخ المستقبلية (افتراضي اليوم) */
   referenceDate?: string
+  /** مدة حمل المزرعة لاشتقاق الولادة المتوقعة (افتراضي 280) */
+  gestationDays?: number
   idPrefix?: string
 }
 
@@ -704,13 +710,13 @@ export function importCowsFromRows(rows: string[][], options: ImportOptions = {}
 
     // التلقيح: يُحفظ تاريخه كما هو ولا يُستنتج منه حمل
     // مؤكد وحده (نفس قاعدة أحداث الحظيرة)، ويُحذَّر صراحة
-    // عند تعارضه مع أيام الحمل بأكثر من 14 يومًا. لا يُكتب
-    // تاريخ ولادة متوقع مشتق في calvingDate: حساب الحمل
-    // الفعّال الحالي يشتق من calvingDate بثابت 285 يومًا
-    // قديم (dates.ts) فيزيح الحمل +5 أيام عن gestation_days
-    // الصريح؛ الولادة المتوقعة = تلقيح+280 تُحسب عند العرض.
+    // عند تعارضه مع أيام الحمل بأكثر من 14 يومًا. بعد
+    // توحيد مدة الحمل (280 افتراضيًا من إعداد المزرعة)
+    // يُشتق تاريخ الولادة المتوقع = تلقيح + مدة الحمل
+    // ويُكتب في calvingDate عند غيابه وحمل مؤكد/جافة
+    // واتساق التلقيح مع gestation_days، فلا إزاحة.
     const inseminationDate = dates.get("inseminationDate")
-    const expectedCalving = dates.get("calvingDate")
+    let expectedCalving = dates.get("calvingDate")
     if (inseminationDate) {
       if (birth && inseminationDate <= birth) {
         rowErrors.push({ row: rowNumber, field: "inseminationDate", code: "date-order", raw: inseminationDate, message: "تاريخ التلقيح قبل تاريخ الميلاد أو مساوٍ له" })
@@ -723,6 +729,17 @@ export function importCowsFromRows(rows: string[][], options: ImportOptions = {}
           row: rowNumber, field: "inseminationDate", code: "inconsistent-insemination", raw: inseminationDate,
           message: `تعارض تلقيح/حمل: التلقيح ${inseminationDate} يوحي بـ${impliedGestation} يوم حمل عند ${referenceDate} مقابل gestation_days=${gestationDays} — بقيت القيمتان كما أُدخلتا، راجعهما`,
         })
+      }
+      if (
+        !expectedCalving &&
+        (status === "pregnant" || status === "dry") &&
+        (gestationDays === undefined ||
+          Math.abs(impliedGestation - gestationDays) <= 14)
+      ) {
+        expectedCalving = expectedCalvingFromInsemination(
+          inseminationDate,
+          options.gestationDays ?? DEFAULT_GESTATION_DAYS
+        )
       }
       if (status === "open" && (gestationDays ?? 0) === 0) {
         warnings.push({

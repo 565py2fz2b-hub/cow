@@ -5,7 +5,7 @@ import type { Cow } from "@/types"
 
 // ΔBW الصريح يلغي التعبئة التقديرية تمامًا.
 // الخلل السابق: max(تقديرية، ائتمان فقدان) ضخّم الخصم —
-// مثال 680/42 DIM60 فقدان -0.5 أعطى 2.81 بدل 0.725 UFL.
+// مثال 680/42 DIM60 فقدان -0.5 أعطى 2.81 بدل ائتمانه الصريح وحده.
 
 function cow(overrides: Partial<Cow>): Cow {
   return {
@@ -27,12 +27,12 @@ function cow(overrides: Partial<Cow>): Cow {
   }
 }
 
-test("فقدان صريح -0.5: تعبئة 0.725 بالضبط لا 2.81", () => {
+test("فقدان صريح -0.5: تعبئة 1.445 بالضبط (0.5×2.89) لا 2.81", () => {
   const energy = calculateEnergyNeeds(
     cow({ dailyWeightChangeKg: -0.5 })
   )
   assert.ok(
-    Math.abs((energy.mobilisation ?? 0) - 0.725) < 0.001,
+    Math.abs((energy.mobilisation ?? 0) - 1.445) < 0.001,
     `mobilisation ${energy.mobilisation}`
   )
 })

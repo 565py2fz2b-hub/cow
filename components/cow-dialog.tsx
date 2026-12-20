@@ -13,6 +13,7 @@ import {
 import type { Cow } from "@/types"
 import { generateId } from "@/lib/utils"
 import { toast } from "@/hooks/use-toast"
+import { DEFAULT_GESTATION_DAYS } from "@/lib/nutrition/dates"
 
 interface CowDialogProps {
   open: boolean
@@ -60,7 +61,7 @@ const ANIMAL_CATEGORIES: Array<{
   },
 ]
 
-const GESTATION_LENGTH_DAYS = 285
+const GESTATION_LENGTH_DAYS = DEFAULT_GESTATION_DAYS
 const DAY_MS = 86_400_000
 
 const EMPTY_COW: Partial<Cow> = {
@@ -390,7 +391,7 @@ export function CowDialog({
         (days < 0 || days > GESTATION_LENGTH_DAYS)
       ) {
         return fail(
-          "Les jours de gestation doivent être compris entre 0 et 285"
+          `Les jours de gestation doivent être compris entre 0 et ${GESTATION_LENGTH_DAYS}`
         )
       }
 

@@ -1,10 +1,16 @@
+import { INRA_STANDARDS } from "@/data/nutrition"
 import { clampNumber } from "./numeric"
 
 export const DAYS_IN_MILLISECOND =
   86_400_000
 
+// مصدر وحيد لمدة الحمل الافتراضية: إعداد المزرعة
+// (FarmSettings.gestationDays، افتراضيه هذا الثابت
+// 280 يومًا من INRA_STANDARDS.GESTATION). كان هنا 285
+// متناثرة في cow-dialog وdry-cow-management فتزيح
+// الحمل +5 أيام عن تنبيهات 280؛ وُحّدت كلها هنا.
 export const DEFAULT_GESTATION_DAYS =
-  285
+  INRA_STANDARDS.GESTATION.LENGTH_DAYS
 
 export const MAX_REPORTED_PREGNANCY_DAYS =
   300
@@ -171,7 +177,8 @@ export function calculateDaysUntilCalving(
 // ==========================================
 
 export function calculateDaysPregnant(
-  calvingDate?: string
+  calvingDate?: string,
+  gestationDays: number = DEFAULT_GESTATION_DAYS
 ): number | undefined {
   const daysUntilCalving =
     calculateDaysUntilCalving(
@@ -185,7 +192,7 @@ export function calculateDaysPregnant(
   }
 
   const daysPregnant =
-    DEFAULT_GESTATION_DAYS -
+    gestationDays -
     daysUntilCalving
 
   return clampNumber(
@@ -193,6 +200,26 @@ export function calculateDaysPregnant(
     0,
     MAX_REPORTED_PREGNANCY_DAYS
   )
+}
+
+export function addDaysToIsoDate(
+  isoDate: string,
+  days: number
+): string | undefined {
+  const date = parseLocalDate(isoDate)
+  if (!date || !Number.isFinite(days)) return undefined
+  date.setDate(date.getDate() + Math.round(days))
+  const pad = (n: number) => String(n).padStart(2, "0")
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
+
+/** تاريخ الولادة المتوقع = التلقيح + مدة حمل المزرعة. */
+export function expectedCalvingFromInsemination(
+  inseminationDate?: string,
+  gestationDays: number = DEFAULT_GESTATION_DAYS
+): string | undefined {
+  if (!inseminationDate) return undefined
+  return addDaysToIsoDate(inseminationDate, gestationDays)
 }
 // ==========================================
 // حسابات العجول

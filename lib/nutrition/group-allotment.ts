@@ -7,6 +7,7 @@ import {
   isDryCowAnimal,
   isLactatingCowAnimal,
   isCloseUpAnimal,
+  getEffectiveDaysPregnant,
 } from "./animal-classification"
 
 // ==========================================
@@ -360,6 +361,30 @@ export function analyzeGroupAllotment(
         "جمّع الحلوب حسب FCM أو الكثافة الطاقية بدل السلالة/مرحلة الإدرار وحدها، خصوصًا عند قلة عدد الجيرسي"
       )
     }
+  }
+
+  // مستحقة تجفيف فوري داخل مجموعة حلوب (X18: حامل 230
+  // وحليب 1كغ شوّهت توزيع المتأخرات +74%/−15%): وسم
+  // صريح واستبعاد من مجموعة الحلوب لا دمجها فيها
+  const dryOffDue = lactatingCows.filter((cow) => {
+    const daysPregnant = getEffectiveDaysPregnant(cow)
+    return (
+      (cow.dailyMilkProduction ?? 0) > 0 &&
+      daysPregnant !== undefined &&
+      daysPregnant >=
+        INRA_STANDARDS.CLINICAL_ALERTS.DRY_OFF_LATE_PREGNANT_DAYS
+    )
+  })
+  if (dryOffDue.length > 0 && lactatingCows.length > 1) {
+    const labels = dryOffDue
+      .map((cow) => cow.name || cow.earTag || "بقرة")
+      .join("، ")
+    warnings.push(
+      `🔴 مستحقة للتجفيف الفوري داخل مجموعة الحلوب: ${labels} (حمل ≥${INRA_STANDARDS.CLINICAL_ALERTS.DRY_OFF_LATE_PREGNANT_DAYS} يومًا وما زالت تحلب) — استبعدها من مجموعة الحلوب وجفّفها الآن حتى لا تشوّه توزيع العليقة`
+    )
+    recommendations.push(
+      "جفّف المستحقة فورًا وانقلها لمجموعة الجافة؛ لا تُبقَ في عليقة الحلوب المتأخرات"
+    )
   }
 
   if (

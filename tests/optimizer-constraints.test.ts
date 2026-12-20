@@ -82,7 +82,7 @@ test("مثال 680كغ/42كغ: عليقة مقيدة بلا ازدواج وبه�
   )
 })
 
-test("ΔBW ‏-0.5 يخصم نحو 0.72 UFL دون ازدواج مع التعبئة", () => {
+test("ΔBW ‏-0.5 يخصم نحو 1.45 UFL (0.5×2.89 NRC) دون ازدواج مع التعبئة", () => {
   // DIM بعيد: لا تعبئة تقديرية، فيظهر ائتمان الفقدان وحده
   const base = cow({ daysInMilk: 200, dailyMilkProduction: 30 })
   const without = calculateEnergyNeeds(base)
@@ -90,7 +90,7 @@ test("ΔBW ‏-0.5 يخصم نحو 0.72 UFL دون ازدواج مع التعب�
     ...base,
     dailyWeightChangeKg: -0.5,
   })
-  assert.ok(Math.abs(without.total - withLoss.total - 0.725) < 0.01)
+  assert.ok(Math.abs(without.total - withLoss.total - 1.445) < 0.01)
 
   // في بداية الحلب: ΔBW الصريح يلغي التعبئة التقديرية
   // تمامًا — الخصم ائتمان الفقدان وحده لا الأكبر بينهما
@@ -100,9 +100,9 @@ test("ΔBW ‏-0.5 يخصم نحو 0.72 UFL دون ازدواج مع التعب�
     ...early,
     dailyWeightChangeKg: -0.5,
   })
-  assert.ok(earlyWithout.mobilisation! > 0.725)
+  assert.ok(earlyWithout.mobilisation! > 1.445)
   assert.ok(
-    Math.abs(earlyWithLoss.mobilisation! - 0.725) < 0.001
+    Math.abs(earlyWithLoss.mobilisation! - 1.445) < 0.001
   )
   assert.ok(earlyWithLoss.total > earlyWithout.total)
 
