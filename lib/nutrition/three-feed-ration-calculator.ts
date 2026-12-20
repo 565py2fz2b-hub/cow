@@ -6,10 +6,14 @@
 // ملاحظة مهمة عن النطاق: هذي الحاسبة مصممة لحالة "خشن واحد + مركّزين" بالضبط كما بالمرجع،
 // مو حل عام لأي عدد أعلاف (لهذا الاستخدام العام، استخدم صفحة "تكوين الوجبات" العادية)
 //
-// قيود معروفة (لتبسيط النطاق، موثقة صراحة):
-// - نستخدم قيمة PDI الموجودة بمكتبة الأعلاف كتقريب لـ PDIE (المكتبة الحالية لا تفرّق بين PDIN/PDIE)
-// - خطوة 4 (فحص توازن الكرش Rmic) غير مطبقة لأنها تحتاج PDIN منفصلة غير متوفرة بالبيانات الحالية
-// - خطوة 5 (Ca/P) مبسّطة: نستخدم قيم Ca/P الإجمالية الموجودة بالمكتبة مباشرة، بدون تحويل امتصاصي
+// الخطوتان 4 و5 (Agabriel et al. 2007، ص111):
+// - خطوة 4: فحص توازن الكرش Rmic = (Apports PDIN − Apports PDIE) / Apports UF
+//   مقابل عتبة seuil PDI حسب إنتاج الحليب. تتطلب PDIN لكل علف مستعمل؛
+//   غيابها يعطي حالة not_available صريحة بدل تخمين قيمة.
+// - خطوة 5: المعادن على أساس Ca_abs/P_abs مقابل BesCa_abs/BesP_abs،
+//   R_minéral = عجز Ca_abs / عجز P_abs، ونسبة Ca/P للمكمّل = 1.6 × R_minéral.
+//   إن نقصت بيانات الامتصاص رجعنا لأساس Ca/P الإجمالي مع التصريح بذلك في الملاحظة.
+// - قيمة PDI بالمكتبة تُعامل كـ PDIE؛ وPDIN حقل اختياري منفصل.
 // ==========================================
 
 export interface ThreeFeedInput {
@@ -35,6 +39,24 @@ export interface ThreeFeedInput {
   capaciteIngestion: number // CI - سعة الاستهلاك (UEL)
   besoinCalcium?: number // BesCa - احتياج الكالسيوم الكلي (g/يوم)
   besoinPhosphorus?: number // BesP - احتياج الفوسفور الكلي (g/يوم)
+
+  // خطوة 4 (اختيارية): PDIN لكل علف g/kg MS
+  foragePDIN?: number
+  concentrate1PDIN?: number
+  concentrate2PDIN?: number
+  // إنتاج الحليب kg/day لاشتقاق عتبة seuil PDI، أو عتبة صريحة تتقدم عليه
+  milkProductionKg?: number
+  seuilPDI?: number
+
+  // خطوة 5 (اختيارية): Ca_abs/P_abs لكل علف g/kg MS واحتياجاتهما g/day
+  forageCalciumAbsorbable?: number
+  foragePhosphorusAbsorbable?: number
+  concentrate1CalciumAbsorbable?: number
+  concentrate1PhosphorusAbsorbable?: number
+  concentrate2CalciumAbsorbable?: number
+  concentrate2PhosphorusAbsorbable?: number
+  besoinCalciumAbsorbable?: number // BesCa_abs
+  besoinPhosphorusAbsorbable?: number // BesP_abs
 
   correctionEnergetique?: number // E - هامش تصحيح اختياري (افتراضي 0)
   // حد أدنى للفرق بين UFL للمركزين قبل ما نعتبرهم "متقاربين" (خطوة 3، الحالة الثانية)
@@ -69,6 +91,36 @@ export interface ThreeFeedResult {
   proteinBalancePercent: number
 
   mineralRatioNote?: string
+  // أساس حساب خطوة 5: امتصاصي إن اكتملت بياناته، وإلا إجمالي
+  mineralBasis?: "absorbable" | "total"
+
+  // خطوة 1 للعرض/التحقق: كثافة الطاقة الدنيا وكثافة الخشن
+  derMinimale: number // DERm = BesUF / CI
+  densiteEnergetiqueForage: number // DEF = UFL_F / VE_F
+
+  // خطوة 4: فحص توازن الكرش
+  apportsPDIN?: number
+  rmic?: number // (PDIN − PDIE) / UF، g/UFL
+  seuilPDI?: number
+  rumenStatus: "ok" | "deficit_nitrogen" | "excess_nitrogen" | "not_available"
+  rumenNote: string
+
+  // خطوة 5 على الأساس الامتصاصي (عند توفره)
+  apportsCalciumAbsorbable?: number
+  apportsPhosphorusAbsorbable?: number
+  deficitCalciumAbsorbable?: number
+  deficitPhosphorusAbsorbable?: number
+  rMineral?: number
+  mineralSupplementCaPRatio?: number // 1.6 × R_minéral
+}
+
+// عتبة seuil PDI (g/UFL) حسب إنتاج الحليب — INRA 2007:
+// 15–25 كغ ← ‎-8، 25–35 ← ‎-4، أكثر من 35 ← 0.
+// دون 15 كغ نستعمل ‎-8 أيضًا (امتداد محافظ موثّق، لا قيمة منشورة منفصلة).
+export function getSeuilPDI(milkProductionKg: number): number {
+  if (!Number.isFinite(milkProductionKg) || milkProductionKg <= 25) return -8
+  if (milkProductionKg <= 35) return -4
+  return 0
 }
 
 const DEFAULT_UF_SIMILARITY_THRESHOLD = 0.05
@@ -143,6 +195,18 @@ export function calculateThreeFeedRation(
     input.concentrate2Phosphorus,
     input.besoinCalcium,
     input.besoinPhosphorus,
+    input.foragePDIN,
+    input.concentrate1PDIN,
+    input.concentrate2PDIN,
+    input.milkProductionKg,
+    input.forageCalciumAbsorbable,
+    input.foragePhosphorusAbsorbable,
+    input.concentrate1CalciumAbsorbable,
+    input.concentrate1PhosphorusAbsorbable,
+    input.concentrate2CalciumAbsorbable,
+    input.concentrate2PhosphorusAbsorbable,
+    input.besoinCalciumAbsorbable,
+    input.besoinPhosphorusAbsorbable,
     ufThreshold,
   ]
   const invalidInput =
@@ -151,7 +215,8 @@ export function calculateThreeFeedRation(
     optionalNonNegative.some(
       (v) => v !== undefined && (!Number.isFinite(v) || v < 0)
     ) ||
-    !Number.isFinite(E)
+    !Number.isFinite(E) ||
+    (input.seuilPDI !== undefined && !Number.isFinite(input.seuilPDI))
 
   if (invalidInput) {
     return {
@@ -167,6 +232,10 @@ export function calculateThreeFeedRation(
       apportsPDIE: 0,
       energyBalancePercent: 0,
       proteinBalancePercent: 0,
+      derMinimale: 0,
+      densiteEnergetiqueForage: 0,
+      rumenStatus: "not_available",
+      rumenNote: "فحص توازن الكرش غير متاح: مدخلات غير صالحة.",
     }
   }
 
@@ -360,57 +429,165 @@ export function calculateThreeFeedRation(
     )
   }
 
+  // ========================================
+  // الخطوة 4: فحص توازن الكرش (Rmic)
+  // ========================================
+
+  const seuilPDI =
+    input.seuilPDI ??
+    (input.milkProductionKg !== undefined
+      ? getSeuilPDI(input.milkProductionKg)
+      : undefined)
+
+  // PDIN مطلوبة فقط للأعلاف المستعملة فعلًا بكمية موجبة
+  const pdinParts: Array<{ qi: number; pdin?: number }> = [
+    { qi: qiForage, pdin: input.foragePDIN },
+    { qi: qiConcentrate1, pdin: input.concentrate1PDIN },
+    { qi: qiConcentrate2, pdin: input.concentrate2PDIN },
+  ]
+  const pdinComplete = pdinParts.every(
+    (part) => part.qi <= 0 || part.pdin !== undefined
+  )
+
+  let apportsPDIN: number | undefined
+  let rmic: number | undefined
+  let rumenStatus: ThreeFeedResult["rumenStatus"] = "not_available"
+  let rumenNote =
+    "فحص توازن الكرش (Rmic) غير متاح: قيمة PDIN غير مسجلة لأحد الأعلاف المستعملة في مكتبة الأعلاف."
+
+  if (pdinComplete && apportsUFL > 0) {
+    apportsPDIN = pdinParts.reduce(
+      (sum, part) => sum + part.qi * (part.pdin ?? 0),
+      0
+    )
+    rmic = (apportsPDIN - apportsPDIE) / apportsUFL
+
+    if (seuilPDI === undefined) {
+      rumenNote = `Rmic = ${rmic.toFixed(1)} g/UFL. أدخل إنتاج الحليب لمقارنته بعتبة seuil PDI.`
+    } else if (rmic < seuilPDI) {
+      rumenStatus = "deficit_nitrogen"
+      rumenNote = `⚠️ Rmic = ${rmic.toFixed(1)} g/UFL أقل من العتبة (${seuilPDI}): نقص آزوت قابل للتحلل في الكرش — اختر أعلافًا أخرى أو أضف مصدر آزوت متحلل.`
+      warnings.push(rumenNote)
+    } else if (rmic > seuilPDI + 20) {
+      // قاعدة عملية موثقة: فائض كبير = تجاوز العتبة بأكثر من 20 g/UFL
+      rumenStatus = "excess_nitrogen"
+      rumenNote = `⚠️ Rmic = ${rmic.toFixed(1)} g/UFL أعلى بكثير من العتبة (${seuilPDI}): فائض آزوت متحلل يُهدر في الكرش — اختر أعلافًا أخرى أقل PDIN أو أعلى طاقة.`
+      warnings.push(rumenNote)
+    } else {
+      rumenStatus = "ok"
+      rumenNote = `✅ Rmic = ${rmic.toFixed(1)} g/UFL قريب من العتبة (${seuilPDI}): توازن الكرش مقبول، تُحفظ الحل.`
+    }
+  }
+
+  // ========================================
+  // الخطوة 5: الفوسفور والكالسيوم
+  // ========================================
+
   let apportsCalcium: number | undefined
   let apportsPhosphorus: number | undefined
   let mineralRatioNote: string | undefined
+  let mineralBasis: ThreeFeedResult["mineralBasis"]
+  let apportsCalciumAbsorbable: number | undefined
+  let apportsPhosphorusAbsorbable: number | undefined
+  let deficitCalciumAbsorbable: number | undefined
+  let deficitPhosphorusAbsorbable: number | undefined
+  let rMineral: number | undefined
+  let mineralSupplementCaPRatio: number | undefined
 
-  if (
+  const absorbableParts = [
+    {
+      qi: qiForage,
+      ca: input.forageCalciumAbsorbable,
+      p: input.foragePhosphorusAbsorbable,
+    },
+    {
+      qi: qiConcentrate1,
+      ca: input.concentrate1CalciumAbsorbable,
+      p: input.concentrate1PhosphorusAbsorbable,
+    },
+    {
+      qi: qiConcentrate2,
+      ca: input.concentrate2CalciumAbsorbable,
+      p: input.concentrate2PhosphorusAbsorbable,
+    },
+  ]
+  const absorbableComplete =
+    input.besoinCalciumAbsorbable !== undefined &&
+    input.besoinPhosphorusAbsorbable !== undefined &&
+    absorbableParts.every(
+      (part) => part.qi <= 0 || (part.ca !== undefined && part.p !== undefined)
+    )
+
+  const buildMineralNote = (
+    basisLabel: string,
+    deficitCalcium: number,
+    deficitPhosphorus: number
+  ): string => {
+    if (deficitPhosphorus > 0.01 && deficitCalcium > 0.01) {
+      const r = deficitCalcium / deficitPhosphorus
+      return `نسبة Ca:P المقترحة للمكمّل المعدني ≈ ${(1.6 * r).toFixed(
+        2
+      )} (= 1.6 × R_minéral ${r.toFixed(2)}، ${basisLabel}: عجز Ca ${deficitCalcium.toFixed(
+        1
+      )}g، عجز P ${deficitPhosphorus.toFixed(1)}g)`
+    }
+    if (deficitPhosphorus > 0.01) {
+      return `يوجد عجز فوسفور دون عجز كالسيوم (${basisLabel}) - اختر مصدر فوسفور منخفض الكالسيوم.`
+    }
+    if (deficitCalcium > 0.01) {
+      return `يوجد عجز كالسيوم دون عجز فوسفور (${basisLabel}) - اختر مصدر كالسيوم دون فوسفور إضافي.`
+    }
+    return `لا حاجة لمكمّل معدني إضافي (${basisLabel}) - الكالسيوم والفوسفور مغطّيان من العليقة الأساسية.`
+  }
+
+  if (absorbableComplete) {
+    mineralBasis = "absorbable"
+    apportsCalciumAbsorbable = absorbableParts.reduce(
+      (sum, part) => sum + part.qi * (part.ca ?? 0),
+      0
+    )
+    apportsPhosphorusAbsorbable = absorbableParts.reduce(
+      (sum, part) => sum + part.qi * (part.p ?? 0),
+      0
+    )
+    deficitCalciumAbsorbable =
+      (input.besoinCalciumAbsorbable as number) - apportsCalciumAbsorbable
+    deficitPhosphorusAbsorbable =
+      (input.besoinPhosphorusAbsorbable as number) -
+      apportsPhosphorusAbsorbable
+    if (deficitPhosphorusAbsorbable > 0.01 && deficitCalciumAbsorbable > 0.01) {
+      rMineral = deficitCalciumAbsorbable / deficitPhosphorusAbsorbable
+      mineralSupplementCaPRatio = 1.6 * rMineral
+    }
+    mineralRatioNote = buildMineralNote(
+      "أساس امتصاصي Ca_abs/P_abs",
+      deficitCalciumAbsorbable,
+      deficitPhosphorusAbsorbable
+    )
+  } else if (
     input.besoinCalcium !== undefined &&
     input.besoinPhosphorus !== undefined
   ) {
+    mineralBasis = "total"
     apportsCalcium =
       qiForage * input.forageCalcium +
-      qiConcentrate1 *
-        input.concentrate1Calcium +
-      qiConcentrate2 *
-        input.concentrate2Calcium
-
+      qiConcentrate1 * input.concentrate1Calcium +
+      qiConcentrate2 * input.concentrate2Calcium
     apportsPhosphorus =
       qiForage * input.foragePhosphorus +
-      qiConcentrate1 *
-        input.concentrate1Phosphorus +
-      qiConcentrate2 *
-        input.concentrate2Phosphorus
-
-    const deficitCalcium =
-      input.besoinCalcium - apportsCalcium
-    const deficitPhosphorus =
-      input.besoinPhosphorus -
-      apportsPhosphorus
-
+      qiConcentrate1 * input.concentrate1Phosphorus +
+      qiConcentrate2 * input.concentrate2Phosphorus
+    const deficitCalcium = input.besoinCalcium - apportsCalcium
+    const deficitPhosphorus = input.besoinPhosphorus - apportsPhosphorus
     if (deficitPhosphorus > 0.01 && deficitCalcium > 0.01) {
-      const rMineral =
-        deficitCalcium / deficitPhosphorus
-      const caToP = 1.6 * rMineral
-
-      mineralRatioNote = `نسبة Ca:P المقترحة للمكمّل المعدني ≈ ${caToP.toFixed(
-        2
-      )} (بناءً على العجز المتبقي: Ca ${deficitCalcium.toFixed(
-        1
-      )}g، P ${deficitPhosphorus.toFixed(1)}g)`
-    } else if (deficitPhosphorus > 0.01) {
-      mineralRatioNote =
-        "يوجد عجز فوسفور دون عجز كالسيوم - اختر مصدر فوسفور منخفض الكالسيوم."
-    } else if (deficitCalcium > 0.01) {
-      mineralRatioNote =
-        "يوجد عجز كالسيوم دون عجز فوسفور - اختر مصدر كالسيوم دون فوسفور إضافي."
-    } else if (
-      deficitCalcium <= 0 &&
-      deficitPhosphorus <= 0
-    ) {
-      mineralRatioNote =
-        "لا حاجة لمكمّل معدني إضافي - الكالسيوم والفوسفور مغطّيان من العليقة الأساسية."
+      rMineral = deficitCalcium / deficitPhosphorus
+      mineralSupplementCaPRatio = 1.6 * rMineral
     }
+    mineralRatioNote = buildMineralNote(
+      "أساس إجمالي Ca/P — بيانات الامتصاص غير مكتملة",
+      deficitCalcium,
+      deficitPhosphorus
+    )
   }
 
   const energyBalancePercent =
@@ -448,6 +625,36 @@ export function calculateThreeFeedRation(
       proteinBalancePercent
     ),
     mineralRatioNote,
+    mineralBasis,
+    derMinimale: round3(DERm),
+    densiteEnergetiqueForage: round3(DEF),
+    apportsPDIN:
+      apportsPDIN !== undefined ? Math.round(apportsPDIN) : undefined,
+    rmic: rmic !== undefined ? round3(rmic) : undefined,
+    seuilPDI,
+    rumenStatus,
+    rumenNote,
+    apportsCalciumAbsorbable:
+      apportsCalciumAbsorbable !== undefined
+        ? round3(apportsCalciumAbsorbable)
+        : undefined,
+    apportsPhosphorusAbsorbable:
+      apportsPhosphorusAbsorbable !== undefined
+        ? round3(apportsPhosphorusAbsorbable)
+        : undefined,
+    deficitCalciumAbsorbable:
+      deficitCalciumAbsorbable !== undefined
+        ? round3(deficitCalciumAbsorbable)
+        : undefined,
+    deficitPhosphorusAbsorbable:
+      deficitPhosphorusAbsorbable !== undefined
+        ? round3(deficitPhosphorusAbsorbable)
+        : undefined,
+    rMineral: rMineral !== undefined ? round3(rMineral) : undefined,
+    mineralSupplementCaPRatio:
+      mineralSupplementCaPRatio !== undefined
+        ? round3(mineralSupplementCaPRatio)
+        : undefined,
   }
 }
 

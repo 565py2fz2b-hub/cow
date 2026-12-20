@@ -435,6 +435,25 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                     </div>
                   </div>
 
+                  {(feed.pdin !== undefined ||
+                    feed.calciumAbsorbable !== undefined ||
+                    feed.phosphorusAbsorbable !== undefined) && (
+                    <div className="grid grid-cols-3 gap-2 text-xs bg-emerald-50 rounded p-2">
+                      <div>
+                        <p className="text-gray-600">PDIN</p>
+                        <p className="font-medium">{feed.pdin ?? "—"} g</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">Ca_abs</p>
+                        <p className="font-medium">{feed.calciumAbsorbable ?? "—"} g</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">P_abs</p>
+                        <p className="font-medium">{feed.phosphorusAbsorbable ?? "—"} g</p>
+                      </div>
+                    </div>
+                  )}
+
                   {/* قيمة الإشغال UEL */}
                   <div className="flex items-center justify-between text-xs bg-indigo-50 rounded p-2">
                     <span className="text-indigo-700">⚖️ قيمة الإشغال (UEL)</span>
@@ -697,6 +716,17 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                   />
                 </div>
                 <div>
+                  <label className="text-sm font-medium block mb-1">PDIN g/kg (اختياري - لفحص Rmic)</label>
+                  <Input
+                    type="number"
+                    value={formData.pdin ?? ""}
+                    placeholder="غير مسجل"
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, pdin: e.target.value === "" ? undefined : parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
                   <label className="text-sm font-medium block mb-1">UFL /kg *</label>
                   <Input
                     type="number"
@@ -799,6 +829,30 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                     value={formData.sodium}
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                       setFormData({ ...formData, sodium: parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">Ca_abs (اختياري)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData.calciumAbsorbable ?? ""}
+                    placeholder="غير مسجل"
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, calciumAbsorbable: e.target.value === "" ? undefined : parseFloat(e.target.value) || 0 })
+                    }
+                  />
+                </div>
+                <div>
+                  <label className="text-sm font-medium block mb-1">P_abs (اختياري)</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData.phosphorusAbsorbable ?? ""}
+                    placeholder="غير مسجل"
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({ ...formData, phosphorusAbsorbable: e.target.value === "" ? undefined : parseFloat(e.target.value) || 0 })
                     }
                   />
                 </div>

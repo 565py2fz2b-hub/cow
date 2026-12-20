@@ -53,7 +53,10 @@ export interface FeedIngredient {
   // Composition nutritionnelle (base sèche - INRA)
   dryMatter: number // % Matière Sèche — الكمية كما تُقدَّم (kg brut) = kg MS ÷ (dryMatter/100)
   crudeProtein: number // % MAT (Matières Azotées Totales)
-  digestibleProtein: number // g PDI/kg MS (Protéines Digestibles Intestinales)
+  digestibleProtein: number // g PDI/kg MS (Protéines Digestibles Intestinales) — يُعامل كـ PDIE في حاسبة F+C1+C2
+  // PDIN اختياري (g/kg MS): البروتين القابل للهضم المعوي عند عدم محدودية الطاقة،
+  // لازم لفحص توازن الكرش Rmic (خطوة 4، Agabriel et al. 2007). غيابه = الفحص غير متاح.
+  pdin?: number
   
   // Énergie (système INRA)
   ufl: number // UFL/kg MS (Unités Fourragères Lait)
@@ -69,6 +72,11 @@ export interface FeedIngredient {
   magnesium: number // g/kg MS
   potassium: number // g/kg MS
   sodium: number // g/kg MS
+  // Ca/P القابلان للامتصاص اختياريان (g/kg MS) — أساس خطوة 5 في منهجية
+  // Agabriel et al. 2007 (Apports Ca_abs/P_abs مقابل BesCa_abs/BesP_abs).
+  // غيابهما = الرجوع لأساس Ca/P الإجمالي مع التصريح بذلك.
+  calciumAbsorbable?: number
+  phosphorusAbsorbable?: number
   
   // قيمة الإشغال (نظام INRA) - UEL/kg MS (Unité d'Encombrement Lait)
   // كل ما زادت القيمة، كل ما "أشغلت" كرش أكبر لكل كغ (تحد من كمية الاستهلاك الفعلية)
