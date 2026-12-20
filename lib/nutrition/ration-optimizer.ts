@@ -12,6 +12,7 @@ import {
   isBicarbonateFeed,
   isCottonseedFeed,
   isMolassesFeed,
+  isPhosphateFeed,
   isPremixFeed,
   isSaltFeed,
 } from "./feed-classification"
@@ -23,10 +24,19 @@ import { getEstimatedMobilisation } from "./cow-needs"
 // تحسين العليقة حسب نوع الحيوان
 // ==========================================
 
+export interface OptimizeRationOptions {
+  // عامل قيادة لعليقة مجموعة حلوب: true = الثابت الموثق
+  // (+8%)، رقم = معامل صريح، false = إيقاف (متوسط فقط).
+  // افتراضيًا مفعّل للمجموعات الحلوب >1 رأس، ولا أثر
+  // للفردي/الجافة/العجلة.
+  leadFactor?: boolean | number
+}
+
 export function optimizeRation(
   targetCows: Cow[],
   feedLibrary: FeedIngredient[],
-  maxCost: number = Infinity
+  maxCost: number = Infinity,
+  options: OptimizeRationOptions = {}
 ): RationComponent[] {
   const safeTargetCows =
     Array.isArray(targetCows)
@@ -439,21 +449,57 @@ export function optimizeRation(
     (sum, cow) => sum + getEstimatedMobilisation(cow),
     0
   )
+  const leadFactor = (() => {
+    if (!allLactatingCows || safeTargetCows.length <= 1) return 1
+    if (options.leadFactor === false) return 1
+    if (
+      typeof options.leadFactor === "number" &&
+      Number.isFinite(options.leadFactor)
+    ) {
+      return Math.min(1.15, Math.max(1, options.leadFactor))
+    }
+    // المئوي 80 لاحتياج الطاقة الفردي ÷ المتوسط، مقصوصًا
+    const individual = safeTargetCows
+      .map((cow) => getAggregateNeeds([cow]).energy.total)
+      .filter((value) => value > 0)
+      .sort((a, b) => a - b)
+    if (individual.length === 0) return 1
+    const mean =
+      individual.reduce((sum, value) => sum + value, 0) /
+      individual.length
+    const percentile80 =
+      individual[
+        Math.min(
+          individual.length - 1,
+          Math.ceil(0.8 * individual.length) - 1
+        )
+      ]
+    return mean > 0
+      ? Math.min(
+          constraints.LEAD_FACTOR_MAX,
+          Math.max(1, percentile80 / mean)
+        )
+      : 1
+  })()
   const energyTarget =
-    energyNeeds.total + estimatedMobilisation
+    (energyNeeds.total + estimatedMobilisation) * leadFactor
+  const proteinTarget = proteinNeeds.total * leadFactor
 
   // مرجع المادة الجافة: NRC عادة، وعند تعبئة تقديرية
   // الأكبر بينه وبين سعة الإشغال CI÷0.88 UEL/kg MS حتى
   // يُملأ حد السعة الآمنة فعلًا لا حد تأخر معادلة NRC
+  // مرجع MS يرتفع بعامل القيادة أيضًا: عليقة القمة تُعرض
+  // بكمية بقرة القمة لا المتوسط، وإلا صار هدف +8% فوق
+  // سعة ثابتة غير قابل للتحقق فانهار البروتين بالملء الجشع
   const referenceDryMatter =
-    estimatedMobilisation > 0 &&
+    (estimatedMobilisation > 0 &&
     theoreticalIntakeCapacityUEL > 0
       ? Math.max(
           theoreticalIntakeCapacity,
           theoreticalIntakeCapacityUEL /
             constraints.EARLY_LACTATION_DIET_FILL_UEL
         )
-      : theoreticalIntakeCapacity
+      : theoreticalIntakeCapacity) * leadFactor
   const averageMilk =
     safeTargetCows.reduce(
       (sum, cow) =>
@@ -506,6 +552,84 @@ export function optimizeRation(
   // عادة دون المرجع بقليل، فتبقى النسب النهائية داخل السقف
   const nutrientCapKg = (percent: number) =>
     (referenceDryMatter * 0.96 * percent) / 100
+
+  // كمية مكمل معدني مبررة: تُحسب فقط لعنصر تركيزه معنوي
+  // (≥50غ/كغ) فلا يُقاس فوسفات/كربونات بعجز Mg الأثري
+  // فيهما، وبسقف جرعة لكل مصدر (فوسفات ≤150غ/رأس و
+  // ≤0.8% MS؛ غيره ≤250غ/رأس ابتداءً ضمن سقف التكميل
+  // الإجمالي 350غ/رأس في حلقات التكميل). Ca المحمول مع
+  // الفوسفات (240غ/كغ) يدخل مجاميع التحقق فلا تُضاف
+  // كربونات بعده إلا لعجز Ca متبقٍّ فعلي.
+  const meaningfulMineralQuantity = (
+    feed: FeedIngredient,
+    deficits: {
+      calcium: number
+      phosphorus: number
+      magnesium: number
+    }
+  ): number => {
+    const quantities = (
+      [
+        [deficits.calcium, feed.calcium],
+        [deficits.phosphorus, feed.phosphorus],
+        [deficits.magnesium, feed.magnesium],
+      ] as Array<[number, number | undefined]>
+    )
+      .filter(
+        ([deficit, content]) =>
+          deficit > 1 &&
+          getSafeNonNegativeNumber(content) >=
+            constraints.MINERAL_MEANINGFUL_G_PER_KG
+      )
+      .map(
+        ([deficit, content]) =>
+          deficit / getSafeNonNegativeNumber(content)
+      )
+    if (quantities.length === 0) return 0
+    const capKg = isPhosphateFeed(feed)
+      ? Math.min(
+          constraints.PHOSPHATE_MAX_KG_PER_HEAD *
+            safeTargetCows.length,
+          (referenceDryMatter *
+            constraints.PHOSPHATE_MAX_PERCENT) /
+            100
+        )
+      : 0.25 * safeTargetCows.length
+    let quantity = Math.max(
+      0,
+      Math.min(
+        Math.max(...quantities),
+        capKg - getUsedQuantity(feed.id),
+        getRemainingAvailability(feed)
+      )
+    )
+    // مصدر Mg غني (أكسيد): لا يتجاوز تركيز العليقة
+    // 0.49% MS على المادة الجافة الحالية — احتياج Close-up
+    // ‏0.35% من DMI متوقع أكبر من DM الفعلية المقيدة
+    // الطاقة فكان التركيز يلامس سقف التحقق 0.50% ويسقطه
+    const magnesiumContent = getSafeNonNegativeNumber(
+      feed.magnesium
+    )
+    if (
+      magnesiumContent >=
+      constraints.MINERAL_MEANINGFUL_G_PER_KG
+    ) {
+      const totals = calculateTotals()
+      const ceilingGPerKg =
+        constraints.MAGNESIUM_MAX_FRACTION_OF_DM * 1000 * 0.98
+      if (
+        totals.dryMatter > 0 &&
+        magnesiumContent > ceilingGPerKg
+      ) {
+        const roomKg =
+          (ceilingGPerKg * totals.dryMatter -
+            totals.magnesium) /
+          (magnesiumContent - ceilingGPerKg)
+        quantity = Math.min(quantity, Math.max(0, roomKg))
+      }
+    }
+    return quantity
+  }
 
   // هل يمكن إضافة كمية دون كسر سقف مكوّن/مغذّي؟
   const canAddWithinCaps = (
@@ -599,7 +723,24 @@ export function optimizeRation(
       return score(second) - score(first)
     })
 
-  const forageTarget = referenceDryMatter * forageShare
+  // خشن غير الحلوب مقصوص بحصة من احتياج الطاقة: هدف
+  // 80% من سعة جافة بالغة (~13كغ) بسيلاج 0.88 UFL يتجاوز
+  // وحده احتياجها (~7.4 UFL) فيفيض طاقة/بروتين رغم
+  // «حجمية» العليقة؛ العجلة الحامل نجحت لأن هدفها 70%
+  // من سعة أصغر واحتياجها أعلى بنموها.
+  const forageEnergyCapKg =
+    !allLactatingCows && forageFeeds[0]
+      ? (energyTarget *
+          constraints.NON_LACTATING_FORAGE_ENERGY_SHARE) /
+        Math.max(
+          0.01,
+          getSafeNonNegativeNumber(forageFeeds[0].ufl)
+        )
+      : Infinity
+  const forageTarget = Math.min(
+    referenceDryMatter * forageShare,
+    forageEnergyCapKg
+  )
   let forageAdded = 0
   for (const forage of forageFeeds) {
     if (forageAdded >= forageTarget) break
@@ -743,13 +884,13 @@ export function optimizeRation(
       guard += 1
       const totals = calculateTotals()
       const energyDeficit = energyTarget - totals.energy
-      const proteinDeficit = proteinNeeds.total - totals.protein
+      const proteinDeficit = proteinTarget - totals.protein
       const energyDone =
         energyTarget <= 0 ||
         energyDeficit <= energyTarget * 0.005
       const proteinDone =
-        proteinNeeds.total <= 0 ||
-        proteinDeficit <= proteinNeeds.total * 0.005
+        proteinTarget <= 0 ||
+        proteinDeficit <= proteinTarget * 0.005
       if (energyDone && proteinDone) break
       if (totals.dryMatter >= referenceDryMatter) break
 
@@ -758,8 +899,8 @@ export function optimizeRation(
           ? Math.max(0, energyDeficit) / energyTarget
           : 0
       const proteinWeight =
-        proteinNeeds.total > 0
-          ? Math.max(0, proteinDeficit) / proteinNeeds.total
+        proteinTarget > 0
+          ? Math.max(0, proteinDeficit) / proteinTarget
           : 0
 
       // موازنة العجزين: إن تقدّم عجز على الآخر نُضخّم وزن
@@ -986,7 +1127,9 @@ export function optimizeRation(
       feed: FeedIngredient
     ): number => {
       const calciumContribution =
-        mineralNeeds.calcium > 0
+        mineralNeeds.calcium > 0 &&
+        getSafeNonNegativeNumber(feed.calcium) >=
+          constraints.MINERAL_MEANINGFUL_G_PER_KG
           ? (
               calciumDeficit /
               mineralNeeds.calcium
@@ -997,7 +1140,9 @@ export function optimizeRation(
           : 0
 
       const phosphorusContribution =
-        mineralNeeds.phosphorus > 0
+        mineralNeeds.phosphorus > 0 &&
+        getSafeNonNegativeNumber(feed.phosphorus) >=
+          constraints.MINERAL_MEANINGFUL_G_PER_KG
           ? (
               phosphorusDeficit /
               mineralNeeds.phosphorus
@@ -1008,7 +1153,9 @@ export function optimizeRation(
           : 0
 
       const magnesiumContribution =
-        mineralNeeds.magnesium > 0
+        mineralNeeds.magnesium > 0 &&
+        getSafeNonNegativeNumber(feed.magnesium) >=
+          constraints.MINERAL_MEANINGFUL_G_PER_KG
           ? (
               magnesiumDeficit /
               mineralNeeds.magnesium
@@ -1044,61 +1191,13 @@ export function optimizeRation(
         )[0]
 
     if (selectedMineral) {
-      const selectedCalcium =
-        getSafeNonNegativeNumber(
-          selectedMineral.calcium
-        )
-
-      const selectedPhosphorus =
-        getSafeNonNegativeNumber(
-          selectedMineral.phosphorus
-        )
-
-      const selectedMagnesium =
-        getSafeNonNegativeNumber(
-          selectedMineral.magnesium
-        )
-
-      const calciumQuantity =
-        calciumDeficit > 0 &&
-        selectedCalcium > 0
-          ? calciumDeficit /
-            selectedCalcium
-          : 0
-
-      const phosphorusQuantity =
-        phosphorusDeficit > 0 &&
-        selectedPhosphorus > 0
-          ? phosphorusDeficit /
-            selectedPhosphorus
-          : 0
-
-      const magnesiumQuantity =
-        magnesiumDeficit > 0 &&
-        selectedMagnesium > 0
-          ? magnesiumDeficit /
-            selectedMagnesium
-          : 0
-
-      const requiredMineralQuantity =
-        Math.max(
-          calciumQuantity,
-          phosphorusQuantity,
-          magnesiumQuantity
-        )
-
-      // سقف عملي للمكمل المعدني/رأس: 250غ يكفي كربونات
-      // كالسيوم لعجز بقرة عالية الإنتاج (~200غ) دون إفراط
-      const maximumMineralQuantity =
-        0.25 *
-        safeTargetCows.length
-
       addComponent(
         selectedMineral,
-        Math.min(
-          requiredMineralQuantity,
-          maximumMineralQuantity
-        )
+        meaningfulMineralQuantity(selectedMineral, {
+          calcium: calciumDeficit,
+          phosphorus: phosphorusDeficit,
+          magnesium: magnesiumDeficit,
+        })
       )
     }
   }
@@ -1228,27 +1327,9 @@ export function optimizeRation(
 
       const candidates = mineralFeeds
         .map((feed) => {
-          const quantities = [
-            deficits.calcium > 1 &&
-            getSafeNonNegativeNumber(feed.calcium) > 0
-              ? deficits.calcium /
-                getSafeNonNegativeNumber(feed.calcium)
-              : 0,
-            deficits.phosphorus > 1 &&
-            getSafeNonNegativeNumber(feed.phosphorus) > 0
-              ? deficits.phosphorus /
-                getSafeNonNegativeNumber(feed.phosphorus)
-              : 0,
-            deficits.magnesium > 1 &&
-            getSafeNonNegativeNumber(feed.magnesium) > 0
-              ? deficits.magnesium /
-                getSafeNonNegativeNumber(feed.magnesium)
-              : 0,
-          ]
           const quantity = Math.min(
             roomKg,
-            Math.max(...quantities),
-            getRemainingAvailability(feed)
+            meaningfulMineralQuantity(feed, deficits)
           )
           const covered =
             Math.min(
@@ -1765,27 +1846,9 @@ export function optimizeRation(
 
       const candidates = mineralFeeds
         .map((feed) => {
-          const quantities = [
-            deficits.calcium > 1 &&
-            getSafeNonNegativeNumber(feed.calcium) > 0
-              ? deficits.calcium /
-                getSafeNonNegativeNumber(feed.calcium)
-              : 0,
-            deficits.phosphorus > 1 &&
-            getSafeNonNegativeNumber(feed.phosphorus) > 0
-              ? deficits.phosphorus /
-                getSafeNonNegativeNumber(feed.phosphorus)
-              : 0,
-            deficits.magnesium > 1 &&
-            getSafeNonNegativeNumber(feed.magnesium) > 0
-              ? deficits.magnesium /
-                getSafeNonNegativeNumber(feed.magnesium)
-              : 0,
-          ]
           const quantity = Math.min(
             roomKg,
-            Math.max(...quantities),
-            getRemainingAvailability(feed)
+            meaningfulMineralQuantity(feed, deficits)
           )
           const covered =
             Math.min(

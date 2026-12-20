@@ -61,6 +61,22 @@ export function isBicarbonateFeed(feed: FeedIngredient): boolean {
   )
 }
 
+export function isPhosphateFeed(feed: FeedIngredient): boolean {
+  const text = feedText(feed)
+  return (
+    feed.type === "mineral" &&
+    (text.includes("phosphate") || text.includes("فوسفات"))
+  )
+}
+
+export function isCarbonateFeed(feed: FeedIngredient): boolean {
+  const text = feedText(feed)
+  return (
+    feed.type === "mineral" &&
+    (text.includes("carbonate") || text.includes("كربونات"))
+  )
+}
+
 export function isPremixFeed(feed: FeedIngredient): boolean {
   const text = feedText(feed)
   return (

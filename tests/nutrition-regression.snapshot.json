@@ -521,6 +521,7 @@
       "energyBalanceVsGrossPercent": -100,
       "maxMobilisationUfl": 0,
       "residualMobilisationUflPerHead": 0,
+      "groupDistribution": null,
       "warnings": [
         "⚠️ العليقة فارغة أو جميع الكميات تساوي صفرًا",
         "⚠️ نقص في الطاقة 100.0% (0.0 مقابل 18.0 UFL)",
@@ -657,6 +658,7 @@
       "energyBalanceVsGrossPercent": -28.569578282043,
       "maxMobilisationUfl": 0,
       "residualMobilisationUflPerHead": 0,
+      "groupDistribution": null,
       "warnings": [
         "⚠️ سعة استهلاك غير مستغلة: 4.5 كغ MS تقريبًا",
         "⚠️ نقص في الطاقة 28.6% (13.8 مقابل 19.3 UFL)",
@@ -695,7 +697,7 @@
       },
       {
         "ingredientId": "mineral-mix",
-        "quantity": 0.35
+        "quantity": 0.25
       }
     ],
     "aiOptimized": [
