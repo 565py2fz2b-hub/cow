@@ -80,7 +80,30 @@ export interface RationValidationResult {
   calciumBalance: number
   phosphorusBalance: number
   magnesiumBalance: number
+  // Ca:P على الأساس الإجمالي صراحة، والممتص منفصل
   calciumToPhosphorus: number
+  calciumToPhosphorusBasis: "total"
+  calciumToPhosphorusAbsorbable: number | null
+  // بوتاسيوم العليقة الفعلي وتنبيه تضاد K×Mg فوق 2% DM
+  totalPotassium: number
+  potassiumPercent: number
+  // تغطية بيانات الكرش من DM لكل مؤشر + حدود دنيا
+  // معروفة (الناقص لا يُعامل صفرًا؛ المعروف حد أدنى)
+  rumenCoverage: {
+    pdinPercent: number
+    starchPercent: number
+    rumenDegradableStarchPercent: number
+    sugarsPercent: number
+    etherExtractPercent: number
+    forageNdfPercent: number
+  }
+  rumenLowerBounds: {
+    pdinGrams: number
+    starchPercent: number
+    rumenDegradableStarchPercent: number
+    sugarsPercent: number
+    etherExtractPercent: number
+  }
   headCount: number
   averagePerHead: {
     dryMatter: number
@@ -108,7 +131,7 @@ export interface RationValidationResult {
   // متوازنة. isBalanced يبقى حكم قيود التركيب مقابل
   // الصافي، وverdict ما يُعرض للمربي حتى لا تظهر عليقة
   // بعجز حرج «متوازنة» لمجرد أن الخصم كان تلقائيًا.
-  verdict: "balanced" | "critical_deficit" | "unbalanced"
+  verdict: "balanced" | "balanced_provisional" | "critical_deficit" | "unbalanced"
   verdictLabel: string
   criticalEnergyDeficit: boolean
   // ائتمان فقد وزن صريح ΔBW<0 (UFL للمجموعة) داخل

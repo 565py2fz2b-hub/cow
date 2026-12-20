@@ -243,6 +243,10 @@ export interface NutritionNeeds {
   // الكائنات المحفوظة/المبنية في أماكن أخرى:
   // correctionE تُضاف، وmobilisation مقدار موجب يُخصم من total.
   correctionE?: number
+  // الاحتياج الأساسي قبل تصحيح E التقديري (total−E)
+  baseTotal?: number
+  // وسم صريح: E تقدير خطي تقريبي لا جدول TD الكامل
+  correctionENote?: string
   mobilisation?: number
   // تعديل تغيّر الوزن ΔBW: كلفة اكتساب موجبة تُضاف إلى total؛
   // ائتمان الفقدان يدخل في mobilisation الفعالة (لا ازدواج).

@@ -115,10 +115,9 @@ test("المحسّن يملأ السعة نحو الإجمالي والتعبئ�
     `gross ${validation.grossEnergyNeed}`
   )
   assert.equal(validation.maxMobilisationUfl, 5.5)
-  // عجز متبقٍّ واقعي بعد عامل IL: كان ~3.7 فوق عتبة
-  // التنبيه 3.5، وبعد إصلاح تكثيف البروتين/الطاقة
-  // (ذرة+دهن محمي بدل شعير) هبط إلى ~3.3 دون العتبة
-  // ودون أقصى تعبئة — تحسّن تغذية لا تجويع
+  // عجز متبقٍّ واقعي ~3.53 فوق عتبة 3.5 بقليل
+  // (PR #27): حكم عجز حرج صريح لا توازن كامل،
+  // ودون أقصى تعبئة 5.5 — تحسّن تغذية لا تجويع
   assert.ok(
     validation.residualMobilisationUflPerHead > 2.5 &&
       validation.residualMobilisationUflPerHead < 5.5,
@@ -126,7 +125,7 @@ test("المحسّن يملأ السعة نحو الإجمالي والتعبئ�
   )
   assert.equal(
     validation.warnings.some((w) =>
-      w.includes("عجز طاقة متبقٍّ كبير")
+      w.includes("عجز طاقة حرج")
     ),
     validation.residualMobilisationUflPerHead > 3.5
   )
@@ -136,7 +135,7 @@ test("المحسّن يملأ السعة نحو الإجمالي والتعبئ�
     `PDI/UFL ${validation.totalPDI / validation.totalUFL}`
   )
   assert.equal(validation.isBalanced, true)
-  assert.deepEqual(validation.balanceReasons, [])
+  assert.equal(validation.verdict, "critical_deficit")
   // لا تحذير فائض طاقة زائف فوق الصافي
   assert.ok(
     !validation.warnings.some((w) => w.includes("فائض في الطاقة"))
@@ -165,7 +164,7 @@ test("عجز متبقٍّ فوق 3.5 ينبّه وأسباب الرفض صريح
   )
 })
 
-test("تنبيها الكيتوزية في أول 60 يومًا فقط ولا يغيّران الحكم", () => {
+test("تنبيهات FPR أول 100 يوم وهبوط BCS أول 60 ولا تغيّر الحكم", () => {
   const ration = optimizeRation([amal], library)
   const validation = validateRation([amal], ration, library)
   assert.ok(
@@ -176,13 +175,23 @@ test("تنبيها الكيتوزية في أول 60 يومًا فقط ولا ي
   )
   assert.equal(validation.isBalanced, true)
 
+  // DIM90 داخل نافذة FPR ‏100 يوم: 1.45 مع هبوط 0.75
+  // أحمر مرقّى (رتابة)، وتنبيه هبوط BCS يصمت بعد 60
   const late = validateRation(
     [{ ...amal, daysInMilk: 90 }],
     ration,
     library
   )
-  assert.ok(!late.warnings.some((w) => w.includes("كيتوزية")))
+  assert.ok(late.warnings.some((w) => w.includes("خطر كيتوزية مرتفع مرقّى")))
   assert.ok(!late.warnings.some((w) => w.includes("هبوط حالة جسم")))
+  const afterWindow = validateRation(
+    [{ ...amal, daysInMilk: 120 }],
+    ration,
+    library
+  )
+  assert.ok(
+    !afterWindow.warnings.some((w) => w.includes("كيتوزية"))
+  )
 })
 
 test("ΔBW الصريح يخرج من التعبئة التقديرية", () => {

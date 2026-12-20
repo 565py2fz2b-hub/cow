@@ -122,7 +122,8 @@ test("بند1 أثر IL: Amal/Bella/X01 قبل/بعد موثق ولا كسر ت�
     library
   )
   assert.equal(bellaV.isBalanced, true)
-  assert.equal(bellaV.verdict, "balanced")
+  // PR #27: متوازنة تركيبيًا، مبدئية لبيانات كرش ناقصة
+  assert.equal(bellaV.verdict, "balanced_provisional")
 
   const x01: Cow = {
     ...base,

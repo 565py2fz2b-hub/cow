@@ -50,8 +50,8 @@ test("عرض الاحتياجات: E تقديري مرجعي مصرّح به و�
     Math.abs((needs.energy.correctionE ?? 0) - 0.894) < 0.01,
     `correctionE ${needs.energy.correctionE}`
   )
-  // الإجمالي كان 16.45 بلا E، فصار ~17.35
-  assert.ok(Math.abs(needs.energy.total - 17.35) < 0.02)
+  // الإجمالي كان 16.65 بلا E (حمل قياسي PR #27)، فصار ~17.55
+  assert.ok(Math.abs(needs.energy.total - 17.55) < 0.02)
 
   // بتمرير قيم خشن فعلية لا تقدير: العلم false والقيمة من الخشن
   const actual = getAggregateNeeds([animal], undefined, {
@@ -65,7 +65,7 @@ test("عرض الاحتياجات: E تقديري مرجعي مصرّح به و�
   const none = getAggregateNeeds([animal], undefined, {})
   assert.equal(none.correctionEEstimated, false)
   assert.equal(none.energy.correctionE, 0)
-  assert.ok(Math.abs(none.energy.total - 16.45) < 0.02)
+  assert.ok(Math.abs(none.energy.total - 16.65) < 0.02)
 })
 
 test("PDI كسب الوزن: +0.3 كغ/يوم يعطي ~39غ إضافية دون ازدواج", () => {
