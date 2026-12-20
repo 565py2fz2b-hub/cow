@@ -3,6 +3,7 @@
 import { useState } from "react"
 import { Header } from "@/components/header"
 import { Sidebar } from "@/components/sidebar"
+import { MobileNav } from "@/components/mobile-nav"
 import { Dashboard } from "@/components/pages/dashboard"
 import { HerdManagement } from "@/components/pages/herd-management"
 import { FeedLibrary } from "@/components/pages/feed-library"
@@ -97,7 +98,7 @@ export default function Home() {
   }
 
   return (
-    <div className="min-h-[100dvh] bg-gradient-to-br from-green-50 via-blue-50 to-emerald-50">
+    <div className="min-h-[100dvh]">
       <Header onMenuClick={() => setSidebarOpen(!sidebarOpen)} />
       <Sidebar 
         currentPage={currentPage} 
@@ -105,8 +106,8 @@ export default function Home() {
         isOpen={sidebarOpen}
         onClose={() => setSidebarOpen(false)}
       />
-      <main className="lg:ml-64 pt-16 min-h-[100dvh]">
-        <div className="p-4 lg:p-8">
+      <main className="min-h-[100dvh] pt-16 lg:ml-64">
+        <div className="mx-auto w-full max-w-[1400px] p-4 pb-28 sm:p-5 lg:p-8 lg:pb-10">
           {dataReady ? (
             renderPage()
           ) : (
@@ -116,6 +117,11 @@ export default function Home() {
           )}
         </div>
       </main>
+      <MobileNav
+        currentPage={currentPage}
+        setCurrentPage={setCurrentPage}
+        onMenuClick={() => setSidebarOpen(true)}
+      />
     </div>
   )
 }

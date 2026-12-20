@@ -150,7 +150,7 @@ export function CalfManagement({ calves, setCalves }: CalfManagementProps) {
         className="flex flex-col md:flex-row md:items-center md:justify-between gap-4"
       >
         <div>
-          <h1 className="text-3xl font-bold text-gray-900 flex items-center gap-3">
+          <h1 className="text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-3xl flex items-center gap-3">
             <Beef className="h-8 w-8 text-blue-600" />
             Gestion des Veaux (Naissance à 3 Mois)
           </h1>

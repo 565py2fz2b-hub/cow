@@ -8,6 +8,8 @@ export {
   CardContent,
 } from "./card";
 export { Input } from "./input";
+export { Textarea } from "./textarea";
+export { Select } from "./select";
 export { Avatar, AvatarImage, AvatarFallback } from "./avatar";
 export { Badge, badgeVariants } from "./badge";
 export {

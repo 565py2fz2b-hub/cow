@@ -344,7 +344,7 @@ export function RationFormulation({
         }}
         className="space-y-2"
       >
-        <h1 className="flex items-center gap-3 text-3xl font-bold text-gray-900">
+        <h1 className="flex items-center gap-3 text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-3xl">
           <Calculator className="h-8 w-8 text-blue-600" />
 
           تكوين الوجبات / Formulation de Rations

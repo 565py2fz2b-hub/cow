@@ -4,26 +4,27 @@
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 222.2 84% 4.9%;
-    --card: 0 0% 100%;
-    --card-foreground: 222.2 84% 4.9%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 222.2 84% 4.9%;
-    --primary: 142 76% 36%;
-    --primary-foreground: 355.7 100% 97.3%;
-    --secondary: 210 40% 96.1%;
-    --secondary-foreground: 222.2 47.4% 11.2%;
-    --muted: 210 40% 96.1%;
-    --muted-foreground: 215.4 16.3% 46.9%;
-    --accent: 210 40% 96.1%;
-    --accent-foreground: 222.2 47.4% 11.2%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 210 40% 98%;
-    --border: 214.3 31.8% 91.4%;
-    --input: 214.3 31.8% 91.4%;
-    --ring: 142 76% 36%;
-    --radius: 0.5rem;
+    /* هوية ألبان هادئة: خلفية دافئة فاتحة، أخضر عميق، لمسة كهرمانية */
+    --background: 44 36% 96%;
+    --foreground: 160 22% 13%;
+    --card: 40 40% 99%;
+    --card-foreground: 160 22% 13%;
+    --popover: 40 40% 99%;
+    --popover-foreground: 160 22% 13%;
+    --primary: 158 72% 27%;
+    --primary-foreground: 45 60% 97%;
+    --secondary: 150 24% 91%;
+    --secondary-foreground: 158 45% 20%;
+    --muted: 44 28% 92%;
+    --muted-foreground: 160 12% 40%;
+    --accent: 38 92% 88%;
+    --accent-foreground: 32 70% 28%;
+    --destructive: 0 72% 48%;
+    --destructive-foreground: 45 60% 97%;
+    --border: 44 24% 86%;
+    --input: 44 22% 82%;
+    --ring: 158 72% 32%;
+    --radius: 0.875rem;
   }
 }
 
@@ -36,6 +37,57 @@
     font-family:
       var(--font-geist-sans), var(--font-noto-arabic), system-ui, sans-serif;
     font-feature-settings: "rlig" 1, "calt" 1;
+    /* تدرّج محيطي ناعم: دفء كهرماني أعلى الصفحة وخضرة خفيفة أسفلها */
+    background-image:
+      radial-gradient(60rem 30rem at 85% -10%, hsl(38 92% 88% / 0.55), transparent 60%),
+      radial-gradient(50rem 28rem at -10% 110%, hsl(158 55% 86% / 0.5), transparent 60%);
+    background-attachment: fixed;
+  }
+
+  ::selection {
+    background: hsl(158 72% 27% / 0.22);
+    color: hsl(160 30% 12%);
+  }
+
+  /* شريط تمرير أنيق بلون الهوية */
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: hsl(158 30% 68%) transparent;
+  }
+  *::-webkit-scrollbar {
+    width: 8px;
+    height: 8px;
+  }
+  *::-webkit-scrollbar-thumb {
+    background: hsl(158 30% 68%);
+    border-radius: 999px;
+  }
+  *::-webkit-scrollbar-thumb:hover {
+    background: hsl(158 45% 45%);
+  }
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  /* حلقة تركيز واضحة وموحّدة لعناصر التحكم الأصلية */
+  select:focus-visible,
+  textarea:focus-visible,
+  input:focus-visible {
+    outline: 2px solid hsl(var(--ring) / 0.55);
+    outline-offset: 1px;
+  }
+
+  /* ارتفاع لمسي مريح للقوائم والمناطق النصية الأصلية في كل الصفحات */
+  select,
+  textarea {
+    min-height: 2.75rem;
+  }
+
+  @media print {
+    body {
+      background: #fff;
+      background-image: none;
+    }
   }
 }
 
