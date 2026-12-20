@@ -816,14 +816,28 @@ export function optimizeRation(
 
   // ========================================
   // أساسيات الحلوب: ملح ~0.45% MS وبريمكس ~100غ/رأس
+  // أساسيات الجافة/العجلة الحامل: ملح مقنَّن ~25غ/رأس
+  // وبريمكس تحضير ~75غ/رأس (انظر RATION_CONSTRAINTS) —
+  // قصرها على الحلوب كان يترك Close-up دون فيتامين
+  // E/Se/A/D مضمونة في أخطر مرحلة
   // ========================================
 
-  if (allLactatingCows) {
+  const allDryOrPregnantHeifers = safeTargetCows.every(
+    (cow) =>
+      isDryCowAnimal(cow) ||
+      (isHeiferAnimal(cow) &&
+        cow.pregnancyStatus === "pregnant")
+  )
+
+  if (allLactatingCows || allDryOrPregnantHeifers) {
     const saltFeed = availableFeeds.find(isSaltFeed)
     if (saltFeed) {
       addComponent(
         saltFeed,
-        nutrientCapKg(constraints.SALT_TARGET_PERCENT)
+        allLactatingCows
+          ? nutrientCapKg(constraints.SALT_TARGET_PERCENT)
+          : constraints.DRY_SALT_KG_PER_HEAD *
+              safeTargetCows.length
       )
     }
     const premixFeed =
@@ -835,7 +849,10 @@ export function optimizeRation(
     if (premixFeed) {
       addComponent(
         premixFeed,
-        constraints.PREMIX_KG_PER_HEAD * safeTargetCows.length
+        (allLactatingCows
+          ? constraints.PREMIX_KG_PER_HEAD
+          : constraints.DRY_PREMIX_KG_PER_HEAD) *
+          safeTargetCows.length
       )
     }
   }
@@ -1083,6 +1100,99 @@ export function optimizeRation(
         optimized,
         availableFeeds
       )
+  }
+
+  // ========================================
+  // تكميل معدني لغير الحلوب: اختيار مكمل واحد أولًا قد
+  // يغطي أكبر عجز (Mg عند Nora-G بعد رفع هدف Close-up)
+  // ويترك عجزًا آخر (P)؛ حلقة تكميل كالتي للحلوب بعد
+  // الاستبدال، بسقف إجمالي 350غ/رأس دون ملح/بريمكس
+  // ========================================
+
+  if (!allLactatingCows) {
+    for (let guard = 0; guard < 3; guard += 1) {
+      validation = validateRation(
+        safeTargetCows,
+        optimized,
+        availableFeeds
+      )
+      const deficits = {
+        calcium: mineralNeeds.calcium - validation.totalCalcium,
+        phosphorus:
+          mineralNeeds.phosphorus - validation.totalPhosphorus,
+        magnesium:
+          mineralNeeds.magnesium - validation.totalMagnesium,
+      }
+      if (
+        deficits.calcium <= 1 &&
+        deficits.phosphorus <= 1 &&
+        deficits.magnesium <= 1
+      ) {
+        break
+      }
+      const currentMineralKg = optimized
+        .filter((component) => {
+          const feed = getIngredient(component.ingredientId)
+          return (
+            feed?.type === "mineral" &&
+            !isSaltFeed(feed) &&
+            !isPremixFeed(feed)
+          )
+        })
+        .reduce((sum, component) => sum + component.quantity, 0)
+      const roomKg =
+        0.35 * safeTargetCows.length - currentMineralKg
+      if (roomKg <= 0.001) break
+
+      const candidates = mineralFeeds
+        .map((feed) => {
+          const quantities = [
+            deficits.calcium > 1 &&
+            getSafeNonNegativeNumber(feed.calcium) > 0
+              ? deficits.calcium /
+                getSafeNonNegativeNumber(feed.calcium)
+              : 0,
+            deficits.phosphorus > 1 &&
+            getSafeNonNegativeNumber(feed.phosphorus) > 0
+              ? deficits.phosphorus /
+                getSafeNonNegativeNumber(feed.phosphorus)
+              : 0,
+            deficits.magnesium > 1 &&
+            getSafeNonNegativeNumber(feed.magnesium) > 0
+              ? deficits.magnesium /
+                getSafeNonNegativeNumber(feed.magnesium)
+              : 0,
+          ]
+          const quantity = Math.min(
+            roomKg,
+            Math.max(...quantities),
+            getRemainingAvailability(feed)
+          )
+          const covered =
+            Math.min(
+              Math.max(0, deficits.calcium),
+              quantity *
+                getSafeNonNegativeNumber(feed.calcium)
+            ) +
+            Math.min(
+              Math.max(0, deficits.phosphorus),
+              quantity *
+                getSafeNonNegativeNumber(feed.phosphorus)
+            ) +
+            Math.min(
+              Math.max(0, deficits.magnesium),
+              quantity *
+                getSafeNonNegativeNumber(feed.magnesium)
+            )
+          return { feed, quantity, covered }
+        })
+        .filter((candidate) => candidate.quantity > 0.001)
+        .sort((a, b) => b.covered - a.covered)
+
+      const chosen = candidates[0]
+      if (!chosen) break
+      if (addComponent(chosen.feed, chosen.quantity) <= 0) break
+    }
   }
 
   // ========================================

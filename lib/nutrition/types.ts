@@ -52,7 +52,13 @@ export interface RationValidationResult {
   molassesPercent: number
   cottonseedPercent: number
   saltPercent: number
+  // كميات الملح/البريمكس kg MS في العليقة (فحص أساسيات
+  // الحلوب والتحضير للولادة بالغرام/رأس)
+  saltKg: number
+  premixKg: number
   hasPremix: boolean
+  // تركيز Mg في العليقة % MS (سقف الحذر 0.50% لحكم التوازن)
+  magnesiumPercent: number
   energyDensity: number
   proteinDensity: number
   energyNeeds: NutritionNeeds

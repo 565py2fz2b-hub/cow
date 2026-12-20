@@ -23,12 +23,18 @@ export const DRY_COW_STANDARDS = {
   // BACA- (سالب): مرحلة Close-up - سالب لتحفيز تعبئة الكالسيوم والوقاية من حمى الحليب
   // Target: -50 to -150 mEq/kg DM during close-up; +100 to +200 mEq/kg DM far-off
   DCAD: {
-    CLOSE_UP_TARGET: -100, // mEq/kg MS - BACA- القيمة الوسطى للنطاق الموصى به
+    CLOSE_UP_TARGET: -100, // mEq/kg MS - BACA- للأبقار متعددة المواسم فقط
     RANGE_MIN: -150,
     RANGE_MAX: -50,
     FAR_OFF_TARGET: 150,   // mEq/kg MS - BACA+ القيمة الوسطى للنطاق الموصى به
     FAR_OFF_RANGE_MIN: 100,
     FAR_OFF_RANGE_MAX: 200,
+    // العجلة البكر في التحضير: BACA محايد/منخفض الإيجابية
+    // 0 إلى +100، لا تُفرض عليها خلطة −100 متعددة المواسم
+    // (انظر INRA_STANDARDS.DCAD_TARGETS؛ لا حساب بعد لغياب Cl/S)
+    HEIFER_CLOSE_UP_TARGET: 50,
+    HEIFER_CLOSE_UP_RANGE_MIN: 0,
+    HEIFER_CLOSE_UP_RANGE_MAX: 100,
   },
 }
 
