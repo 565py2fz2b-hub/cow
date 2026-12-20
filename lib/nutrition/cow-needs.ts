@@ -537,32 +537,35 @@ export function calculateEnergyNeeds(
     options?.forageUfl
   )
 
-  // تغيّر الوزن الصريح ΔBW وقاعدة عدم الازدواج مع التعبئة
-  // التقديرية: فقدان صريح يرفع الخصم إلى الأكبر بين ائتمان
-  // الفقدان (1.45 UFL/كغ) والتعبئة التقديرية لا مجموعهما،
-  // واكتساب صريح يلغي التعبئة ويضيف كلفة الاكتساب (3.0 UFL/كغ).
+  // تغيّر الوزن الصريح ΔBW يلغي التعبئة التقديرية تمامًا:
+  // قيمة مُدخلة فعلًا (سالبة أو صفر أو موجبة) هي المصدر
+  // الوحيد — فقدان صريح = ائتمان 1.45 UFL/كغ فقط، صفر
+  // صريح = لا تعبئة، كسب صريح = كلفة 3.0 UFL/كغ.
+  // التعبئة التقديرية (منهجية TD) تُستعمل فقط عند غياب
+  // الحقل (undefined/NaN). أخذ max بينهما كان يضخّم
+  // الخصم: فقدان -0.5 عند DIM60 أعطى 2.81 بدل 0.725.
   const weightChangeRaw = getSafeNumber(
     cow.dailyWeightChangeKg,
     Number.NaN
   )
-  const weightChange = Number.isFinite(weightChangeRaw)
+  const hasExplicitWeightChange =
+    Number.isFinite(weightChangeRaw)
+  const weightChange = hasExplicitWeightChange
     ? clampNumber(
         weightChangeRaw,
         -INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY,
         INRA_STANDARDS.WEIGHT_CHANGE.MAX_ABS_KG_PER_DAY
       )
     : 0
-  const estimatedMobilisation = calculateMobilisation(cow)
-  let effectiveMobilisation = estimatedMobilisation
+  let effectiveMobilisation = hasExplicitWeightChange
+    ? 0
+    : calculateMobilisation(cow)
   let weightChangeAdjustment = 0
   if (weightChange < 0) {
-    effectiveMobilisation = Math.max(
-      estimatedMobilisation,
+    effectiveMobilisation =
       -weightChange *
-        INRA_STANDARDS.WEIGHT_CHANGE.LOSS_CREDIT_UFL_PER_KG
-    )
+      INRA_STANDARDS.WEIGHT_CHANGE.LOSS_CREDIT_UFL_PER_KG
   } else if (weightChange > 0) {
-    effectiveMobilisation = 0
     weightChangeAdjustment =
       weightChange *
       INRA_STANDARDS.WEIGHT_CHANGE.GAIN_COST_UFL_PER_KG

@@ -646,15 +646,15 @@
     "optimized": [
       {
         "ingredientId": "forage-hay",
-        "quantity": 11.408
+        "quantity": 11.409
       },
       {
         "ingredientId": "concentrate-grain",
-        "quantity": 9.245
+        "quantity": 9.246
       },
       {
         "ingredientId": "mineral-mix",
-        "quantity": 0.147
+        "quantity": 0.246
       }
     ],
     "aiOptimized": [
