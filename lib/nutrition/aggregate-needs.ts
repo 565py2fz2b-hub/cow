@@ -43,6 +43,7 @@ export function getAggregateNeeds(
     growth: 0,
     correctionE: 0,
     mobilisation: 0,
+    weightChangeAdjustment: 0,
     total: 0,
   }
 
@@ -127,6 +128,12 @@ export function getAggregateNeeds(
       (energy.mobilisation ?? 0) +
       getSafeNonNegativeNumber(
         cowEnergy.mobilisation
+      )
+
+    energy.weightChangeAdjustment =
+      (energy.weightChangeAdjustment ?? 0) +
+      getSafeNonNegativeNumber(
+        cowEnergy.weightChangeAdjustment
       )
 
     energy.total +=

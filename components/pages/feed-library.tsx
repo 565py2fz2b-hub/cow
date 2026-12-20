@@ -419,7 +419,37 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                     </div>
                   </div>
 
-                  {/* Minerals */}
+                  {/* كربوهيدرات ودهن اختيارية لقيود العليقة */}
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              {(
+                [
+                  ["starch", "نشا % MS (اختياري)"],
+                  ["sugars", "سكريات % MS (اختياري)"],
+                  ["etherExtract", "دهن خام EE % MS (اختياري)"],
+                ] as const
+              ).map(([field, label]) => (
+                <div key={field}>
+                  <label className="text-sm font-medium block mb-1">{label}</label>
+                  <Input
+                    type="number"
+                    step="0.1"
+                    value={formData[field] ?? ""}
+                    placeholder="غير مسجل"
+                    onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
+                      setFormData({
+                        ...formData,
+                        [field]:
+                          e.target.value === ""
+                            ? undefined
+                            : parseFloat(e.target.value) || 0,
+                      })
+                    }
+                  />
+                </div>
+              ))}
+            </div>
+
+            {/* Minerals */}
                   <div className="grid grid-cols-3 gap-2 text-xs">
                     <div>
                       <p className="text-gray-600">Ca</p>
@@ -450,6 +480,25 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                       <div>
                         <p className="text-gray-600">P_abs</p>
                         <p className="font-medium">{feed.phosphorusAbsorbable ?? "—"} g</p>
+                      </div>
+                    </div>
+                  )}
+
+                  {(feed.starch !== undefined ||
+                    feed.sugars !== undefined ||
+                    feed.etherExtract !== undefined) && (
+                    <div className="grid grid-cols-3 gap-2 text-xs bg-amber-50 rounded p-2">
+                      <div>
+                        <p className="text-gray-600">نشا %</p>
+                        <p className="font-medium">{feed.starch ?? "—"}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">سكريات %</p>
+                        <p className="font-medium">{feed.sugars ?? "—"}</p>
+                      </div>
+                      <div>
+                        <p className="text-gray-600">دهن خام %</p>
+                        <p className="font-medium">{feed.etherExtract ?? "—"}</p>
                       </div>
                     </div>
                   )}

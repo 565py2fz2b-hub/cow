@@ -5,6 +5,15 @@ import { isHeiferAnimal, isDryCowAnimal, isLactatingCowAnimal, isCloseUpAnimal }
 import { getAggregateNeeds } from "./aggregate-needs"
 import { analyzeGroupAllotment } from "./group-allotment"
 import { analyzeSubstitution, calculateRationCost, dedupeFeeds } from "./ration-totals"
+import {
+  baseFeedKey,
+  isBeetPulpFeed,
+  isCottonseedFeed,
+  isMolassesFeed,
+  isPremixFeed,
+  isSaltFeed,
+} from "./feed-classification"
+import { INRA_STANDARDS } from "@/data/nutrition"
 import { validateRation } from "./ration-validation"
 
 // ==========================================
@@ -304,6 +313,45 @@ export function optimizeRation(
           ) {
             totals.forage +=
               quantity
+            totals.forageNdf +=
+              quantity *
+              (Math.min(
+                100,
+                getSafeNonNegativeNumber(ingredient.ndf)
+              ) /
+                100)
+          }
+
+          // نشا/سكريات/دهن: تُجمع فقط عند توفر الحقل
+          // (غيابه = غير معروف لا صفر)
+          if (ingredient.starch !== undefined) {
+            totals.starch +=
+              quantity *
+              (Math.min(
+                100,
+                getSafeNonNegativeNumber(ingredient.starch)
+              ) /
+                100)
+          }
+          if (ingredient.sugars !== undefined) {
+            totals.sugars +=
+              quantity *
+              (Math.min(
+                100,
+                getSafeNonNegativeNumber(ingredient.sugars)
+              ) /
+                100)
+          }
+          if (ingredient.etherExtract !== undefined) {
+            totals.etherExtract +=
+              quantity *
+              (Math.min(
+                100,
+                getSafeNonNegativeNumber(
+                  ingredient.etherExtract
+                )
+              ) /
+                100)
           }
 
           return totals
@@ -316,6 +364,10 @@ export function optimizeRation(
           phosphorus: 0,
           magnesium: 0,
           forage: 0,
+          forageNdf: 0,
+          starch: 0,
+          sugars: 0,
+          etherExtract: 0,
         }
       )
 
@@ -350,324 +402,267 @@ export function optimizeRation(
       )
     )
   }
-// ========================================
-  // تحديد نسب العليقة حسب نوع الهدف
+  // ========================================
+  // قيود خاصة بالمكوّن/المغذّي بدل السقف الموحّد (~20%):
+  // دبس ≤5% MS، كسب قطن ≤15%، سكريات ≤8%، نشا ≤28%،
+  // دهن خام ≤6% (عند توفر البيانات)، أرضية NDF خشن ≥19%،
+  // وخشن ≥45% للحلوب عالي الإنتاج و≥50% لغيره. تُطبق أثناء
+  // البناء خطوة بخطوة لا قصًّا أعمى بعده. النسب على مرجع
+  // المادة الجافة المتوقعة (NRC) حتى تستقر العليقة قربها.
   // ========================================
 
-  let forageShare = 0.65
-  let proteinShareLimit = 0.2
-  let energyShareLimit = 0.15
+  const constraints = INRA_STANDARDS.RATION_CONSTRAINTS
+  const referenceDryMatter = theoreticalIntakeCapacity
+  const averageMilk =
+    safeTargetCows.reduce(
+      (sum, cow) =>
+        sum + getSafeNonNegativeNumber(cow.dailyMilkProduction),
+      0
+    ) / safeTargetCows.length
+  const highProducer =
+    allLactatingCows &&
+    averageMilk > constraints.HIGH_PRODUCER_MILK_KG
 
-  if (allCloseUpAnimals) {
-    /*
-     * مجموعة التحضير للولادة قد تضم
-     * أبقارًا جافة متأخرة وعجلات عشار.
-     * هذه القيم حدود برمجية محافظة
-     * وليست بديلًا عن مراجعة المختص.
-     */
+  let forageShare = 0.6
+  if (allCloseUpAnimals || allHeifers) {
     forageShare = 0.7
-    proteinShareLimit = 0.17
-    energyShareLimit = 0.13
-  } else if (allHeifers) {
-    forageShare = 0.7
-    proteinShareLimit = 0.2
-    energyShareLimit = 0.1
   } else if (allDryCows) {
     forageShare = 0.8
-    proteinShareLimit = 0.12
-    energyShareLimit = 0.08
-  } else if (
-    allLactatingCows
-  ) {
-    forageShare = 0.6
-    proteinShareLimit = 0.2
-    energyShareLimit = 0.2
+  } else if (highProducer) {
+    // نزول الخشن إلى 45–50% لعالي الإنتاج كي لا يوقف قيد
+    // الإشغال UEL السحب مبكرًا (هدف 47% فوق أرضية 45%)
+    forageShare = 0.47
+  } else if (allLactatingCows) {
+    forageShare = 0.55
   }
 
-  // ========================================
-  // اختيار العلف الخشن الأساسي
-  // ========================================
+  // منع ازدواج نسخ العلف نفسه تلقائيًا: لكل مفتاح أساسي
+  // نسخة واحدة هي الأفضل درجة (مخبري/جدولي) — انظر
+  // feed-classification لتوثيق القاعدة وحدودها.
+  const selectableFeeds = (() => {
+    const byKey = new Map<string, FeedIngredient>()
+    const score = (feed: FeedIngredient) =>
+      feed.type === "forage"
+        ? (getSafeNonNegativeNumber(feed.ufl) * 100) /
+          (getFillValue(feed) * getPriceDenominator(feed))
+        : (getSafeNonNegativeNumber(feed.ufl) +
+            getSafeNonNegativeNumber(feed.digestibleProtein) / 200) /
+          getPriceDenominator(feed)
+    for (const feed of availableFeeds) {
+      if (feed.type !== "forage" && feed.type !== "concentrate") {
+        continue
+      }
+      const key = baseFeedKey(feed)
+      const existing = byKey.get(key)
+      if (!existing || score(feed) > score(existing)) {
+        byKey.set(key, feed)
+      }
+    }
+    return [...byKey.values()]
+  })()
 
-  const forageFeeds =
-    availableFeeds
-      .filter(
-        (feed) =>
-          feed.type ===
-            "forage" &&
-          getSafeNonNegativeNumber(
-            feed.ufl
-          ) > 0
-      )
-      .sort(
-        (
-          first,
-          second
-        ) => {
-          const firstScore =
-            (
-              getSafeNonNegativeNumber(
-                first.ufl
-              ) *
-              100
-            ) /
-            (
-              getFillValue(
-                first
-              ) *
-              getPriceDenominator(
-                first
-              )
-            )
+  // قاعدة السقوف 96% من المرجع لأن العليقة النهائية تستقر
+  // عادة دون المرجع بقليل، فتبقى النسب النهائية داخل السقف
+  const nutrientCapKg = (percent: number) =>
+    (referenceDryMatter * 0.96 * percent) / 100
 
-          const secondScore =
-            (
-              getSafeNonNegativeNumber(
-                second.ufl
-              ) *
-              100
-            ) /
-            (
-              getFillValue(
-                second
-              ) *
-              getPriceDenominator(
-                second
-              )
-            )
-
-          return (
-            secondScore -
-            firstScore
-          )
-        }
-      )
-
-  const primaryForage =
-    forageFeeds[0]
-
-  const secondaryForage =
-    forageFeeds[1]
-
-  const forageTarget =
-    theoreticalIntakeCapacity *
-    forageShare
-
-  if (primaryForage) {
-    const primaryTarget =
-      secondaryForage
-        ? forageTarget * 0.75
-        : forageTarget
-
-    const addedPrimary =
-      addComponent(
-        primaryForage,
-        primaryTarget
-      )
-
-    const remainingForageTarget =
-      Math.max(
-        0,
-        forageTarget -
-          addedPrimary
-      )
-
+  // هل يمكن إضافة كمية دون كسر سقف مكوّن/مغذّي؟
+  const canAddWithinCaps = (
+    feed: FeedIngredient,
+    quantity: number
+  ): boolean => {
+    const totals = calculateTotals()
     if (
-      secondaryForage &&
-      remainingForageTarget > 0
+      isMolassesFeed(feed) &&
+      getUsedQuantity(feed.id) + quantity >
+        nutrientCapKg(constraints.MOLASSES_MAX_PERCENT) + 1e-9
     ) {
-      addComponent(
-        secondaryForage,
-        remainingForageTarget
-      )
+      return false
+    }
+    if (
+      isBeetPulpFeed(feed) &&
+      getUsedQuantity(feed.id) + quantity >
+        nutrientCapKg(constraints.BEET_PULP_MAX_PERCENT) + 1e-9
+    ) {
+      return false
+    }
+    if (
+      isCottonseedFeed(feed) &&
+      getUsedQuantity(feed.id) + quantity >
+        nutrientCapKg(constraints.COTTONSEED_MAX_PERCENT) + 1e-9
+    ) {
+      return false
+    }
+    const checks: Array<[number | undefined, number, number]> = [
+      [feed.starch, totals.starch, constraints.STARCH_MAX_PERCENT],
+      [feed.sugars, totals.sugars, constraints.SUGARS_MAX_PERCENT],
+      [
+        feed.etherExtract,
+        totals.etherExtract,
+        constraints.ETHER_EXTRACT_MAX_PERCENT,
+      ],
+    ]
+    for (const [percent, currentKg, capPercent] of checks) {
+      if (percent === undefined || !Number.isFinite(percent)) {
+        continue
+      }
+      const projected =
+        currentKg +
+        quantity *
+          (Math.min(100, getSafeNonNegativeNumber(percent)) / 100)
+      if (projected > nutrientCapKg(capPercent) + 1e-9) {
+        return false
+      }
+    }
+    return true
+  }
+
+  // ========================================
+  // اختيار العلف الخشن الأساسي (نسخة واحدة، لا تقسيم 75/25)
+  // ========================================
+
+  const forageFeeds = selectableFeeds
+    .filter(
+      (feed) =>
+        feed.type === "forage" &&
+        getSafeNonNegativeNumber(feed.ufl) > 0
+    )
+    .sort((first, second) => {
+      const score = (feed: FeedIngredient) =>
+        (getSafeNonNegativeNumber(feed.ufl) * 100) /
+        (getFillValue(feed) * getPriceDenominator(feed))
+      return score(second) - score(first)
+    })
+
+  const forageTarget = referenceDryMatter * forageShare
+  let forageAdded = 0
+  for (const forage of forageFeeds) {
+    if (forageAdded >= forageTarget) break
+    forageAdded += addComponent(
+      forage,
+      forageTarget - forageAdded
+    )
+  }
+
+  // أرضية NDF الخشن: زد الخشن إن نقصت عن 19% من المرجع
+  {
+    let totals = calculateTotals()
+    let guard = 0
+    while (
+      totals.forageNdf <
+        nutrientCapKg(constraints.FORAGE_NDF_MIN_PERCENT) &&
+      totals.dryMatter < referenceDryMatter * 0.85 &&
+      forageFeeds.length > 0 &&
+      guard < 100
+    ) {
+      const step = referenceDryMatter * 0.01
+      const added = addComponent(forageFeeds[0], step)
+      if (added <= 0) break
+      totals = calculateTotals()
+      guard += 1
     }
   }
 
   // ========================================
-  // إضافة مصدر البروتين
+  // مركّزات بملء جشع مقيد: كل خطوة تختار الأعلى تغطية
+  // للعجز الطاقي/البروتيني المرجح بسعره دون كسر القيود
   // ========================================
 
-  let currentTotals =
-    calculateTotals()
+  const concentrateFeeds = selectableFeeds.filter(
+    (feed) =>
+      feed.type === "concentrate" &&
+      (getSafeNonNegativeNumber(feed.ufl) > 0 ||
+        getSafeNonNegativeNumber(feed.digestibleProtein) > 0)
+  )
 
-  const proteinDeficit =
-    Math.max(
-      0,
-      proteinNeeds.total -
-        currentTotals.protein
-    )
+  {
+    const step = Math.max(0.01, referenceDryMatter * 0.01)
+    let guard = 0
+    while (guard < 600) {
+      guard += 1
+      const totals = calculateTotals()
+      const energyDeficit = energyNeeds.total - totals.energy
+      const proteinDeficit = proteinNeeds.total - totals.protein
+      const energyDone =
+        energyNeeds.total <= 0 ||
+        energyDeficit <= energyNeeds.total * 0.005
+      const proteinDone =
+        proteinNeeds.total <= 0 ||
+        proteinDeficit <= proteinNeeds.total * 0.005
+      if (energyDone && proteinDone) break
+      if (totals.dryMatter >= referenceDryMatter) break
 
-  if (proteinDeficit > 0) {
-    const proteinSources =
-      availableFeeds
-        .filter(
-          (feed) =>
-            feed.type ===
-              "concentrate" &&
-            getSafeNonNegativeNumber(
-              feed.digestibleProtein
-            ) > 0
-        )
-        .sort(
-          (
-            first,
-            second
-          ) => {
-            const firstScore =
-              getSafeNonNegativeNumber(
-                first.digestibleProtein
-              ) /
-              getPriceDenominator(
-                first
-              )
-
-            const secondScore =
-              getSafeNonNegativeNumber(
-                second.digestibleProtein
-              ) /
-              getPriceDenominator(
-                second
-              )
-
-            return (
-              secondScore -
-              firstScore
-            )
-          }
-        )
-
-    const proteinSource =
-      proteinSources[0]
-
-    if (proteinSource) {
-      const proteinDensity =
-        getSafeNonNegativeNumber(
-          proteinSource
-            .digestibleProtein
-        )
-
-      const remainingCapacity =
-        Math.max(
-          0,
-          theoreticalIntakeCapacity -
-            currentTotals.dryMatter
-        )
-
-      const requiredQuantity =
-        proteinDensity > 0
-          ? proteinDeficit /
-            proteinDensity
+      const energyWeight =
+        energyNeeds.total > 0
+          ? Math.max(0, energyDeficit) / energyNeeds.total
+          : 0
+      const proteinWeight =
+        proteinNeeds.total > 0
+          ? Math.max(0, proteinDeficit) / proteinNeeds.total
           : 0
 
-      const maximumQuantity =
-        theoreticalIntakeCapacity *
-        proteinShareLimit
-
-      addComponent(
-        proteinSource,
-        Math.min(
-          requiredQuantity,
-          maximumQuantity,
-          remainingCapacity
-        )
-      )
-    }
-  }
-
-  // ========================================
-  // إضافة مصدر الطاقة
-  // ========================================
-
-  currentTotals =
-    calculateTotals()
-
-  const energyDeficit =
-    Math.max(
-      0,
-      energyNeeds.total -
-        currentTotals.energy
-    )
-
-  if (energyDeficit > 0) {
-    const energySources =
-      availableFeeds
+      const candidates = concentrateFeeds
         .filter(
           (feed) =>
-            feed.type ===
-              "concentrate" &&
-            getSafeNonNegativeNumber(
-              feed.ufl
-            ) > 0
-        )
-        .sort(
-          (
-            first,
-            second
-          ) => {
-            const firstScore =
-              getSafeNonNegativeNumber(
-                first.ufl
-              ) /
-              getPriceDenominator(
-                first
-              )
-
-            const secondScore =
-              getSafeNonNegativeNumber(
-                second.ufl
-              ) /
-              getPriceDenominator(
-                second
-              )
-
-            return (
-              secondScore -
-              firstScore
+            getRemainingAvailability(feed) > 0 &&
+            canAddWithinCaps(
+              feed,
+              Math.min(step, getRemainingAvailability(feed))
             )
-          }
         )
+        .sort((first, second) => {
+          const score = (feed: FeedIngredient) =>
+            (energyWeight * getSafeNonNegativeNumber(feed.ufl) +
+              proteinWeight *
+                (getSafeNonNegativeNumber(feed.digestibleProtein) /
+                  100)) /
+            getPriceDenominator(feed)
+          return score(second) - score(first)
+        })
 
-    const energySource =
-      energySources[0]
-
-    if (energySource) {
-      const sourceEnergyDensity =
-        getSafeNonNegativeNumber(
-          energySource.ufl
-        )
-
-      const remainingCapacity =
-        Math.max(
-          0,
-          theoreticalIntakeCapacity -
-            currentTotals.dryMatter
-        )
-
-      const requiredQuantity =
-        sourceEnergyDensity > 0
-          ? energyDeficit /
-            sourceEnergyDensity
-          : 0
-
-      const maximumQuantity =
-        theoreticalIntakeCapacity *
-        energyShareLimit
-
-      addComponent(
-        energySource,
+      const chosen = candidates[0]
+      if (!chosen) break
+      const added = addComponent(
+        chosen,
         Math.min(
-          requiredQuantity,
-          maximumQuantity,
-          remainingCapacity
+          step,
+          referenceDryMatter - totals.dryMatter
         )
       )
+      if (added <= 0) break
     }
   }
 
+  // ========================================
+  // أساسيات الحلوب: ملح ~0.45% MS وبريمكس ~100غ/رأس
+  // ========================================
+
+  if (allLactatingCows) {
+    const saltFeed = availableFeeds.find(isSaltFeed)
+    if (saltFeed) {
+      addComponent(
+        saltFeed,
+        nutrientCapKg(constraints.SALT_TARGET_PERCENT)
+      )
+    }
+    const premixFeed =
+      availableFeeds.find(
+        (feed) =>
+          isPremixFeed(feed) &&
+          (feed.nameFr ?? "").toLowerCase().includes("oligo")
+      ) ?? availableFeeds.find(isPremixFeed)
+    if (premixFeed) {
+      addComponent(
+        premixFeed,
+        constraints.PREMIX_KG_PER_HEAD * safeTargetCows.length
+      )
+    }
+  }
   // ========================================
   // اختيار المكمل المعدني حسب العجز
   // ========================================
 
-  currentTotals =
+  const currentTotals =
     calculateTotals()
 
   const calciumDeficit =
@@ -694,8 +689,9 @@ export function optimizeRation(
   const mineralFeeds =
     availableFeeds.filter(
       (feed) =>
-        feed.type ===
-        "mineral"
+        feed.type === "mineral" &&
+        !isSaltFeed(feed) &&
+        !isPremixFeed(feed)
     )
 
   if (

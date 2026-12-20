@@ -31,6 +31,16 @@ export interface RationValidationResult {
   forageCapacityKg: number
   substitutionRate: number
   foragePercent: number
+  // قيود مكوّنات/مغذيات (% من MS العليقة): النشا/السكريات/الدهن
+  // null عند غياب الحقل عن أي مكوّن مستعمل (فحص ناقص مصرّح به)
+  starchPercent: number | null
+  sugarsPercent: number | null
+  etherExtractPercent: number | null
+  forageNdfPercent: number
+  molassesPercent: number
+  cottonseedPercent: number
+  saltPercent: number
+  hasPremix: boolean
   energyDensity: number
   proteinDensity: number
   energyNeeds: NutritionNeeds

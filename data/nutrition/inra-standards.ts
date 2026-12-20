@@ -112,6 +112,42 @@ export const INRA_STANDARDS = {
     MAX_E: 2.0,
   },
 
+  WEIGHT_CHANGE: {
+    // تغيّر الوزن اليومي ΔBW (كغ/يوم) في الطاقة الواجب تغطيتها:
+    // فقدان الوزن يحرر طاقة تُخصم بنحو 1.45 UFL لكل كغ فقدان/يوم
+    // (2.46 Mcal ÷ 1.70 Mcal/UFL، أساس NRC الكلاسيكي محوّلًا —
+    // لا 2.5 UFL؛ الخلط بين Mcal وUFL خطأ شائع). اكتساب الوزن
+    // (reprise d'état) يكلف نحو 3.0 UFL/كغ (طاقة صافية للاكتساب
+    // ~5.1 Mcal/كغ ÷ 1.70). قاعدة عدم الازدواج مع التعبئة
+    // التقديرية في cow-needs: الفقدان الصريح يرفع الخصم إلى
+    // الأكبر بينهما لا مجموعهما، والاكتساب الصريح يلغي التعبئة.
+    LOSS_CREDIT_UFL_PER_KG: 1.45,
+    GAIN_COST_UFL_PER_KG: 3.0,
+    MAX_ABS_KG_PER_DAY: 2,
+  },
+
+  // قيود مكوّنات/مغذيات العليقة في المحسّن والتحقق (% من MS):
+  // حدود عملية شائعة في تركيب علائق الحلوب (حماية الكرش من
+  // الحماض تحت الإكلينيكي وهبوط دهن الحليب)، لا ثوابت INRA
+  // جداولية: دبس ≤5، كسب قطن ≤15 (جوسيبول/دهن)، سكريات ≤8،
+  // نشا ≤28، دهن خام ≤6، أرضية NDF خشن ≥19، وخشن ≥45 للحلوب
+  // عالي الإنتاج (>35 كغ) و≥50 لغيره.
+  RATION_CONSTRAINTS: {
+    MOLASSES_MAX_PERCENT: 5,
+    COTTONSEED_MAX_PERCENT: 15,
+    BEET_PULP_MAX_PERCENT: 20,
+    SUGARS_MAX_PERCENT: 8,
+    STARCH_MAX_PERCENT: 28,
+    ETHER_EXTRACT_MAX_PERCENT: 6,
+    FORAGE_NDF_MIN_PERCENT: 19,
+    FORAGE_MIN_HIGH_PRODUCER_PERCENT: 45,
+    FORAGE_MIN_PERCENT: 50,
+    HIGH_PRODUCER_MILK_KG: 35,
+    SALT_TARGET_PERCENT: 0.45,
+    SALT_MIN_PERCENT: 0.4,
+    PREMIX_KG_PER_HEAD: 0.1,
+  },
+
   ABSORBABLE_MINERALS: {
     // احتياجات Ca_abs/P_abs (Agabriel 2007، جدول الاحتياجات):
     // صيانة مرتبطة بالمادة الجافة المستهلكة MSI لبقرة 600 كغ

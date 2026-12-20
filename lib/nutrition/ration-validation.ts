@@ -8,6 +8,13 @@ import { getAggregateNeeds } from "./aggregate-needs"
 import { analyzeGroupAllotment } from "./group-allotment"
 import { analyzeSubstitution, calculateActualIntakeCapacity, calculateRationCost, dedupeFeeds } from "./ration-totals"
 import type { RationValidationResult } from "./types"
+import {
+  isCottonseedFeed,
+  isMolassesFeed,
+  isPremixFeed,
+  isSaltFeed,
+} from "./feed-classification"
+import { isLactatingCowAnimal } from "./animal-classification"
 
 // ==========================================
 // التحقق من توازن العليقة
@@ -49,6 +56,17 @@ export function validateRation(
   // وإلا null مع تصريح بأن الفحص ناقص (لا تخمين قيم)
   let totalPDIN = 0
   let pdinComplete = true
+  let forageNdfKg = 0
+  let starchKg = 0
+  let sugarsKg = 0
+  let etherExtractKg = 0
+  let starchComplete = true
+  let sugarsComplete = true
+  let etherExtractComplete = true
+  let molassesKg = 0
+  let cottonseedKg = 0
+  let saltKg = 0
+  let hasPremix = false
   let totalCalciumAbsorbable = 0
   let totalPhosphorusAbsorbable = 0
   let absorbableComplete = true
@@ -179,9 +197,51 @@ export function validateRation(
       ) {
         forageDryMatter +=
           quantity
+        forageNdfKg += quantity * (ndfPercent / 100)
       }
+
+      const nutrientKg = (percent: number | undefined) =>
+        percent !== undefined && Number.isFinite(percent)
+          ? quantity *
+            (clampNumber(
+              getSafeNonNegativeNumber(percent),
+              0,
+              100
+            ) /
+              100)
+          : null
+      const starchPart = nutrientKg(ingredient.starch)
+      if (starchPart === null) starchComplete = false
+      else starchKg += starchPart
+      const sugarsPart = nutrientKg(ingredient.sugars)
+      if (sugarsPart === null) sugarsComplete = false
+      else sugarsKg += sugarsPart
+      const etherPart = nutrientKg(ingredient.etherExtract)
+      if (etherPart === null) etherExtractComplete = false
+      else etherExtractKg += etherPart
+
+      if (isMolassesFeed(ingredient)) molassesKg += quantity
+      if (isCottonseedFeed(ingredient)) cottonseedKg += quantity
+      if (isSaltFeed(ingredient)) saltKg += quantity
+      if (isPremixFeed(ingredient)) hasPremix = true
     }
   )
+
+  const percentOfDm = (kg: number) =>
+    totalDM > 0 ? (kg / totalDM) * 100 : 0
+  const starchPercent = starchComplete
+    ? percentOfDm(starchKg)
+    : null
+  const sugarsPercent = sugarsComplete
+    ? percentOfDm(sugarsKg)
+    : null
+  const etherExtractPercent = etherExtractComplete
+    ? percentOfDm(etherExtractKg)
+    : null
+  const forageNdfPercent = percentOfDm(forageNdfKg)
+  const molassesPercent = percentOfDm(molassesKg)
+  const cottonseedPercent = percentOfDm(cottonseedKg)
+  const saltPercent = percentOfDm(saltKg)
 
   const foragePercent =
     totalDM > 0
@@ -648,11 +708,27 @@ export function validateRation(
       )
     )
 
+  const rationConstraints =
+    INRA_STANDARDS.RATION_CONSTRAINTS
+  const averageMilkProduction =
+    safeTargetCows.length > 0
+      ? safeTargetCows.reduce(
+          (sum, cow) =>
+            sum +
+            getSafeNonNegativeNumber(cow.dailyMilkProduction),
+          0
+        ) / safeTargetCows.length
+      : 0
   const minimumForage =
-    getSafeNonNegativeNumber(
-      INRA_STANDARDS
-        .FIBER.FORAGE_MIN
-    )
+    averageMilkProduction >
+    rationConstraints.HIGH_PRODUCER_MILK_KG
+      ? rationConstraints.FORAGE_MIN_HIGH_PRODUCER_PERCENT
+      : Math.max(
+          getSafeNonNegativeNumber(
+            INRA_STANDARDS.FIBER.FORAGE_MIN
+          ),
+          rationConstraints.FORAGE_MIN_PERCENT
+        )
 
   if (totalDM > 0) {
     if (
@@ -698,6 +774,80 @@ export function validateRation(
       )
     }
   }
+  // قيود مكوّنات/مغذيات عملية (دبس/قطن/نشا/سكريات/دهن/NDF خشن)
+  if (totalDM > 0) {
+    const capWarnings: Array<[number | null, number, string]> = [
+      [
+        molassesPercent,
+        rationConstraints.MOLASSES_MAX_PERCENT,
+        "الدبس",
+      ],
+      [
+        cottonseedPercent,
+        rationConstraints.COTTONSEED_MAX_PERCENT,
+        "كسبة القطن",
+      ],
+      [
+        starchPercent,
+        rationConstraints.STARCH_MAX_PERCENT,
+        "النشا",
+      ],
+      [
+        sugarsPercent,
+        rationConstraints.SUGARS_MAX_PERCENT,
+        "السكريات",
+      ],
+      [
+        etherExtractPercent,
+        rationConstraints.ETHER_EXTRACT_MAX_PERCENT,
+        "الدهن الخام",
+      ],
+    ]
+    for (const [percent, cap, label] of capWarnings) {
+      if (percent !== null && percent > cap) {
+        warnings.push(
+          `⚠️ ${label} مرتفع: ${percent.toFixed(1)}% من المادة الجافة مقابل حد عملي ${cap}%`
+        )
+        recommendations.push(
+          `خفّض ${label} أو استبدله بمصدر طاقة/بروتين أأمن للكرش`
+        )
+      }
+    }
+    if (
+      forageNdfPercent <
+      rationConstraints.FORAGE_NDF_MIN_PERCENT
+    ) {
+      warnings.push(
+        `⚠️ NDF الخشن منخفض: ${forageNdfPercent.toFixed(1)}% مقابل أرضية ${rationConstraints.FORAGE_NDF_MIN_PERCENT}% لصحة الكرش`
+      )
+      recommendations.push(
+        "زد العلف الخشن الليفي أو ارفع نسبته في المادة الجافة"
+      )
+    }
+    // أساسيات الحلوب: ملح وبريمكس
+    const hasLactating =
+      safeTargetCows.length > 0 &&
+      safeTargetCows.every(isLactatingCowAnimal)
+    if (hasLactating) {
+      if (saltPercent < rationConstraints.SALT_MIN_PERCENT) {
+        warnings.push(
+          `⚠️ ملح الطعام ناقص أو غائب: ${saltPercent.toFixed(2)}% مقابل نحو ${rationConstraints.SALT_TARGET_PERCENT}% من المادة الجافة`
+        )
+        recommendations.push(
+          "أضف ملح طعام (NaCl) بنحو 0.4–0.5% من المادة الجافة"
+        )
+      }
+      if (!hasPremix) {
+        warnings.push(
+          "⚠️ لا بريمكس فيتامينات/معادن دقيقة في العليقة"
+        )
+        recommendations.push(
+          "أضف بريمكسًا قياسيًا (نحو 100غ/بقرة/يوم) للفيتامينات A/D/E والعناصر الدقيقة"
+        )
+      }
+    }
+  }
+
 // ========================================
   // الكالسيوم والفوسفور
   // ========================================
@@ -956,7 +1106,9 @@ export function validateRation(
     ndfPercent <=
       maximumNDF &&
     foragePercent >=
-      minimumForage
+      minimumForage &&
+    forageNdfPercent >=
+      rationConstraints.FORAGE_NDF_MIN_PERCENT
 
   const mineralsAreBalanced =
     calciumBalance >= -10 &&
@@ -1079,6 +1231,14 @@ export function validateRation(
     forageCapacityKg,
     substitutionRate,
     foragePercent,
+    starchPercent,
+    sugarsPercent,
+    etherExtractPercent,
+    forageNdfPercent,
+    molassesPercent,
+    cottonseedPercent,
+    saltPercent,
+    hasPremix,
 
     energyDensity,
     proteinDensity,

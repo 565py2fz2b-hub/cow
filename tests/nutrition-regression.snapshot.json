@@ -16,6 +16,7 @@
         "growth": 0,
         "correctionE": 0,
         "mobilisation": 0,
+        "weightChangeAdjustment": 0,
         "total": 18.0252
       },
       "protein": {
@@ -39,6 +40,7 @@
           "growth": 0,
           "correctionE": 0,
           "mobilisation": 0,
+          "weightChangeAdjustment": 0,
           "total": 18.0252
         },
         "protein": {
@@ -76,6 +78,7 @@
         "growth": 0,
         "correctionE": 0,
         "mobilisation": 0,
+        "weightChangeAdjustment": 0,
         "total": 5.48
       },
       "protein": {
@@ -99,6 +102,7 @@
           "growth": 0,
           "correctionE": 0,
           "mobilisation": 0,
+          "weightChangeAdjustment": 0,
           "total": 5.48
         },
         "protein": {
@@ -136,6 +140,7 @@
         "growth": 3.45,
         "correctionE": 0,
         "mobilisation": 0,
+        "weightChangeAdjustment": 0,
         "total": 6.89
       },
       "protein": {
@@ -159,6 +164,7 @@
           "growth": 3.45,
           "correctionE": 0,
           "mobilisation": 0,
+          "weightChangeAdjustment": 0,
           "total": 6.89
         },
         "protein": {
@@ -196,6 +202,7 @@
         "growth": 2.07,
         "correctionE": 0,
         "mobilisation": 0,
+        "weightChangeAdjustment": 0,
         "total": 9.19
       },
       "protein": {
@@ -219,6 +226,7 @@
           "growth": 2.07,
           "correctionE": 0,
           "mobilisation": 0,
+          "weightChangeAdjustment": 0,
           "total": 9.19
         },
         "protein": {
@@ -253,6 +261,7 @@
           "growth": 0,
           "correctionE": 0,
           "mobilisation": 0,
+          "weightChangeAdjustment": 0,
           "total": 34.2068
         },
         "protein": {
@@ -314,6 +323,7 @@
           "growth": 0,
           "correctionE": 0,
           "mobilisation": 0,
+          "weightChangeAdjustment": 0,
           "total": 16.4
         },
         "protein": {
@@ -391,6 +401,14 @@
       "forageCapacityKg": 0,
       "substitutionRate": 0.55,
       "foragePercent": 0,
+      "starchPercent": 0,
+      "sugarsPercent": 0,
+      "etherExtractPercent": 0,
+      "forageNdfPercent": 0,
+      "molassesPercent": 0,
+      "cottonseedPercent": 0,
+      "saltPercent": 0,
+      "hasPremix": false,
       "energyDensity": 0,
       "proteinDensity": 0,
       "energyNeeds": {
@@ -400,6 +418,7 @@
         "growth": 0,
         "correctionE": 0,
         "mobilisation": 0,
+        "weightChangeAdjustment": 0,
         "total": 18.0252
       },
       "proteinNeeds": {
@@ -498,6 +517,14 @@
       "forageCapacityKg": 12.978813075415,
       "substitutionRate": 0.55,
       "foragePercent": 57.162071284465,
+      "starchPercent": null,
+      "sugarsPercent": null,
+      "etherExtractPercent": null,
+      "forageNdfPercent": 25.722932078009,
+      "molassesPercent": 0,
+      "cottonseedPercent": 0,
+      "saltPercent": 0,
+      "hasPremix": false,
       "energyDensity": 0.927202420982,
       "proteinDensity": 87.004034969738,
       "energyNeeds": {
@@ -507,6 +534,7 @@
         "growth": 0,
         "correctionE": 1.2768,
         "mobilisation": 0,
+        "weightChangeAdjustment": 0,
         "total": 19.302
       },
       "proteinNeeds": {
@@ -570,6 +598,8 @@
         "⚠️ نقص في البروتين 31.6% (1294 مقابل 1891 g PDI)",
         "⚠️ فحص PDIN/PDIE ناقص: بعض المكونات بلا قيمة PDIN، فيُعرض PDIE فقط وقد يكون PDIN هو المحدِّد فعليًا",
         "⚠️ فحص Ca_abs/P_abs ناقص: بعض المكونات بلا قيم امتصاصية، فيُعرض أساس Ca/P الإجمالي فقط",
+        "⚠️ ملح الطعام ناقص أو غائب: 0.00% مقابل نحو 0.45% من المادة الجافة",
+        "⚠️ لا بريمكس فيتامينات/معادن دقيقة في العليقة",
         "⚠️ نقص في الكالسيوم (63.1 مقابل 153.4 g)",
         "⚠️ نقص في الفوسفور (48.5 مقابل 76.9 g)",
         "⚠️ نقص في المغنيسيوم (25.1 مقابل 43.6 g)",
@@ -581,6 +611,8 @@
         "أضف مصدرًا بروتينيًا مناسبًا حسب مقدار العجز",
         "أدخل قيم PDIN من جداول INRA في مكتبة الأعلاف لإكمال bilan البروتين",
         "أدخل قيم Ca_abs/P_abs من جداول INRA في مكتبة الأعلاف لإكمال bilan المعادن الامتصاصي",
+        "أضف ملح طعام (NaCl) بنحو 0.4–0.5% من المادة الجافة",
+        "أضف بريمكسًا قياسيًا (نحو 100غ/بقرة/يوم) للفيتامينات A/D/E والعناصر الدقيقة",
         "اختر مكملًا معدنيًا يوفر الكالسيوم حسب مقدار العجز",
         "اختر مكملًا معدنيًا يوفر الفوسفور حسب مقدار العجز",
         "أضف مصدر مغنيسيوم (أكسيد المغنيسيوم مثلًا) حسب مقدار العجز، خاصة مع أعلاف غنية بالبوتاسيوم",
@@ -590,11 +622,11 @@
     "optimized": [
       {
         "ingredientId": "forage-hay",
-        "quantity": 12.233
+        "quantity": 11.408
       },
       {
         "ingredientId": "concentrate-grain",
-        "quantity": 7.664
+        "quantity": 9.245
       },
       {
         "ingredientId": "mineral-mix",

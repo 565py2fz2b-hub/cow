@@ -87,6 +87,7 @@ const EMPTY_COW: Partial<Cow> = {
   housingSystem: undefined,
   calvingBodyConditionScore: undefined,
   potential305MilkKg: undefined,
+  dailyWeightChangeKg: undefined,
 }
 
 function startOfLocalDay(date = new Date()) {
@@ -482,6 +483,7 @@ export function CowDialog({
       calvingBodyConditionScore:
         formData.calvingBodyConditionScore,
       potential305MilkKg: formData.potential305MilkKg,
+      dailyWeightChangeKg: formData.dailyWeightChangeKg,
     }
 
     onSave(completeCow)
@@ -855,6 +857,24 @@ export function CowDialog({
                         )
                       }
                       placeholder="Potentiel 305 j — optionnel"
+                    />
+                  </Field>
+                  <Field label="تغيّر الوزن ΔBW كغ/يوم (اختياري، سالب = فقدان)">
+                    <Input
+                      type="number"
+                      min={-2}
+                      max={2}
+                      step={0.1}
+                      value={formData.dailyWeightChangeKg ?? ""}
+                      onChange={(event) =>
+                        updateField(
+                          "dailyWeightChangeKg",
+                          event.target.value
+                            ? Number(event.target.value)
+                            : undefined
+                        )
+                      }
+                      placeholder="ΔBW — optionnel"
                     />
                   </Field>
                 </>
