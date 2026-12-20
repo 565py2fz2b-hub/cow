@@ -697,20 +697,41 @@ export function validateRation(
     grossEnergyNeed > 0
       ? ((totalUFL - grossEnergyNeed) / grossEnergyNeed) * 100
       : 0
-  // عجز طاقة حرج بمعيار واحد: عجز متبقٍّ >3.5 UFL/رأس
-  // أو طاقة <−5% مقابل الإجمالي قبل أي خصم، سواء كان
-  // الخصم تعبئة تقديرية أو ائتمان ΔBW سالب صريح أو لا
-  // خصم أصلًا (إجمالي = صافي). يُحسم به حكم العرض
-  // verdict أدناه فلا تظهر عليقة حرجة «متوازنة بالكامل».
+  // عجز طاقة حرج في العليقة (PR #28، MT-05A): التعبئة
+  // التقديرية المبكرة (Sara/Amal) تُحكم مقابل الإجمالي
+  // قبل الخصم كما كانت، أما ΔBW السالب الصريح فهو هدف
+  // فيزيولوجي مخطط اختاره المستخدم: إن غطّت العليقة
+  // الهدف الصافي بعد الائتمان (ضمن −5%) فليست «عجزًا
+  // حرجًا في العليقة» مهما بلغ الائتمان، ويُعالج أثره
+  // بتنبيه سريري منفصل أدناه. يبقى حرجًا إن نزلت العليقة
+  // دون الصافي نفسه بأكثر من 5% (C02/Reem: عجز فوق
+  // الائتمان المخطط)، أو بلا أي خصم (إجمالي = صافي).
+  // ΔBW صريح داخل أول 60 يومًا (C02/Reem) ليس «مخططًا»
+  // بل تعبئة بداية إدرار بمسمى آخر، فيبقى بمعيار
+  // الإجمالي؛ الاستثناء لما بعدها فقط (MT-05A DIM120).
+  const explicitEarlyWeightLoss = safeTargetCows.some((cow) => {
+    const weightChange = getSafeNumber(
+      cow.dailyWeightChangeKg,
+      Number.NaN
+    )
+    return (
+      Number.isFinite(weightChange) &&
+      weightChange < 0 &&
+      isLactatingCowAnimal(cow) &&
+      getSafeNonNegativeNumber(cow.daysInMilk) <= 60
+    )
+  })
   const criticalEnergyDeficit =
     totalDM > 0 &&
     grossEnergyNeed > 0 &&
-    (residualMobilisationUflPerHead >
-      INRA_STANDARDS.MOBILISATION
-        .CRITICAL_DEFICIT_UFL_PER_HEAD ||
-      energyBalanceVsGrossPercent <
+    (((maxMobilisationUfl > 0 || explicitEarlyWeightLoss) &&
+      (residualMobilisationUflPerHead >
         INRA_STANDARDS.MOBILISATION
-          .CRITICAL_DEFICIT_VS_GROSS_PERCENT)
+          .CRITICAL_DEFICIT_UFL_PER_HEAD ||
+        energyBalanceVsGrossPercent <
+          INRA_STANDARDS.MOBILISATION
+            .CRITICAL_DEFICIT_VS_GROSS_PERCENT)) ||
+      energyBalance < -5)
   if (criticalEnergyDeficit) {
     const deficitVsGrossPerHead =
       safeTargetCows.length > 0
@@ -842,7 +863,12 @@ export function validateRation(
       const watch = INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO
       const earlyMin =
         INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_EARLY_MIN
-      if (ratio > high) {
+      // حد 1.400 شامل في الطبيعي (1.20–1.40): ‏4.2/3.0
+      // في الفاصلة العائمة 1.4000000000000001 فكانت FPR-B
+      // صفراء بينما X06 بقيم أخرى عند 1.40 صامتة؛ تسامح
+      // 1e-9 يوحّد الحد دون تحريك العتبة سريريًا.
+      const EPS = 1e-9
+      if (ratio > high + EPS) {
         warnings.push(
           `🔴 خطر كيتوزية مرتفع (${label}): TB/TP = ${ratio.toFixed(2)} فوق ${high.toFixed(2)} في أول 100 يوم — افحص BHB بالدم فورًا وراجع طاقة بداية الإدرار`
         )
@@ -850,7 +876,7 @@ export function validateRation(
           "فحص BHB بالدم اليوم، وكثافة طاقة أعلى ضمن حدود الألياف، ومراقبة ابتلاع/BCS يوميًا"
         )
       } else if (
-        ratio > watch &&
+        ratio > watch + EPS &&
         bcsDrop > INRA_STANDARDS.MOBILISATION.BCS_DROP_WARN
       ) {
         warnings.push(
@@ -859,7 +885,7 @@ export function validateRation(
         recommendations.push(
           "فحص BHB بالدم اليوم، وكثافة طاقة أعلى ضمن حدود الألياف، ومراقبة ابتلاع/BCS يوميًا"
         )
-      } else if (ratio > watch) {
+      } else if (ratio > watch + EPS) {
         warnings.push(
           `🟡 مراقبة كيتوزية (${label}): TB/TP = ${ratio.toFixed(2)} في مجال ${watch.toFixed(2)}–${high.toFixed(2)} في أول 100 يوم (الطبيعي 1.20–1.40)`
         )
@@ -891,6 +917,40 @@ export function validateRation(
       )
       recommendations.push(
         "قلّل تعبئة الاحتياطي برفع سحب الطاقة من العليقة وراقب BCS وBHB أسبوعيًا"
+      )
+    }
+  }
+
+  // تنبيه فيزيولوجي منفصل عن حكم العليقة (MT-05A):
+  // ΔBW سالب صريح = فقدان مخطط؛ عند BCS مرتفع ملاحظة
+  // فقط، وعند BCS متدنٍّ بعد بداية الإدرار تعبئة مستمرة
+  // تستحق أصفر ولو غطّت العليقة الهدف الصافي تمامًا.
+  for (const cow of safeTargetCows) {
+    const weightChange = getSafeNumber(
+      cow.dailyWeightChangeKg,
+      Number.NaN
+    )
+    if (!Number.isFinite(weightChange) || weightChange >= 0) {
+      continue
+    }
+    const label = cow.name || cow.earTag || "بقرة"
+    const bcs = getSafeNumber(cow.bodyConditionScore, Number.NaN)
+    const dim = getSafeNonNegativeNumber(cow.daysInMilk)
+    if (Number.isFinite(bcs) && bcs >= 3.5) {
+      warnings.push(
+        `ℹ️ فقدان وزن مخطط (${label}): ΔBW ‏${weightChange.toFixed(2)} كغ/يوم عند BCS ‏${bcs.toFixed(2)} — العليقة تُحكم على الهدف الصافي بعد الائتمان، راقب وتيرة النزول`
+      )
+    } else if (
+      Number.isFinite(bcs) &&
+      bcs <= 2.75 &&
+      dim > 90 &&
+      isLactatingCowAnimal(cow)
+    ) {
+      warnings.push(
+        `🟡 تعبئة مستمرة عند BCS متدنٍ (${label}): ΔBW ‏${weightChange.toFixed(2)} كغ/يوم عند BCS ‏${bcs.toFixed(2)} وDIM ‏${Math.round(dim)} — فقدان احتياطي بعد بداية الإدرار رغم تغطية الهدف الصافي، راجع كثافة الطاقة والخصوبة`
+      )
+      recommendations.push(
+        "أوقف فقدان الوزن عند BCS متدنٍّ برفع كثافة طاقة العليقة أو خفض هدف الإنتاج"
       )
     }
   }
@@ -1609,6 +1669,11 @@ export function validateRation(
     recommendations.push(
       "راجع مصادر الكالسيوم المرتفعة قبل إضافة مكمل معدني جديد"
     )
+    if (safeTargetCows.some(isCloseUpAnimal)) {
+      warnings.push(
+        `🔴 كالسيوم مرتفع في Close-up: فائض ${calciumBalance.toFixed(1)}% قبل الولادة يرفع خطر حمى الحليب — خفّض مصادر Ca (برسيم/كربونات/بريمكس حلوب) وراجع DCAD`
+      )
+    }
   }
 
   if (
