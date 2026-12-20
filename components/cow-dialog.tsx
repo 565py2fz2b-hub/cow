@@ -88,6 +88,7 @@ const EMPTY_COW: Partial<Cow> = {
   calvingBodyConditionScore: undefined,
   potential305MilkKg: undefined,
   dailyWeightChangeKg: undefined,
+  minTemperatureC: undefined,
 }
 
 function startOfLocalDay(date = new Date()) {
@@ -484,6 +485,7 @@ export function CowDialog({
         formData.calvingBodyConditionScore,
       potential305MilkKg: formData.potential305MilkKg,
       dailyWeightChangeKg: formData.dailyWeightChangeKg,
+      minTemperatureC: formData.minTemperatureC,
     }
 
     onSave(completeCow)
@@ -967,6 +969,25 @@ export function CowDialog({
                   </Field>
                 </>
               )}
+
+              <Field label="الحرارة الصغرى °C (اختياري — لماء الشرب والإجهاد الحراري)">
+                <Input
+                  type="number"
+                  min={-10}
+                  max={45}
+                  step={1}
+                  value={formData.minTemperatureC ?? ""}
+                  onChange={(event) =>
+                    updateField(
+                      "minTemperatureC",
+                      event.target.value
+                        ? Number(event.target.value)
+                        : undefined
+                    )
+                  }
+                  placeholder="Température min — optionnel (défaut 15°C)"
+                />
+              </Field>
             </div>
           )}
         </div>

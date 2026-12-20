@@ -9,6 +9,7 @@ import {
   baseFeedKey,
   getRumenStarchDegradability,
   isBeetPulpFeed,
+  isBicarbonateFeed,
   isCottonseedFeed,
   isMolassesFeed,
   isPremixFeed,
@@ -696,6 +697,45 @@ export function optimizeRation(
     return 1 + penalty
   }
 
+  // اشتباه SARA من انقلاب TB/TP<1.00 عند أي حلوب منتجة:
+  // عقوبة اختيار على النشا سريع التخمّر (شعير/قمح تحلل
+  // كرشي 0.95) لصالح ذرة مجروشة (0.78)/لب بنجر، دون
+  // حظرها إن لزمت لتغطية العجز (Rana-X4: شعير 3.70+
+  // قمح 0.18 = 22.3% نشا سريع رغم TB/TP ‏0.88)
+  const clinical = INRA_STANDARDS.CLINICAL_ALERTS
+  const saraRisk = safeTargetCows.some((cow) => {
+    const tb = getSafeNonNegativeNumber(cow.milkFat)
+    const tp = getSafeNonNegativeNumber(cow.milkProtein)
+    return (
+      isLactatingCowAnimal(cow) &&
+      getSafeNonNegativeNumber(cow.dailyMilkProduction) > 0 &&
+      tb > 0 &&
+      tp > 0 &&
+      tb / tp < clinical.SARA_TB_TP_YELLOW
+    )
+  })
+  const fastStarchPenaltyDivisor = (feed: FeedIngredient): number => {
+    if (!saraRisk) return 1
+    const degradability = getRumenStarchDegradability(feed)
+    if (
+      degradability === null ||
+      degradability <= clinical.FAST_STARCH_REFERENCE_DEGRADABILITY
+    ) {
+      return 1
+    }
+    const starchFraction =
+      feed.starch !== undefined && Number.isFinite(feed.starch)
+        ? Math.min(100, getSafeNonNegativeNumber(feed.starch)) / 100
+        : 0.5
+    return (
+      1 +
+      clinical.FAST_STARCH_PENALTY_WEIGHT *
+        (degradability -
+          clinical.FAST_STARCH_REFERENCE_DEGRADABILITY) *
+        starchFraction
+    )
+  }
+
   {
     const step = Math.max(0.01, referenceDryMatter * 0.01)
     let guard = 0
@@ -810,7 +850,8 @@ export function optimizeRation(
                 (getSafeNonNegativeNumber(feed.digestibleProtein) /
                   100)) /
             (getPriceDenominator(feed) *
-              mineralPenaltyDivisor(feed, totals))
+              mineralPenaltyDivisor(feed, totals) *
+              fastStarchPenaltyDivisor(feed))
           return score(second) - score(first)
         })
 
@@ -883,6 +924,18 @@ export function optimizeRation(
           : constraints.DRY_PREMIX_KG_PER_HEAD) *
           safeTargetCows.length
       )
+    }
+    // منظّم حموضة عند اشتباه SARA (TB/TP<1): بيكربونات
+    // صوديوم ~125غ/رأس إن وجدت بالمكتبة (جرعة عملية
+    // 100–150غ، انظر CLINICAL_ALERTS)
+    if (saraRisk && allLactatingCows) {
+      const bicarbonateFeed = availableFeeds.find(isBicarbonateFeed)
+      if (bicarbonateFeed) {
+        addComponent(
+          bicarbonateFeed,
+          clinical.BICARBONATE_KG_PER_HEAD * safeTargetCows.length
+        )
+      }
     }
   }
   // ========================================

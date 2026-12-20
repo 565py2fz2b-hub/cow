@@ -98,6 +98,7 @@ function isCow(value: unknown): value is Cow {
         "calvingBodyConditionScore",
         "potential305MilkKg",
         "dailyWeightChangeKg",
+        "minTemperatureC",
       ],
       ["isHeifer"]
     )

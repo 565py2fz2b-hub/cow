@@ -196,8 +196,11 @@ export function NutritionNeedsCard(props: any) {
 
               <p className="text-xs text-gray-600">
                 ماء الشرب تقدير بمعادلة Murphy et al. 1983 (NRC 2001) من المادة
-                الجافة المتوقعة والحليب، بافتراض صوديوم 0.2% من MS وحرارة صغرى
-                مرجعية 15°C — يرتفع فعليًا مع الحرارة والصوديوم.
+                الجافة المتوقعة والحليب، بافتراض صوديوم 0.2% من MS
+                {aggregateNeeds.waterTemperatureAssumed
+                  ? " وعلى افتراض حرارة صغرى 15°م (لم تُدخل) — أدخل الحرارة الصغرى في بيانات البقرة صيفًا، فكل درجة فوقها ترفع الماء 1.20 لتر/رأس"
+                  : " وبالحرارة الصغرى المدخلة في بيانات البقرة"}
+                .
               </p>
 
               <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2">

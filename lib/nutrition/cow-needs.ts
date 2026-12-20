@@ -1446,11 +1446,21 @@ export function calculateWaterNeeds(
       ? getSafeNonNegativeNumber(options.sodiumIntakeG)
       : dryMatterIntake *
         standard.DEFAULT_SODIUM_G_PER_KG_DM
+  // حرارة صغرى: خيار صريح، وإلا حقل البقرة minTemperatureC،
+  // وإلا افتراض 15°م المرجعي (مصرّح به في بطاقة الماء عبر
+  // waterTemperatureAssumed في التجميع) — إغفال حرارة صيفية
+  // 28°م يبخس الماء 1.20×13≈15.6 لتر/رأس/يوم (Rana-X4)
+  const cowMinTemperature = getSafeNumber(
+    cow.minTemperatureC,
+    Number.NaN
+  )
   const minTemperature =
     options.minTemperatureC !== undefined &&
     Number.isFinite(options.minTemperatureC)
       ? options.minTemperatureC
-      : standard.DEFAULT_MIN_TEMP_C
+      : Number.isFinite(cowMinTemperature)
+        ? cowMinTemperature
+        : standard.DEFAULT_MIN_TEMP_C
 
   const water =
     standard.INTERCEPT +

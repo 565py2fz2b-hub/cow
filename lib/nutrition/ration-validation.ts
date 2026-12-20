@@ -715,6 +715,100 @@ export function validateRation(
     }
   }
 
+  // تنبيهات سريرية/إدارية (Rana-X4) — عتباتها في
+  // INRA_STANDARDS.CLINICAL_ALERTS، وكلها تحذيرات لا
+  // تغيّر isBalanced: انقلاب TB/TP (SARA)، تأخر تجفيف
+  // الحامل الحلوب، استعادة BCS قبل التجفيف، إجهاد حراري
+  {
+    const clinical = INRA_STANDARDS.CLINICAL_ALERTS
+    for (const cow of safeTargetCows) {
+      const label = cow.name || cow.earTag || "بقرة"
+      const lactating = isLactatingCowAnimal(cow)
+      const milk = getSafeNonNegativeNumber(cow.dailyMilkProduction)
+      const daysPregnant = getEffectiveDaysPregnant(cow)
+      const tb = getSafeNonNegativeNumber(cow.milkFat)
+      const tp = getSafeNonNegativeNumber(cow.milkProtein)
+
+      if (lactating && milk > 0 && tb > 0 && tp > 0) {
+        const ratio = tb / tp
+        if (ratio < clinical.SARA_TB_TP_YELLOW) {
+          const strong =
+            ratio < clinical.SARA_TB_TP_STRONG ||
+            tb < clinical.SARA_TB_MIN_PERCENT
+          warnings.push(
+            strong
+              ? `🔴 انقلاب دهن/بروتين واضح (${label}): TB/TP = ${ratio.toFixed(2)} (TB ${tb.toFixed(1)}%) — اشتباه حماض كرش تحت سريري SARA/هبوط دهن حليب`
+              : `🟡 انقلاب دهن/بروتين (${label}): TB/TP = ${ratio.toFixed(2)} تحت 1.00 — اشتباه حماض كرش تحت سريري أو خلل ألياف فعّالة/نشا سريع التخمّر`
+          )
+          recommendations.push(
+            "راجع نسبة الشعير/القمح (نشا سريع) لصالح ذرة مجروشة/لب بنجر، وتجانس TMR وطول ألياف الخشن، وأضف منظّم حموضة (بيكربونات صوديوم ~100–150غ/رأس)"
+          )
+        }
+      }
+
+      if (
+        lactating &&
+        milk > 0 &&
+        daysPregnant !== undefined &&
+        daysPregnant >= clinical.DRY_OFF_WINDOW_PREGNANT_DAYS
+      ) {
+        const remaining = Math.max(0, 280 - daysPregnant)
+        if (daysPregnant >= clinical.DRY_OFF_LATE_PREGNANT_DAYS) {
+          warnings.push(
+            `🔴 تجفيف متأخر (${label}): حامل ${Math.round(daysPregnant)} يومًا وما زالت تحلب ${milk.toFixed(1)} كغ (متبقٍّ ~${Math.round(remaining)} يومًا للولادة) — يضر بتجدّد نسيج الضرع وإنتاج الموسم القادم${cow.lactationNumber <= 1 ? "، وأشد أهمية على البكيرة في موسمها الأول" : ""}`
+          )
+          recommendations.push(
+            "جفّف الآن ولا تمدّد الإدرار: فترة جفاف كافية شرط لضرع ولبأ الموسم القادم"
+          )
+        } else {
+          warnings.push(
+            `🟡 نافذة تجفيف (${label}): حامل ${Math.round(daysPregnant)} يومًا وتحلب ${milk.toFixed(1)} كغ (متبقٍّ ~${Math.round(remaining)} يومًا للولادة) — خطّط للتجفيف الآن`
+          )
+          recommendations.push(
+            "حدّد تاريخ التجفيف وخفّض الإدرار تدريجيًا قبل موعده"
+          )
+        }
+      }
+
+      const bcs = getSafeNumber(cow.bodyConditionScore, Number.NaN)
+      const weightChange = getSafeNumber(
+        cow.dailyWeightChangeKg,
+        Number.NaN
+      )
+      if (
+        lactating &&
+        Number.isFinite(bcs) &&
+        bcs <= clinical.BCS_RESTORE_MAX &&
+        ((daysPregnant !== undefined &&
+          daysPregnant >= clinical.BCS_RESTORE_PREGNANT_DAYS) ||
+          getSafeNonNegativeNumber(cow.daysInMilk) >=
+            clinical.BCS_RESTORE_DIM_DAYS) &&
+        !(Number.isFinite(weightChange) && weightChange >= 0.3)
+      ) {
+        warnings.push(
+          `🟡 استعادة حالة جسم قبل التجفيف (${label}): BCS ${bcs.toFixed(2)} نحيفة مع ${daysPregnant !== undefined && daysPregnant >= clinical.BCS_RESTORE_PREGNANT_DAYS ? `حمل ${Math.round(daysPregnant)} يومًا` : `DIM ${Math.round(getSafeNonNegativeNumber(cow.daysInMilk))}`} — أدخل ΔBW موجبًا الآن`
+        )
+        recommendations.push(
+          "استهدف ΔBW ‏+0.3 إلى +0.5 كغ/يوم في آخر الإدرار: ترميم الحالة الآن أكفأ وأأمن من تعويضها في الجفاف أو الولادة نحيفة"
+        )
+      }
+
+      const minTemp = getSafeNumber(cow.minTemperatureC, Number.NaN)
+      if (
+        Number.isFinite(minTemp) &&
+        minTemp >= clinical.HEAT_STRESS_MIN_TEMP_C
+      ) {
+        const high = minTemp >= clinical.HEAT_STRESS_HIGH_MIN_TEMP_C
+        warnings.push(
+          `${high ? "🔴 إجهاد حراري عالٍ" : "🟡 إجهاد حراري"} (${label}): حرارة صغرى ${minTemp.toFixed(0)}°م — هبوط ابتلاع وحليب محتمل، وماء الشرب مرتفع بمعادلة Murphy`
+        )
+        recommendations.push(
+          "برّد الحظيرة (ظل/مراوح/رذاذ)، ماء نظيف بارد متاح دائمًا، وارفع البوتاسيوم والصوديوم والمغنيسيوم في العليقة مع تغذية في ساعات أبرد"
+        )
+      }
+    }
+  }
+
   // ========================================
   // توازن البروتين
   // ========================================
