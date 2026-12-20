@@ -414,6 +414,19 @@ export function RationAnalysis(props: any) {
                   </div>
                 </div>
 
+                {(analysisResult.waterLiters ?? 0) > 0 && (
+                  <p className="text-sm text-gray-700">
+                    ماء الشرب الفعلي (Murphy 1983، من صوديوم
+                    العليقة الفعلي):{" "}
+                    {(
+                      analysisResult.averagePerHead
+                        ?.waterLiters ??
+                      analysisResult.waterLiters
+                    ).toFixed(0)}{" "}
+                    لتر/رأس/يوم
+                  </p>
+                )}
+
                 {/* التنبيهات */}
                 {analysisResult.warnings.length >
                   0 && (

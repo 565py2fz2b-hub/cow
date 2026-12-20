@@ -5,6 +5,7 @@ import { INRA_STANDARDS } from "@/data/nutrition"
 import { getSafeNonNegativeNumber, clampNumber } from "./numeric"
 import { isCloseUpAnimal } from "./animal-classification"
 import { getAggregateNeeds } from "./aggregate-needs"
+import { calculateWaterNeeds } from "./cow-needs"
 import { analyzeGroupAllotment } from "./group-allotment"
 import { analyzeSubstitution, calculateActualIntakeCapacity, calculateRationCost, dedupeFeeds } from "./ration-totals"
 import type { RationValidationResult } from "./types"
@@ -52,6 +53,7 @@ export function validateRation(
   let totalCalcium = 0
   let totalPhosphorus = 0
   let totalMagnesium = 0
+  let totalSodium = 0
   let forageDryMatter = 0
   // PDIN وCa_abs/P_abs: تُجمع فقط إن توفرت لكل مكوّن مستعمل،
   // وإلا null مع تصريح بأن الفحص ناقص (لا تخمين قيم)
@@ -164,6 +166,13 @@ export function validateRation(
       totalMagnesium +=
         quantity *
         magnesium
+
+      // صوديوم فعلي (غ/كغ MS؛ ملح الطعام ~390 في المكتبة)
+      totalSodium +=
+        quantity *
+        getSafeNonNegativeNumber(
+          ingredient.sodium
+        )
 
       if (
         ingredient.pdin !== undefined &&
@@ -334,7 +343,8 @@ export function validateRation(
               : substitutionAnalysis.forageFillValue,
           forageUfl: primaryForage.ufl,
         }
-      : undefined
+      // لا خشن أساسي: E=0 صراحة، لا التقدير المرجعي للعرض
+      : {}
   )
 
   const {
@@ -1200,6 +1210,23 @@ export function validateRation(
       headCount
     )
 
+  // ماء شرب فعلي (Murphy 1983): DMI وصوديوم العليقة
+  // الفعليان لكل رأس، وحليب كل بقرة — لا افتراض Na ‏0.2%
+  const waterLiters =
+    totalDM > 0
+      ? safeTargetCows.reduce(
+          (sum, cow) =>
+            sum +
+            calculateWaterNeeds(cow, {
+              dryMatterIntakeKg:
+                totalDM / safeHeadCount,
+              sodiumIntakeG:
+                totalSodium / safeHeadCount,
+            }),
+          0
+        )
+      : 0
+
   const averagePerHead = {
     dryMatter:
       totalDM /
@@ -1250,6 +1277,10 @@ export function validateRation(
         safeFeedLibrary
       ) /
       safeHeadCount,
+
+    waterLiters:
+      waterLiters /
+      safeHeadCount,
   }
 
   // ========================================
@@ -1267,6 +1298,8 @@ export function validateRation(
     totalCalcium,
     totalPhosphorus,
     totalMagnesium,
+    totalSodium,
+    waterLiters,
     totalPDIN: totalPDINValue,
     totalPDIE: totalPDI,
     limitingProtein,

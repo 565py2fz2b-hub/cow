@@ -104,7 +104,8 @@ export function optimizeRation(
               : 1,
           forageUfl: candidateForage.ufl,
         }
-      : undefined
+      // لا خشن مرشح: E=0 صراحة، لا التقدير المرجعي للعرض
+      : {}
   )
 
   if (

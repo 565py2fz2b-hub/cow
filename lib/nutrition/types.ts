@@ -11,6 +11,12 @@ export interface RationValidationResult {
   totalCalcium: number
   totalPhosphorus: number
   totalMagnesium: number
+  // صوديوم العليقة الفعلي (غ/يوم، مجموع quantity×sodium)
+  totalSodium: number
+  // ماء شرب فعلي (لتر/يوم للمجموعة، Murphy 1983) من DMI
+  // العليقة الفعلي وصوديومها الفعلي — بخلاف تقدير بطاقة
+  // الاحتياجات الافتراضي (Na ‏0.2% MS)
+  waterLiters: number
   // bilan PDIN/PDIE (Agabriel 2007): PDIE هو totalPDI، وPDIN
   // null عند غياب pdin عن أي مكوّن مستعمل (فحص ناقص مصرّح به)
   totalPDIN: number | null
@@ -78,6 +84,8 @@ export interface RationValidationResult {
     pdin: number | null
     intakeCapacity: number
     rationCost: number
+    // ماء شرب فعلي للرأس (لتر/يوم)
+    waterLiters: number
   }
   allotmentAnalysis: AllotmentAnalysis
   targetContainsOnlyCloseUpAnimals: boolean
