@@ -11,46 +11,46 @@
       "stage": "بقرة حلوب / Vache laitière",
       "energy": {
         "maintenance": 5.12,
-        "production": 12.6896,
+        "production": 12.9052,
         "pregnancy": 0,
         "growth": 0,
-        "total": 17.8096
+        "total": 18.0252
       },
       "protein": {
         "maintenance": 403.810054338246,
-        "production": 1344,
+        "production": 1487.5,
         "pregnancy": 0,
         "growth": 0,
-        "total": 1747.810054338246
+        "total": 1891.310054338246
       },
       "minerals": {
         "calcium": 153.4,
         "phosphorus": 76.9,
-        "magnesium": 31.2
+        "magnesium": 43.606092051486
       },
       "intakeCapacity": 21.803046025743,
       "aggregateNeeds": {
         "energy": {
           "maintenance": 5.12,
-          "production": 12.6896,
+          "production": 12.9052,
           "pregnancy": 0,
           "growth": 0,
-          "total": 17.8096
+          "total": 18.0252
         },
         "protein": {
           "maintenance": 403.810054338246,
-          "production": 1344,
+          "production": 1487.5,
           "pregnancy": 0,
           "growth": 0,
-          "total": 1747.810054338246
+          "total": 1891.310054338246
         },
         "minerals": {
           "calcium": 153.4,
           "phosphorus": 76.9,
-          "magnesium": 31.2
+          "magnesium": 43.606092051486
         },
         "intakeCapacity": 21.803046025743,
-        "intakeCapacityUEL": 17.276092091773
+        "intakeCapacityUEL": 16.724996069854
       }
     },
     "dry": {
@@ -102,7 +102,7 @@
           "magnesium": 20
         },
         "intakeCapacity": 13.6,
-        "intakeCapacityUEL": 14.742991281658
+        "intakeCapacityUEL": 14.59653772588
       }
     },
     "growingHeifer": {
@@ -216,25 +216,25 @@
       "aggregateNeeds": {
         "energy": {
           "maintenance": 10.24,
-          "production": 23.5664,
+          "production": 23.9668,
           "pregnancy": 0,
           "growth": 0,
-          "total": 33.8064
+          "total": 34.2068
         },
         "protein": {
           "maintenance": 807.620108676493,
-          "production": 2496,
+          "production": 2762.5,
           "pregnancy": 0,
           "growth": 0,
-          "total": 3303.620108676493
+          "total": 3570.120108676493
         },
         "minerals": {
           "calcium": 290.2,
           "phosphorus": 146.8,
-          "magnesium": 60.8
+          "magnesium": 84.275244074392
         },
         "intakeCapacity": 42.137622037196,
-        "intakeCapacityUEL": 33.988833354466
+        "intakeCapacityUEL": 33.02039504276
       },
       "analysis": {
         "shouldWarn": false,
@@ -289,7 +289,7 @@
           "magnesium": 40
         },
         "intakeCapacity": 25.86240069053,
-        "intakeCapacityUEL": 27.037110616285
+        "intakeCapacityUEL": 27.301105848014
       },
       "analysis": {
         "shouldWarn": false,
@@ -330,35 +330,37 @@
       "totalNDF": 0,
       "totalCalcium": 0,
       "totalPhosphorus": 0,
+      "totalMagnesium": 0,
       "foragePercent": 0,
       "energyDensity": 0,
       "proteinDensity": 0,
       "energyNeeds": {
         "maintenance": 5.12,
-        "production": 12.6896,
+        "production": 12.9052,
         "pregnancy": 0,
         "growth": 0,
-        "total": 17.8096
+        "total": 18.0252
       },
       "proteinNeeds": {
         "maintenance": 403.810054338246,
-        "production": 1344,
+        "production": 1487.5,
         "pregnancy": 0,
         "growth": 0,
-        "total": 1747.810054338246
+        "total": 1891.310054338246
       },
       "mineralNeeds": {
         "calcium": 153.4,
         "phosphorus": 76.9,
-        "magnesium": 31.2
+        "magnesium": 43.606092051486
       },
-      "intakeCapacity": 17.276092091773,
-      "intakeCapacityUEL": 17.276092091773,
+      "intakeCapacity": 16.724996069854,
+      "intakeCapacityUEL": 16.724996069854,
       "dietFillValue": 1,
       "energyBalance": -100,
       "proteinBalance": -100,
       "calciumBalance": -100,
       "phosphorusBalance": -100,
+      "magnesiumBalance": -100,
       "calciumToPhosphorus": 0,
       "headCount": 1,
       "averagePerHead": {
@@ -367,7 +369,8 @@
         "protein": 0,
         "calcium": 0,
         "phosphorus": 0,
-        "intakeCapacity": 17.276092091773,
+        "magnesium": 0,
+        "intakeCapacity": 16.724996069854,
         "rationCost": 0
       },
       "allotmentAnalysis": {
@@ -392,17 +395,19 @@
       "isBalanced": false,
       "warnings": [
         "⚠️ العليقة فارغة أو جميع الكميات تساوي صفرًا",
-        "⚠️ نقص في الطاقة 100.0% (0.0 مقابل 17.8 UFL)",
-        "⚠️ نقص في البروتين 100.0% (0 مقابل 1748 g PDI)",
+        "⚠️ نقص في الطاقة 100.0% (0.0 مقابل 18.0 UFL)",
+        "⚠️ نقص في البروتين 100.0% (0 مقابل 1891 g PDI)",
         "⚠️ نقص في الكالسيوم (0.0 مقابل 153.4 g)",
-        "⚠️ نقص في الفوسفور (0.0 مقابل 76.9 g)"
+        "⚠️ نقص في الفوسفور (0.0 مقابل 76.9 g)",
+        "⚠️ نقص في المغنيسيوم (0.0 مقابل 43.6 g)"
       ],
       "recommendations": [
         "أضف مكونات بكميات مادة جافة أكبر من صفر",
         "زد مصادر الطاقة تدريجيًا مع الحفاظ على مستوى الألياف",
         "أضف مصدرًا بروتينيًا مناسبًا حسب مقدار العجز",
         "اختر مكملًا معدنيًا يوفر الكالسيوم حسب مقدار العجز",
-        "اختر مكملًا معدنيًا يوفر الفوسفور حسب مقدار العجز"
+        "اختر مكملًا معدنيًا يوفر الفوسفور حسب مقدار العجز",
+        "أضف مصدر مغنيسيوم (أكسيد المغنيسيوم مثلًا) حسب مقدار العجز، خاصة مع أعلاف غنية بالبوتاسيوم"
       ]
     },
     "mixed": {
@@ -412,35 +417,37 @@
       "totalNDF": 33.288500336247,
       "totalCalcium": 63.1,
       "totalPhosphorus": 48.45,
+      "totalMagnesium": 25.125,
       "foragePercent": 57.162071284465,
       "energyDensity": 0.927202420982,
       "proteinDensity": 87.004034969738,
       "energyNeeds": {
         "maintenance": 5.12,
-        "production": 12.6896,
+        "production": 12.9052,
         "pregnancy": 0,
         "growth": 0,
-        "total": 17.8096
+        "total": 18.0252
       },
       "proteinNeeds": {
         "maintenance": 403.810054338246,
-        "production": 1344,
+        "production": 1487.5,
         "pregnancy": 0,
         "growth": 0,
-        "total": 1747.810054338246
+        "total": 1891.310054338246
       },
       "mineralNeeds": {
         "calcium": 153.4,
         "phosphorus": 76.9,
-        "magnesium": 31.2
+        "magnesium": 43.606092051486
       },
-      "intakeCapacity": 17.415226517481,
-      "intakeCapacityUEL": 17.276092091773,
+      "intakeCapacity": 16.548523200243,
+      "intakeCapacityUEL": 16.416313075415,
       "dietFillValue": 0.992010759919,
-      "energyBalance": -22.583887341658,
-      "proteinBalance": -25.978798623524,
+      "energyBalance": -23.509863968222,
+      "proteinBalance": -31.595033980154,
       "calciumBalance": -58.865710560626,
       "phosphorusBalance": -36.996098829649,
+      "magnesiumBalance": -42.381903954304,
       "calciumToPhosphorus": 1.302373581011,
       "headCount": 1,
       "averagePerHead": {
@@ -449,7 +456,8 @@
         "protein": 1293.75,
         "calcium": 63.1,
         "phosphorus": 48.45,
-        "intakeCapacity": 17.415226517481,
+        "magnesium": 25.125,
+        "intakeCapacity": 16.548523200243,
         "rationCost": 4.263
       },
       "allotmentAnalysis": {
@@ -473,10 +481,11 @@
       "rationCost": 4.263,
       "isBalanced": false,
       "warnings": [
-        "⚠️ نقص في الطاقة 22.6% (13.8 مقابل 17.8 UFL)",
-        "⚠️ نقص في البروتين 26.0% (1294 مقابل 1748 g PDI)",
+        "⚠️ نقص في الطاقة 23.5% (13.8 مقابل 18.0 UFL)",
+        "⚠️ نقص في البروتين 31.6% (1294 مقابل 1891 g PDI)",
         "⚠️ نقص في الكالسيوم (63.1 مقابل 153.4 g)",
         "⚠️ نقص في الفوسفور (48.5 مقابل 76.9 g)",
+        "⚠️ نقص في المغنيسيوم (25.1 مقابل 43.6 g)",
         "⚠️ نسبة Ca:P غير متوازنة (1.30 مقابل المثلى 2)"
       ],
       "recommendations": [
@@ -484,21 +493,22 @@
         "أضف مصدرًا بروتينيًا مناسبًا حسب مقدار العجز",
         "اختر مكملًا معدنيًا يوفر الكالسيوم حسب مقدار العجز",
         "اختر مكملًا معدنيًا يوفر الفوسفور حسب مقدار العجز",
+        "أضف مصدر مغنيسيوم (أكسيد المغنيسيوم مثلًا) حسب مقدار العجز، خاصة مع أعلاف غنية بالبوتاسيوم",
         "ارفع الكالسيوم أو خفّض مصادر الفوسفور للوصول إلى نسبة Ca:P متوازنة"
       ]
     },
     "optimized": [
       {
         "ingredientId": "forage-hay",
-        "quantity": 11.616
+        "quantity": 10.879
       },
       {
         "ingredientId": "concentrate-grain",
-        "quantity": 5.657
+        "quantity": 5.469
       },
       {
         "ingredientId": "mineral-mix",
-        "quantity": 0.133
+        "quantity": 0.124
       }
     ],
     "aiOptimized": [

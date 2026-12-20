@@ -1,6 +1,6 @@
 // ==========================================
-// معايير الأبقار الجافة - INRA 2018 + DCAD
-// DRY COW STANDARDS - INRA 2018 + DCAD Protocol
+// معايير الأبقار الجافة - INRA الكلاسيكي + أهداف DCAD
+// DRY COW STANDARDS - classical INRA + DCAD targets
 // ==========================================
 
 export const DRY_COW_STANDARDS = {

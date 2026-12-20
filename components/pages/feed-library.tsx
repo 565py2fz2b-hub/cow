@@ -75,7 +75,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
       const labAnalysisCount = DEFAULT_FEED_LIBRARY.filter(f => f.labAnalysis).length
       toast({
         title: "✅ تم تحميل مكتبة الأعلاف / Bibliothèque chargée",
-        description: `${DEFAULT_FEED_LIBRARY.length} علف متوفر (${labAnalysisCount} محلل مخبرياً) - INRA 2018`,
+        description: `${DEFAULT_FEED_LIBRARY.length} علف متوفر (${labAnalysisCount} محلل مخبرياً) - قيم INRA المرجعية`,
       })
     }
   }, [feedLibrary.length, setFeedLibrary, toast])
@@ -558,7 +558,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <BookOpen className="h-5 w-5 text-blue-600" />
-              معايير INRA 2018
+              معايير INRA
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-blue-900">
@@ -942,7 +942,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary }: FeedLibraryProps) {
                     onChange={(e: React.ChangeEvent<HTMLInputElement>) =>
                       setFormData({ ...formData, source: e.target.value })
                     }
-                    placeholder="INRA 2018, Laboratoire..."
+                    placeholder="Tables INRA, Laboratoire..."
                   />
                 </div>
                 {formData.labAnalysis && (

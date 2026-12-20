@@ -43,6 +43,7 @@ export function validateRation(
   let totalNDFKg = 0
   let totalCalcium = 0
   let totalPhosphorus = 0
+  let totalMagnesium = 0
   let forageDryMatter = 0
 
   safeComponents.forEach(
@@ -100,6 +101,11 @@ export function validateRation(
           ingredient.phosphorus
         )
 
+      const magnesium =
+        getSafeNonNegativeNumber(
+          ingredient.magnesium
+        )
+
       totalDM += quantity
 
       totalUFL +=
@@ -124,6 +130,10 @@ export function validateRation(
       totalPhosphorus +=
         quantity *
         phosphorus
+
+      totalMagnesium +=
+        quantity *
+        magnesium
 
       if (
         ingredient.type ===
@@ -174,7 +184,11 @@ export function validateRation(
     intakeCapacityUEL:
       theoreticalIntakeCapacityUEL,
   } = getAggregateNeeds(
-    safeTargetCows
+    safeTargetCows,
+    // نسبة PDI/UFL العليقة لمؤشر Ind_PDI في CI (INRA 2018)
+    totalUFL > 0
+      ? totalPDI / totalUFL
+      : undefined
   )
 
   const {
@@ -621,6 +635,53 @@ export function validateRation(
     )
   }
 
+  // المغنيسيوم: فحص فعلي مقابل الاحتياج (كان غائبًا قبل المرحلة 1)
+  const magnesiumBalance =
+    mineralNeeds.magnesium > 0
+      ? (
+          (
+            totalMagnesium -
+            mineralNeeds.magnesium
+          ) /
+          mineralNeeds.magnesium
+        ) *
+        100
+      : 0
+
+  if (
+    mineralNeeds.magnesium > 0 &&
+    magnesiumBalance < -10
+  ) {
+    warnings.push(
+      `⚠️ نقص في المغنيسيوم (${totalMagnesium.toFixed(
+        1
+      )} مقابل ${mineralNeeds.magnesium.toFixed(
+        1
+      )} g)`
+    )
+
+    recommendations.push(
+      "أضف مصدر مغنيسيوم (أكسيد المغنيسيوم مثلًا) حسب مقدار العجز، خاصة مع أعلاف غنية بالبوتاسيوم"
+    )
+  } else if (
+    mineralNeeds.magnesium > 0 &&
+    magnesiumBalance > 50
+  ) {
+    warnings.push(
+      `⚠️ فائض في المغنيسيوم ${magnesiumBalance.toFixed(
+        1
+      )}% (${totalMagnesium.toFixed(
+        1
+      )} مقابل ${mineralNeeds.magnesium.toFixed(
+        1
+      )} g)`
+    )
+
+    recommendations.push(
+      "راجع مصادر المغنيسيوم المرتفعة قبل إضافة مكمل معدني جديد"
+    )
+  }
+
   const calciumToPhosphorus =
     totalPhosphorus > 0
       ? totalCalcium /
@@ -740,6 +801,8 @@ export function validateRation(
     calciumBalance <= 30 &&
     phosphorusBalance >= -10 &&
     phosphorusBalance <= 30 &&
+    magnesiumBalance >= -10 &&
+    magnesiumBalance <= 50 &&
     !hasInvalidMineralRatio
 
   const allotmentIsAcceptable =
@@ -791,6 +854,10 @@ export function validateRation(
       totalPhosphorus /
       safeHeadCount,
 
+    magnesium:
+      totalMagnesium /
+      safeHeadCount,
+
     intakeCapacity:
       actualIntakeCapacity /
       safeHeadCount,
@@ -817,6 +884,7 @@ export function validateRation(
 
     totalCalcium,
     totalPhosphorus,
+    totalMagnesium,
     foragePercent,
 
     energyDensity,
@@ -837,6 +905,7 @@ export function validateRation(
     proteinBalance,
     calciumBalance,
     phosphorusBalance,
+    magnesiumBalance,
     calciumToPhosphorus,
 
     headCount,

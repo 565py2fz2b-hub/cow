@@ -1,6 +1,6 @@
 // ==========================================
-// مكتبة الأعلاف الافتراضية (قيم INRA 2018 + تحاليل مخبرية)
-// DEFAULT FEED LIBRARY (INRA 2018 values + Lab Analysis)
+// مكتبة الأعلاف الافتراضية (قيم INRA مرجعية غير مربوطة برموز جداول 2018 + تحاليل مخبرية)
+// DEFAULT FEED LIBRARY (INRA reference values + Lab Analysis)
 // ==========================================
 
 export const DEFAULT_FEED_LIBRARY = [
@@ -28,7 +28,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.08,
     availability: 10000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "علف خشن عالي الطاقة، ممتاز للإنتاج العالي",
   },
@@ -79,7 +79,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 1.0, // قيمة الإشغال UEL/kg MS
     price: 0.06,
     availability: 8000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "علف خشن متوازن بروتين وطاقة",
   },
@@ -130,7 +130,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.95, // قيمة الإشغال UEL/kg MS
     price: 0.12,
     availability: 5000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "علف خشن عالي البروتين والكالسيوم",
   },
@@ -159,7 +159,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.9, // قيمة الإشغال UEL/kg MS
     price: 0.15,
     availability: 5000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "دريس عالي الجودة، غني بالبروتين والكالسيوم",
   },
@@ -210,7 +210,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 1.1, // قيمة الإشغال UEL/kg MS
     price: 0.10,
     availability: 6000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "دريس متوسط الجودة، عالي الألياف",
   },
@@ -235,7 +235,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.25,
     availability: 3000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "برسيم مجفف صناعياً، جودة عالية جداً",
   },
@@ -260,7 +260,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 1.45, // قيمة الإشغال UEL/kg MS
     price: 0.05,
     availability: 8000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مادة مالئة، عالي الألياف، منخفض القيمة الغذائية",
   },
@@ -289,7 +289,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.75, // قيمة الإشغال UEL/kg MS
     price: 0.22,
     availability: 5000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مركز طاقي ممتاز، منخفض البروتين",
   },
@@ -340,7 +340,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.78, // قيمة الإشغال UEL/kg MS
     price: 0.20,
     availability: 4000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مركز طاقي جيد، أعلى ألياف من الذرة",
   },
@@ -391,7 +391,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.75, // قيمة الإشغال UEL/kg MS
     price: 0.24,
     availability: 3000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مركز طاقي عالي، يستخدم بحذر (خطر حماض)",
   },
@@ -416,7 +416,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.21,
     availability: 2000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مركز طاقي آمن، عالي الألياف",
   },
@@ -445,7 +445,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.8, // قيمة الإشغال UEL/kg MS
     price: 0.45,
     availability: 3000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مصدر بروتين ممتاز، الأكثر استخداماً",
   },
@@ -496,7 +496,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.35,
     availability: 2500,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مصدر بروتين جيد، عالي الفوسفور",
   },
@@ -521,7 +521,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.95, // قيمة الإشغال UEL/kg MS
     price: 0.30,
     availability: 2000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مصدر بروتين اقتصادي، عالي الألياف",
   },
@@ -546,7 +546,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.9, // قيمة الإشغال UEL/kg MS
     price: 0.32,
     availability: 1500,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مصدر بروتين جيد، عالي الفوسفور",
   },
@@ -575,7 +575,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.95, // قيمة الإشغال UEL/kg MS
     price: 0.18,
     availability: 3000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "منتج ثانوي، عالي الفوسفور والألياف",
   },
@@ -626,7 +626,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.16,
     availability: 4000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مصدر طاقة آمن، عالي الألياف القابلة للهضم",
   },
@@ -651,7 +651,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.5, // قيمة الإشغال UEL/kg MS
     price: 0.12,
     availability: 2000,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مصدر طاقة سريع، يحسن الاستساغة",
   },
@@ -676,7 +676,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.9, // قيمة الإشغال UEL/kg MS
     price: 0.19,
     availability: 2500,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "منتج ثانوي للقمح، طاقة وبروتين متوسط",
   },
@@ -705,7 +705,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.8, // قيمة الإشغال UEL/kg MS
     price: 0.55,
     availability: 500,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مصدر طاقة ودهون أوميغا-3، يحسن جودة الحليب",
   },
@@ -730,7 +730,7 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.3, // قيمة الإشغال UEL/kg MS
     price: 1.20,
     availability: 300,
-    source: "Tables INRA 2018",
+    source: "Tables INRA",
     labAnalysis: false,
     description: "مصدر طاقة مركز للإنتاج العالي",
   },

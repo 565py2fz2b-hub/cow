@@ -96,7 +96,7 @@ export function Guide() {
                   <div className="bg-amber-50 p-4 rounded-lg border border-amber-200">
                     <h4 className="font-semibold text-amber-900 mb-2">📚 مستخدم عادي</h4>
                     <p className="text-sm text-amber-800">
-                      إذا لم تكن لديك تحاليل، استخدم <strong>القيم المعتارف عليها</strong> من جداول INRA 2018:
+                      إذا لم تكن لديك تحاليل، استخدم <strong>القيم المعتارف عليها</strong> من جداول INRA المرجعية:
                     </p>
                     <ul className="list-disc list-inside text-sm text-amber-800 mt-2 space-y-1">
                       <li>سيلاج الذرة: 0.92 UFL</li>
@@ -483,7 +483,7 @@ export function Guide() {
               </CardHeader>
               <CardContent>
                 <p className="text-gray-700 mb-4">
-                  استخدم هذه الأمثلة للتحقق من أن حسابات النظام صحيحة ومطابقة لمعايير INRA 2018.
+                  استخدم هذه الأمثلة للتحقق من حسابات النظام وفق معايير INRA الكلاسيكية (1988/2007) المعتمدة حاليًا.
                   يمكنك إدخال نفس البيانات في النظام ومقارنة النتائج.
                 </p>
               </CardContent>
@@ -726,7 +726,7 @@ export function Guide() {
                   <div className="text-sm text-amber-900">
                     <p className="font-semibold mb-2">📌 ملاحظات مهمة:</p>
                     <ul className="space-y-1 text-amber-800">
-                      <li>• هذا المثال يستخدم معايير INRA 2018 الرسمية</li>
+                      <li>• هذا المثال يستخدم معايير INRA الكلاسيكية المعتمدة في التطبيق</li>
                       <li>• الفروقات البسيطة (±2%) طبيعية بسبب التقريبات الحسابية</li>
                       <li>• يمكنك إضافة أمثلة أخرى لحالات مختلفة (عجلات، أبقار جافة، إلخ)</li>
                       <li>• استخدم هذه الأمثلة كمرجع عند الشك في صحة الحسابات</li>

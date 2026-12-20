@@ -661,7 +661,7 @@ export function AIAssistant({
         <p className="text-gray-600">
           استشارة مباشرة مع خبير
           تغذية الأبقار والطب البيطري
-          وفق INRA 2018
+          وفق نظام INRA
         </p>
       </motion.div>
 
@@ -834,7 +834,7 @@ export function AIAssistant({
             </CardTitle>
 
             <Badge variant="outline">
-              INRA 2018
+              INRA
             </Badge>
           </div>
         </CardHeader>

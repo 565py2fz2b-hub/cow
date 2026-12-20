@@ -450,7 +450,7 @@ export function CalfManagement({ calves, setCalves }: CalfManagementProps) {
                     onChange={(e) => setFormData({ ...formData, nutritionStandard: e.target.value as "INRA2018" | "NRC2001" })}
                     className="w-full h-10 px-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
                   >
-                    <option value="INRA2018">INRA 2018 (Standard)</option>
+                    <option value="INRA2018">INRA (تقريبي)</option>
                     <option value="NRC2001">NRC 2001 (Reference)</option>
                   </select>
                 </div>

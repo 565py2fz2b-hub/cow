@@ -52,6 +52,63 @@ export function getSafeBodyConditionScore(
 }
 
 // ==========================================
+// تركيب الحليب: TB (دهن) وTP (بروتين حقيقي) بالغرام/كغ
+// الحقول المدخلة نسب مئوية (milkFat / milkProtein).
+// غياب القيمة أو فسادها (≤0 أو متطرفة) يرجع للافتراضي
+// المرجعي TB=40 وTP=31 غ/كغ بدل معاملتها كصفر.
+// ==========================================
+
+export function getMilkFatGPerKg(
+  cow: Cow
+): number {
+  const percent = getSafeNumber(
+    cow.milkFat,
+    Number.NaN
+  )
+
+  if (
+    !Number.isFinite(percent) ||
+    percent <= 0 ||
+    percent > 10
+  ) {
+    return (
+      INRA_STANDARDS.ENERGY_PRODUCTION
+        .DEFAULT_MILK_FAT_PERCENT * 10
+    )
+  }
+
+  return percent * 10
+}
+
+export function getMilkProteinGPerKg(
+  cow: Cow
+): number {
+  const percent = getSafeNumber(
+    cow.milkProtein,
+    Number.NaN
+  )
+
+  if (
+    !Number.isFinite(percent) ||
+    percent <= 0 ||
+    percent > 8
+  ) {
+    return (
+      INRA_STANDARDS.PROTEIN_PRODUCTION
+        .DEFAULT_MILK_PROTEIN_PERCENT * 10
+    )
+  }
+
+  return clampNumber(
+    percent * 10,
+    INRA_STANDARDS.PROTEIN_PRODUCTION
+      .MIN_TP_G_PER_KG,
+    INRA_STANDARDS.PROTEIN_PRODUCTION
+      .MAX_TP_G_PER_KG
+  )
+}
+
+// ==========================================
 // احتياجات الحمل حسب شهر الحمل (INRA 1988)
 // الشهر 7: 0.9 UFL | الشهر 8: 1.6 UFL | الشهر 9: 2.6 UFL
 // ==========================================
@@ -288,39 +345,26 @@ export function calculateEnergyNeeds(
         cow
       )
 
-    const milkFat = Math.min(
-      10,
-      getSafeNonNegativeNumber(
-        cow.milkFat,
-        4
-      )
+    // تصحيح متماثل بتركيب الحليب (INRA الكلاسيكي):
+    // UFL/kg = 0.44 + 0.0055×(TB−40) + 0.0033×(TP−31)
+    // الدهن/البروتين تحت المرجع ينقّصان الاحتياج كما يرفعانه فوقه.
+    const standard =
+      INRA_STANDARDS.ENERGY_PRODUCTION
+
+    const uflPerKgMilk = clampNumber(
+      standard.PER_KG_MILK_BASE +
+        standard.TB_COEFFICIENT *
+          (getMilkFatGPerKg(cow) -
+            standard.TB_REFERENCE) +
+        standard.TP_COEFFICIENT *
+          (getMilkProteinGPerKg(cow) -
+            standard.TP_REFERENCE),
+      standard.MIN_PER_KG_MILK,
+      standard.MAX_PER_KG_MILK
     )
 
-    const fatCorrection =
-      Math.max(
-        0,
-        milkFat - 4
-      ) *
-      getSafeNonNegativeNumber(
-        INRA_STANDARDS
-          .ENERGY_PRODUCTION
-          .FAT_CORRECTION
-      )
-
-    const correctedMilk =
-      milkProduction *
-      (
-        1 +
-        fatCorrection
-      )
-
     production =
-      correctedMilk *
-      getSafeNonNegativeNumber(
-        INRA_STANDARDS
-          .ENERGY_PRODUCTION
-          .PER_KG_MILK
-      )
+      milkProduction * uflPerKgMilk
   }
 
   // احتياج الحمل حسب شهر الحمل (جدول INRA)
@@ -396,18 +440,17 @@ export function calculateProteinNeeds(
         )
       : 0
 
+  // بروتين الحليب من TP الحقيقي: PDI = حليب × TP ÷ effPDI
+  // effPDI ثابتة 0.64 كخطوة أولى نحو effPDI المتغيرة في 2018
+  // (انظر PROTEIN_PRODUCTION في inra-standards).
   const production =
     isLactating &&
     !isHeifer &&
     !isDryCow
-      ? getSafeMilkProduction(
-          cow
-        ) *
-        getSafeNonNegativeNumber(
-          INRA_STANDARDS
-            .PROTEIN_PRODUCTION
-            .PER_KG_MILK
-        )
+      ? (getSafeMilkProduction(cow) *
+          getMilkProteinGPerKg(cow)) /
+        INRA_STANDARDS.PROTEIN_PRODUCTION
+          .EFF_PDI
       : 0
 
   // احتياج الحمل حسب شهر الحمل (جدول INRA)
@@ -607,31 +650,30 @@ export function calculateIntakeCapacity(
 }
 
 // ==========================================
-// احتياجات المعادن
-// ==========================================
-// سعة الاستهلاك بوحدات الإشغال UEL (INRA / Agabriel et al. 2007)
+// سعة الاستهلاك بوحدات الإشغال UEL — صيغة INRA 2018 المنشورة
+// (INRAtion V5، كما نُشرت في Peer Community Journal 2026،
+//  doi:10.24072/pcjournal.695):
 // CI (UEL/day) =
-//   [13.9 + 0.015×(PV−600) + 0.15×PLpot + 1.5×(3−NEC)]
-//   × IL × IG × IM
-// - PV: الوزن الحي (kg)، NEC: حالة الجسم BCS.
-// - PLpot: إنتاج الحليب الكامن؛ لا يتوفر في البيانات، فنقرّبه
-//   بإنتاج الحليب اليومي الحالي dailyMilkProduction (تقريب موثّق:
-//   يقلّل CI قليلًا في أول الحلابة حيث PLpot > الإنتاج الفعلي).
-// - IL: مؤشر الحلابة = a + (1−a)(1−exp(−0.16×أسابيع الحلابة))،
-//   a=0.6 للبكرية (lactationNumber=1) و0.7 لغيرها — اختيار موثّق
-//   لغياب معامل في الكود الحالي.
-// - IG: مؤشر الحمل = 0.8 + 0.2(1−exp(−0.25×(40−أسبوع الحمل)))
-//   عند الحمل، وإلا 1. إن كان الحيوان Close-up دون أيام حمل
-//   معروفة نفترض الأسبوع 37.
-// - IM: مؤشر النضج = −0.1 + 1.1(1−exp(−0.08×العمر بالأشهر))،
-//   مقصوصًا في [0.7, 1]؛ عمر غير معروف = 1 (بالغ).
-// الجافة: PLpot=0 وIL=1 مع بقاء IG.
-// العجلة: CI ≈ 0.022×BW UEL (جدول INRA: 300 kg ← 6.6 UEB).
-// هذه الكمية UEL/day، وسعة الكغ الفعلية = CI ÷ قيمة إشغال العليقة.
+//   [14.25 + 0.015×(PV−600) + 0.11×حليب + (2.5−BCS)]
+//   × Ind_gest × Ind_mat × Ind_PDI
+// - Ind_gest = 0.8 + 0.2(1−exp(−0.25×(40−أسبوع الحمل)))؛
+//   غير الحامل = 1، وClose-up دون أيام حمل معروفة = أسبوع 37.
+// - Ind_mat = −0.1 + 1.1(1−exp(−0.08×العمر بالأشهر)) مقصوصًا
+//   في [0.7, 1]؛ عمر غير معروف = 1 (بالغ).
+// - Ind_PDI = 0.91 + 0.115/(1+exp(0.13×(90−PDI/UFL العليقة)))؛
+//   يحتاج نسبة PDI/UFL في العليقة، فتُمرَّر اختياريًا
+//   (dietPdiPerUfl). عند غيابها Ind_PDI=1، وهو ما يقابل
+//   نسبة ≈100 غ PDI/UFL (عليقة متوازنة نموذجية).
+// تقريبات موثقة باقية: «حليب» هنا إنتاج كامن/وهمي في 2018،
+// نقرّبه بالإنتاج اليومي الحالي للحلوب وبصفر للجافة (لا حقل
+// إنتاج كامن في البيانات). العجلة: CI ≈ 0.022×BW UEL
+// (جدول INRA الكلاسيكي: 300 kg ← 6.6 UEB) حتى مرحلة لاحقة.
+// هذه الكمية UEL/day، وسعة الكغ الفعلية = CI ÷ إشغال العليقة.
 // ==========================================
 
 export function calculateIntakeCapacityUEL(
-  cow: Cow
+  cow: Cow,
+  dietPdiPerUfl?: number
 ): number {
   const weight = getSafeWeight(cow)
 
@@ -648,36 +690,18 @@ export function calculateIntakeCapacityUEL(
   const bodyConditionScore =
     getSafeBodyConditionScore(cow)
 
-  // PLpot ≈ الإنتاج اليومي الحالي (تقريب موثّق أعلاه)
-  const potentialMilk = isDryCow
+  // الإنتاج الكامن/الوهمي مقرَّب بالإنتاج الحالي (تقريب موثّق أعلاه)
+  const milkYield = isDryCow
     ? 0
     : getSafeMilkProduction(cow)
 
   const baseCapacity =
-    13.9 +
+    14.25 +
     0.015 * (weight - 600) +
-    0.15 * potentialMilk +
-    1.5 * (3 - bodyConditionScore)
+    0.11 * milkYield +
+    (2.5 - bodyConditionScore)
 
-  // IL — مؤشر الحلابة
-  let lactationIndex = 1
-
-  if (!isDryCow) {
-    const isPrimiparous =
-      getSafeNumber(cow.lactationNumber, 0) === 1
-
-    const a = isPrimiparous ? 0.6 : 0.7
-
-    const weeksInMilk =
-      getSafeNonNegativeNumber(cow.daysInMilk) / 7
-
-    lactationIndex =
-      a +
-      (1 - a) *
-        (1 - Math.exp(-0.16 * weeksInMilk))
-  }
-
-  // IG — مؤشر الحمل
+  // Ind_gest — مؤشر الحمل
   let gestationIndex = 1
 
   const daysPregnant =
@@ -700,7 +724,7 @@ export function calculateIntakeCapacityUEL(
       0.2 * (1 - Math.exp(-0.25 * (40 - 37)))
   }
 
-  // IM — مؤشر النضج
+  // Ind_mat — مؤشر النضج
   const ageInMonths =
     calculateCowAgeInMonths(cow.birthDate)
 
@@ -716,17 +740,32 @@ export function calculateIntakeCapacityUEL(
           1
         )
 
+  // Ind_PDI — مؤشر بروتين العليقة (غياب النسبة = 1، انظر أعلاه)
+  const pdiIndex =
+    dietPdiPerUfl !== undefined &&
+    Number.isFinite(dietPdiPerUfl) &&
+    dietPdiPerUfl > 0
+      ? 0.91 +
+        0.115 /
+          (1 +
+            Math.exp(
+              0.13 * (90 - dietPdiPerUfl)
+            ))
+      : 1
+
   const capacity =
     baseCapacity *
-    lactationIndex *
     gestationIndex *
-    maturityIndex
+    maturityIndex *
+    pdiIndex
 
   return Number.isFinite(capacity)
     ? Math.max(0, capacity)
     : 0
 }
 
+// ==========================================
+// احتياجات المعادن الإجمالية (Ca/P: INRA 1988؛ Mg: انظر الثوابت)
 // ==========================================
 
 export function calculateMineralNeeds(
@@ -861,6 +900,21 @@ export function calculateMineralNeeds(
     ) *
     milkProduction
 
+  // حد أدنى عملي للحلوب: 0.20% من DMI المتوقع (NRC، كغ MS/يوم).
+  // calculateIntakeCapacity لا تعتمد على المعادن، فلا دورة اعتماد.
+  const magnesiumDmiFloor =
+    isDryCow || milkProduction <= 0
+      ? 0
+      : INRA_STANDARDS.MINERALS.MAGNESIUM
+        .MIN_FRACTION_OF_DMI *
+      calculateIntakeCapacity(cow) *
+      1000
+
+  const magnesium = Math.max(
+    magnesiumMinimum + magnesiumProduction,
+    magnesiumDmiFloor
+  )
+
   return {
     calcium:
       calciumMaintenance +
@@ -874,8 +928,6 @@ export function calculateMineralNeeds(
       (pregnancyStage?.p ?? 0) +
       growth.p,
 
-    magnesium:
-      magnesiumMinimum +
-      magnesiumProduction,
+    magnesium,
   }
 }
