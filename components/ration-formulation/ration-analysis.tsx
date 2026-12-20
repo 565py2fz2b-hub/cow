@@ -36,6 +36,28 @@ export function RationAnalysis(props: any) {
               </CardHeader>
 
               <CardContent className="space-y-4">
+                {!analysisResult.isBalanced &&
+                  (analysisResult.balanceReasons?.length ?? 0) > 0 && (
+                    <div className="space-y-1 rounded bg-orange-50 p-3 text-sm text-orange-900">
+                      <p className="font-medium">أسباب عدم التوازن:</p>
+                      {analysisResult.balanceReasons.map(
+                        (reason: string, index: number) => (
+                          <p key={`reason-${index}`}>• {reason}</p>
+                        )
+                      )}
+                    </div>
+                  )}
+                {(analysisResult.maxMobilisationUfl ?? 0) > 0 && (
+                  <p className="text-sm text-gray-700">
+                    بداية الإدرار: الاحتياج قبل التعبئة{" "}
+                    {analysisResult.grossEnergyNeed.toFixed(2)} UFL،
+                    أقصى تعبئة مسموحة{" "}
+                    {analysisResult.maxMobilisationUfl.toFixed(2)} UFL،
+                    والعجز المتبقي الفعلي{" "}
+                    {analysisResult.residualMobilisationUflPerHead.toFixed(2)}{" "}
+                    UFL/رأس/يوم
+                  </p>
+                )}
                 {/* الإجماليات */}
                 <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                   <div className="rounded bg-blue-50 p-3 text-center">

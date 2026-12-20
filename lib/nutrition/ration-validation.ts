@@ -2,10 +2,10 @@ import type { Cow, FeedIngredient, RationComponent } from "@/types"
 
 import { INRA_STANDARDS } from "@/data/nutrition"
 
-import { getSafeNonNegativeNumber, clampNumber } from "./numeric"
+import { getSafeNonNegativeNumber, getSafeNumber, clampNumber } from "./numeric"
 import { isCloseUpAnimal } from "./animal-classification"
 import { getAggregateNeeds } from "./aggregate-needs"
-import { calculateWaterNeeds } from "./cow-needs"
+import { calculateWaterNeeds, getEstimatedMobilisation } from "./cow-needs"
 import { analyzeGroupAllotment } from "./group-allotment"
 import { analyzeSubstitution, calculateActualIntakeCapacity, calculateRationCost, dedupeFeeds } from "./ration-totals"
 import type { RationValidationResult } from "./types"
@@ -552,6 +552,33 @@ export function validateRation(
         100
       : 0
 
+  // تعبئة تقديرية بداية الإدرار (ΔBW غائب، DIM≤60):
+  // الاحتياج قبل خصمها هو الهدف الغذائي، والتعبئة الفعلية
+  // عجز متبقٍّ بعد العليقة. فائض فوق الصافي حتى الإجمالي
+  // ليس فائضًا بل تقليص للتعبئة، والعجز الحقيقي ما نزل
+  // دون الصافي (عجز متبقٍّ فوق أقصى تعبئة مسموحة).
+  const maxMobilisationUfl = safeTargetCows.reduce(
+    (sum, cow) => sum + getEstimatedMobilisation(cow),
+    0
+  )
+  const grossEnergyNeed = energyNeeds.total + maxMobilisationUfl
+  const residualMobilisationUflPerHead =
+    maxMobilisationUfl > 0 && safeTargetCows.length > 0
+      ? Math.max(0, grossEnergyNeed - totalUFL) /
+        safeTargetCows.length
+      : 0
+  if (
+    residualMobilisationUflPerHead >
+    INRA_STANDARDS.MOBILISATION.RESIDUAL_ALERT_UFL_PER_HEAD
+  ) {
+    warnings.push(
+      `🟡 عجز طاقة متبقٍّ كبير في بداية الإدرار: ${residualMobilisationUflPerHead.toFixed(2)} UFL/رأس/يوم تعبئة احتياطي (تنبيه فوق ${INRA_STANDARDS.MOBILISATION.RESIDUAL_ALERT_UFL_PER_HEAD}، وأقصى مسموح ${(maxMobilisationUfl / Math.max(1, safeTargetCows.length)).toFixed(2)}) — املأ سعة الاستهلاك الآمنة أكثر أو كثّف الطاقة ضمن حدود النشا/NDF`
+    )
+    recommendations.push(
+      "راقب BCS والكيتونات: عجز متبقٍّ بهذا الحجم يرفع خطر الكيتوزية وتدهن الكبد"
+    )
+  }
+
   if (
     energyNeeds.total > 0 &&
     energyBalance < -5
@@ -573,7 +600,11 @@ export function validateRation(
     )
   } else if (
     energyNeeds.total > 0 &&
-    energyBalance > 10
+    energyBalance > 10 &&
+    // فوق الصافي لكن دون الإجمالي قبل التعبئة: تقليص
+    // تعبئة لا فائض (Amal-D21: ‏+20% فوق الصافي وعجز
+    // متبقٍّ 1.8 UFL فقط)
+    totalUFL > grossEnergyNeed * 1.1
   ) {
     warnings.push(
       `⚠️ فائض في الطاقة ${energyBalance.toFixed(
@@ -631,6 +662,51 @@ export function validateRation(
     recommendations.push(
       "كثّف مصادر الطاقة (ذرة/دهن محمي ضمن الحدود) أو راقب نزول حالة الجسم في بداية الإدرار"
     )
+  }
+
+  // تنبيها كيتوزية سريعان (أول 60 يومًا): TB/TP فوق 1.40
+  // وهبوط BCS من الولادة ≥0.75 — تحذيران لا يغيّران الحكم
+  for (const cow of safeTargetCows) {
+    if (
+      !isLactatingCowAnimal(cow) ||
+      getSafeNonNegativeNumber(cow.daysInMilk) >
+        INRA_STANDARDS.MOBILISATION.EARLY_LACTATION_DAYS
+    ) {
+      continue
+    }
+    const label = cow.name || cow.earTag || "بقرة"
+    const tb = getSafeNonNegativeNumber(cow.milkFat)
+    const tp = getSafeNonNegativeNumber(cow.milkProtein)
+    if (
+      tb > 0 &&
+      tp > 0 &&
+      tb / tp > INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO
+    ) {
+      warnings.push(
+        `🟡 اشتباه كيتوزية تحت سريرية (${label}): TB/TP = ${(tb / tp).toFixed(2)} فوق عتبة ${INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO.toFixed(2)} في أول 60 يومًا`
+      )
+      recommendations.push(
+        "افحص كيتونات الدم/الحليب (BHB) وراجع كثافة طاقة عليقة بداية الإدرار"
+      )
+    }
+    const calvingBcs = getSafeNumber(
+      cow.calvingBodyConditionScore,
+      Number.NaN
+    )
+    const currentBcs = getSafeNumber(cow.bodyConditionScore, Number.NaN)
+    if (
+      Number.isFinite(calvingBcs) &&
+      Number.isFinite(currentBcs) &&
+      calvingBcs - currentBcs >=
+        INRA_STANDARDS.MOBILISATION.KETOSIS_BCS_DROP
+    ) {
+      warnings.push(
+        `🟡 هبوط حالة جسم سريع (${label}): من ${calvingBcs.toFixed(2)} عند الولادة إلى ${currentBcs.toFixed(2)} (−${(calvingBcs - currentBcs).toFixed(2)} نقطة) خلال أول 60 يومًا، فوق الوتيرة السليمة`
+      )
+      recommendations.push(
+        "قلّل تعبئة الاحتياطي برفع سحب الطاقة من العليقة وراقب BCS أسبوعيًا"
+      )
+    }
   }
 
   // ========================================
@@ -1279,7 +1355,9 @@ export function validateRation(
   const energyIsBalanced =
     energyNeeds.total > 0 &&
     energyBalance >= -5 &&
-    energyBalance <= 10
+    // الحد الأعلى الإجمالي قبل التعبئة التقديرية +10%:
+    // التغذية نحو الإجمالي مقصودة في بداية الإدرار
+    totalUFL <= grossEnergyNeed * 1.1
 
   const proteinIsBalanced =
     proteinNeeds.total > 0 &&
@@ -1319,6 +1397,47 @@ export function validateRation(
     safeTargetCows.length <= 1 ||
     !allotmentAnalysis
       .hasMixedPhysiologicalStages
+
+  // أسباب الرفض صراحة بجانب الحكم: كل قيد فرعي ساقط
+  // بقيمته وحدّه (Amal-D21 قبل الإصلاح: «غير متوازنة»
+  // وسببها الوحيد استغلال سعة 71% دون أي تصريح)
+  const balanceReasons: string[] = []
+  if (safeTargetCows.length === 0) {
+    balanceReasons.push("لا حيوان أو مجموعة مختارة")
+  }
+  if (totalDM <= 0) {
+    balanceReasons.push("العليقة فارغة")
+  }
+  if (!intakeIsBalanced && totalDM > 0) {
+    balanceReasons.push(
+      actualIntakeCapacity > 0
+        ? `استغلال سعة الاستهلاك ${((totalDM / actualIntakeCapacity) * 100).toFixed(0)}% (${totalDM.toFixed(1)} من ${actualIntakeCapacity.toFixed(1)} كغ MS، المطلوب 85–110% للحلوب)`
+        : "سعة الاستهلاك غير معروفة"
+    )
+  }
+  if (!energyIsBalanced && totalDM > 0) {
+    balanceReasons.push(
+      `طاقة ${totalUFL.toFixed(2)} UFL مقابل صافي ${energyNeeds.total.toFixed(2)} وإجمالي قبل التعبئة ${grossEnergyNeed.toFixed(2)} (توازن ${energyBalance.toFixed(1)}%، المطلوب ≥−5% ودون الإجمالي+10%)`
+    )
+  }
+  if (!proteinIsBalanced && totalDM > 0) {
+    balanceReasons.push(
+      `بروتين ${totalPDI.toFixed(0)} مقابل ${proteinNeeds.total.toFixed(0)} g PDI (توازن ${proteinBalance.toFixed(1)}%${pdinBalance !== null ? `، PDIN ${pdinBalance.toFixed(1)}%` : ""}، المطلوب −5% إلى +15%)`
+    )
+  }
+  if (!fiberIsBalanced && totalDM > 0) {
+    balanceReasons.push(
+      `ألياف: NDF ${ndfPercent.toFixed(1)}% (المطلوب ${minimumNDF}–${maximumNDF}%)، خشن ${foragePercent.toFixed(1)}% (≥${minimumForage}%)، NDF خشن ${forageNdfPercent.toFixed(1)}% (≥${rationConstraints.FORAGE_NDF_MIN_PERCENT}%)`
+    )
+  }
+  if (!mineralsAreBalanced && totalDM > 0) {
+    balanceReasons.push(
+      `معادن: Ca ${calciumBalance.toFixed(1)}%، P ${phosphorusBalance.toFixed(1)}%، Mg ${magnesiumBalance.toFixed(1)}% (${magnesiumPercent.toFixed(2)}% MS، سقف ${magnesiumCeilingPercent.toFixed(2)}%)، Ca:P ${calciumToPhosphorus.toFixed(2)} (المطلوب ${minimumCaToP}–${maximumCaToP})`
+    )
+  }
+  if (!allotmentIsAcceptable) {
+    balanceReasons.push("مجموعة غير متجانسة المراحل الفسيولوجية")
+  }
 
   const isBalanced =
     safeTargetCows.length > 0 &&
@@ -1496,6 +1615,10 @@ export function validateRation(
       ),
 
     isBalanced,
+    balanceReasons,
+    grossEnergyNeed,
+    maxMobilisationUfl,
+    residualMobilisationUflPerHead,
 
     warnings:
       Array.from(

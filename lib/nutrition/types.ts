@@ -97,6 +97,16 @@ export interface RationValidationResult {
   targetContainsOnlyCloseUpAnimals: boolean
   rationCost: number
   isBalanced: boolean
+  // أسباب رفض حكم التوازن صراحة (فارغة عند التوازن):
+  // كل قيد فرعي ساقط بقيمته وحدّه، حتى لا يظهر «غير
+  // متوازنة» دون سبب قابل للتدقيق بجانب الحكم
+  balanceReasons: string[]
+  // تعبئة تقديرية بداية الإدرار: الاحتياج قبل خصمها
+  // (gross)، أقصاها المسموح، والعجز المتبقي الفعلي بعد
+  // العليقة لكل رأس — التعبئة عجز متبقٍّ لا خصم مسبق
+  grossEnergyNeed: number
+  maxMobilisationUfl: number
+  residualMobilisationUflPerHead: number
   warnings: string[]
   recommendations: string[]
 }

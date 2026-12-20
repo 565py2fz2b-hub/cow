@@ -16,6 +16,7 @@ import {
 } from "./feed-classification"
 import { INRA_STANDARDS } from "@/data/nutrition"
 import { validateRation } from "./ration-validation"
+import { getEstimatedMobilisation } from "./cow-needs"
 
 // ==========================================
 // تحسين العليقة حسب نوع الحيوان
@@ -423,7 +424,35 @@ export function optimizeRation(
   // ========================================
 
   const constraints = INRA_STANDARDS.RATION_CONSTRAINTS
-  const referenceDryMatter = theoreticalIntakeCapacity
+
+  // مبدأ بداية الإدرار: عند تعبئة تقديرية (ΔBW غائب،
+  // DIM≤60) لا يجوّع المحسّن بقرة لديها سعة أكل — الهدف
+  // الغذائي هو الاحتياج قبل خصم التعبئة (صيانة+إنتاج+E)،
+  // فيُملأ حتى حد السعة الآمنة (UEL/NDF خشن/نشا/RDS عبر
+  // قيود البناء والاستبدال)، والتعبئة الفعلية هي العجز
+  // المتبقي فقط لا الخصم المسبق كله. خصم 8.65 مسبقًا عند
+  // Amal-D21 أوقف العليقة عند 16.0كغ MS بسعة غير مستغلة
+  // 6.6كغ وشوّه PDI/UFL إلى 137. ΔBW الصريح وخارج بداية
+  // الإدرار: الهدف هو الاحتياج الصافي كما كان.
+  const estimatedMobilisation = safeTargetCows.reduce(
+    (sum, cow) => sum + getEstimatedMobilisation(cow),
+    0
+  )
+  const energyTarget =
+    energyNeeds.total + estimatedMobilisation
+
+  // مرجع المادة الجافة: NRC عادة، وعند تعبئة تقديرية
+  // الأكبر بينه وبين سعة الإشغال CI÷0.88 UEL/kg MS حتى
+  // يُملأ حد السعة الآمنة فعلًا لا حد تأخر معادلة NRC
+  const referenceDryMatter =
+    estimatedMobilisation > 0 &&
+    theoreticalIntakeCapacityUEL > 0
+      ? Math.max(
+          theoreticalIntakeCapacity,
+          theoreticalIntakeCapacityUEL /
+            constraints.EARLY_LACTATION_DIET_FILL_UEL
+        )
+      : theoreticalIntakeCapacity
   const averageMilk =
     safeTargetCows.reduce(
       (sum, cow) =>
@@ -673,11 +702,11 @@ export function optimizeRation(
     while (guard < 600) {
       guard += 1
       const totals = calculateTotals()
-      const energyDeficit = energyNeeds.total - totals.energy
+      const energyDeficit = energyTarget - totals.energy
       const proteinDeficit = proteinNeeds.total - totals.protein
       const energyDone =
-        energyNeeds.total <= 0 ||
-        energyDeficit <= energyNeeds.total * 0.005
+        energyTarget <= 0 ||
+        energyDeficit <= energyTarget * 0.005
       const proteinDone =
         proteinNeeds.total <= 0 ||
         proteinDeficit <= proteinNeeds.total * 0.005
@@ -685,8 +714,8 @@ export function optimizeRation(
       if (totals.dryMatter >= referenceDryMatter) break
 
       const energyWeight =
-        energyNeeds.total > 0
-          ? Math.max(0, energyDeficit) / energyNeeds.total
+        energyTarget > 0
+          ? Math.max(0, energyDeficit) / energyTarget
           : 0
       const proteinWeight =
         proteinNeeds.total > 0
@@ -1208,10 +1237,23 @@ export function optimizeRation(
   // ========================================
 
   if (allLactatingCows) {
+    // عجز الطاقة في مرحلتي الاستبدال/التكثيف يُقاس مقابل
+    // الاحتياج قبل التعبئة التقديرية (الهدف الإجمالي)، لا
+    // الصافي بعد خصمها — وإلا توقفتا مبكرًا عند تجاوز
+    // الصافي وبقي عجز متبقٍّ كبير رغم هامش سعة. بلا تعبئة
+    // تقديرية يتطابق مع energyBalance تمامًا.
+    const grossEnergyBalance = (
+      result: ReturnType<typeof validateRation>
+    ) => {
+      const gross = result.energyNeeds.total + estimatedMobilisation
+      return gross > 0
+        ? ((result.totalUFL - gross) / gross) * 100
+        : result.energyBalance
+    }
     const deficitScore = (
       result: ReturnType<typeof validateRation>
     ) =>
-      Math.max(0, -result.energyBalance) +
+      Math.max(0, -grossEnergyBalance(result)) +
       Math.max(0, -result.proteinBalance)
 
     for (let guard = 0; guard < 120; guard += 1) {
@@ -1320,7 +1362,7 @@ export function optimizeRation(
         const score =
           deficitScore(trialValidation) +
           0.3 * Math.max(0, trialValidation.proteinBalance - 2) +
-          0.3 * Math.max(0, trialValidation.energyBalance - 2) +
+          0.3 * Math.max(0, grossEnergyBalance(trialValidation) - 2) +
           0.05 * trialValidation.rationCost
         if (
           deficitScore(trialValidation) < currentScore - 0.01 &&
@@ -1418,7 +1460,7 @@ export function optimizeRation(
         )
         const currentScore = deficitScore(validation)
         if (
-          validation.energyBalance >= energyThresholdPercent ||
+          grossEnergyBalance(validation) >= energyThresholdPercent ||
           validation.foragePercent > 47 ||
           validation.forageNdfPercent <= 19.5
         ) {
@@ -1582,7 +1624,7 @@ export function optimizeRation(
               0.3 *
                 Math.max(0, trialValidation.proteinBalance - 2) +
               0.3 *
-                Math.max(0, trialValidation.energyBalance - 2) +
+                Math.max(0, grossEnergyBalance(trialValidation) - 2) +
               0.5 *
                 Math.max(
                   0,
@@ -1592,8 +1634,8 @@ export function optimizeRation(
             if (
               deficitScore(trialValidation) <
                 currentScore - 0.01 &&
-              trialValidation.energyBalance >
-                validation.energyBalance + 0.01 &&
+              grossEnergyBalance(trialValidation) >
+                grossEnergyBalance(validation) + 0.01 &&
               (!best || score < best.score)
             ) {
               best = { components: trial, score }
