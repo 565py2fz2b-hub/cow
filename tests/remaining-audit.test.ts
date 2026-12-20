@@ -288,17 +288,17 @@ test("allotment: تجاوز أعلى فرد +12% وMS جافات <1.5% وزن ي
   assert.ok(
     smallDry.recommendations.some((r) => r.includes("قش/دريس"))
   )
-  // عليقة جافة المحسّن الحالية ~8.5كغ على 660 = 1.29%
-  // فالتنبيه الميداني يظهر عليها أيضًا كما طلب التدقيق
+  // بعد إصلاح قطيع C: المحسّن يخفف الجافة بقش فقير
+  // حتى MS ≥1.5% من الوزن، فلا يظهر تنبيه الحجم عليها
   const optimizedDry = validateRation(
     [dry],
     optimizeRation([dry], library),
     library
   )
-  assert.ok(optimizedDry.totalDM / dry.weight < 0.015)
+  assert.ok(optimizedDry.totalDM / dry.weight >= 0.015)
   assert.ok(
-    optimizedDry.warnings.some((w) =>
-      w.includes("مادة جافة الجافات")
+    !optimizedDry.warnings.some((w) =>
+      w.includes("مادة جافة الجافات منخفضة")
     )
   )
 })

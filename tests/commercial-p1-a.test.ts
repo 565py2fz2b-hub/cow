@@ -193,7 +193,7 @@ test("importer: ربط تلقائي عربي/فرنسي وتجاوز يدوي", 
 const CSV = [
   "رقم الحلقة;الاسم;تاريخ الميلاد;آخر ولادة;الحليب;الوزن;حالة الحمل",
   "DZ001;Bella;15/03/2022;01/11/2026;32,5;650;حامل",
-  "DZ002;Nora;2021-06-01;20.10.2026;28,0;;", // وزن فارغ = تحذير فقط
+  "DZ002;Nora;2021-06-01;20.10.2026;28,0;;", // وزن فارغ في عمود حيوي = رفض صريح لا افتراضي صامت
   "DZ001;Dup;01/01/2022;01/11/2026;30;600;فارغة", // حلقة مكررة
   "DZ003;Bad;31/02/2022;01/11/2026;30;600;فارغة", // تاريخ مستحيل
   ";NoTag;01/01/2022;01/11/2026;30;600;فارغة", // فراغ مطلوب
@@ -209,16 +209,18 @@ test("importer: تدقيق شامل واستيراد السليم فقط وتق�
     referenceDate: "2026-12-20",
   })
   assert.equal(result.delimiter, ";")
-  assert.deepEqual(result.cows.map((c) => c.earTag), ["DZ001", "DZ002"])
+  assert.deepEqual(result.cows.map((c) => c.earTag), ["DZ001"])
   close(result.cows[0].dailyMilkProduction, 32.5)
   assert.equal(result.cows[0].pregnancyStatus, "pregnant")
   assert.equal(result.cows[0].lastCalvingDate, "2026-11-01")
-  assert.equal(result.stats.rejected, 6)
+  assert.equal(result.stats.rejected, 7)
   const codes = result.errors.map((e) => e.code)
   for (const code of ["duplicate-ear-tag", "invalid-date", "missing-required", "future-date", "out-of-range", "existing-ear-tag"]) {
     assert.ok(codes.includes(code as never), `code ${code}`)
   }
-  assert.ok(result.warnings.some((w) => w.code === "blank-cell" && w.field === "weight"))
+  assert.ok(result.errors.some((e) => e.code === "missing-required" && e.field === "weight"))
+  // غياب أعمدة حيوية كليًا (TB/TP/BCS/حلبة/DIM) تحذير معلن لا صامت
+  assert.ok(result.warnings.some((w) => w.code === "missing-vital-column" && w.field === "milkFat"))
   assert.ok(result.errorReportCsv.startsWith("row,field,code,message,raw"))
   assert.ok(result.errorReportCsv.includes("duplicate-ear-tag"))
 })

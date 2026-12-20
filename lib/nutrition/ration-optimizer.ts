@@ -550,9 +550,30 @@ export function optimizeRation(
   })()
 
   // قاعدة السقوف 96% من المرجع لأن العليقة النهائية تستقر
-  // عادة دون المرجع بقليل، فتبقى النسب النهائية داخل السقف
+  // عادة دون المرجع بقليل، فتبقى النسب النهائية داخل السقف.
+  // تشخيص تسرّب دبس الجافات (C15–C17: ‏5.5–6.2%): مرجع
+  // MS للجافة هو سعة NRC النظرية (~13كغ) بينما عليقتها
+  // الفعلية مقيدة بالطاقة (~8.6–9.9كغ)، فكان سقف 5% من
+  // المرجع يسمح بـ0.64كغ دبس = >6% من MS الفعلية. للجافة
+  // يُحسب السقف على MS متوقعة واقعية: الأكبر بين أرضية
+  // 1.5% من الوزن واحتياج الطاقة ÷ كثافة نموذجية 0.85،
+  // وبحد أقصى المرجع النظري. ويبقى فرض ما بعد الحل أدناه
+  // ضمانًا صلبًا على kg MS الفعلية لكل المراحل.
+  const capReferenceDryMatter = allDryCows
+    ? Math.min(
+        referenceDryMatter,
+        Math.max(
+          constraints.DRY_DM_MIN_FRACTION_OF_WEIGHT *
+            safeTargetCows.reduce(
+              (sum, cow) => sum + getSafeNonNegativeNumber(cow.weight),
+              0
+            ),
+          energyTarget / 0.85
+        )
+      )
+    : referenceDryMatter
   const nutrientCapKg = (percent: number) =>
-    (referenceDryMatter * 0.96 * percent) / 100
+    (capReferenceDryMatter * 0.96 * percent) / 100
 
   // كمية مكمل معدني مبررة: تُحسب فقط لعنصر تركيزه فوق
   // حدّه الأدنى الخاص (Mg/P ‏≥50غ/كغ، Ca/Na ‏≥100غ/كغ)
@@ -1974,6 +1995,225 @@ export function optimizeRation(
       if (!chosen) break
       if (addComponent(chosen.feed, chosen.quantity) <= 0) break
     }
+  }
+
+
+  // ========================================
+  // فرض ما بعد الحل (post-solve repair):
+  // 1) سقف الدبس ≤5% من kg MS الفعلية قيد صلب لكل
+  //    المراحل، لا من مرجع MS النظري وحده.
+  // 2) تخفيف الجافات تلقائيًا بقش/دريس فقير/سيلاج ذرة
+  //    منخفض PDI (من المكتبة كما هي، بلا قيم مخترعة)
+  //    لرفع MS إلى ≥1.5% من الوزن وخفض فائض البروتين،
+  //    مع إبقاء الطاقة/المعادن/NDF ضمن حدود التحقق.
+  // كل خطوة تجريبية تُقبل فقط إن حسّنت درجة مركبة في
+  // التحقق الكامل، فلا تُفرض مقايضة تفسد توازنًا قائمًا.
+  // ========================================
+
+  {
+    const headCount = safeTargetCows.length
+    const dryDmTargetKg =
+      constraints.DRY_DM_MIN_FRACTION_OF_WEIGHT *
+      safeTargetCows.reduce(
+        (sum, cow) => sum + getSafeNonNegativeNumber(cow.weight),
+        0
+      )
+    const repairScore = (
+      result: ReturnType<typeof validateRation>
+    ): number => {
+      let score = 0
+      // الدبس: عقوبة ثقيلة فوق السقف الصلب
+      score +=
+        6 *
+        Math.max(
+          0,
+          result.molassesPercent - constraints.MOLASSES_MAX_PERCENT
+        )
+      // الطاقة/البروتين مقابل حدود حكم التحقق نفسها
+      score += 2.5 * Math.max(0, -5 - result.energyBalance)
+      score += 1.5 * Math.max(0, result.energyBalance - 10)
+      score += 3 * Math.max(0, result.energyBalance - 5)
+      score += 0.15 * Math.abs(result.energyBalance)
+      score += 2.5 * Math.max(0, -5 - result.proteinBalance)
+      score += 4 * Math.max(0, result.proteinBalance - 15)
+      score += 0.02 * Math.abs(result.proteinBalance - 5)
+      // المعادن ضمن −10..+30 وسقف Mg التركيزي
+      for (const balance of [
+        result.calciumBalance,
+        result.phosphorusBalance,
+        result.magnesiumBalance,
+      ]) {
+        score += 0.8 * Math.max(0, -10 - balance)
+        score += 0.5 * Math.max(0, balance - 30)
+      }
+      score +=
+        40 *
+        Math.max(
+          0,
+          result.magnesiumPercent -
+            constraints.MAGNESIUM_MAX_FRACTION_OF_DM * 100
+        )
+      // الألياف/الخشن/السعة
+      score += 0.8 * Math.max(0, result.totalNDF - 55)
+      score += 0.8 * Math.max(0, 45 - result.foragePercent)
+      if (result.intakeCapacity > 0) {
+        score +=
+          4 *
+          Math.max(
+            0,
+            result.totalDM / headCount -
+              (result.intakeCapacity / headCount) * 1.1
+          )
+      }
+      if (allDryCows) {
+        // أرضية المادة المادية للجافات
+        score +=
+          25 * Math.max(0, (dryDmTargetKg - result.totalDM) / headCount)
+      }
+      score += 0.02 * (result.rationCost / headCount)
+      if (result.isBalanced) score -= 1.5
+      return score
+    }
+
+    let repairStarted = false
+    const needsRepair = (
+      result: ReturnType<typeof validateRation>
+    ): boolean => {
+      const hardViolation =
+        result.molassesPercent >
+          constraints.MOLASSES_MAX_PERCENT + 1e-9 ||
+        (allDryCows &&
+          (result.totalDM < dryDmTargetKg - 1e-9 ||
+            result.proteinBalance > 15))
+      if (hardViolation) repairStarted = true
+      // بعد بدء إصلاح جافة لا نتوقف عند أول رضا للقيود
+      // الصلبة إن بقيت الطاقة خارج ±5%: خطوة تخفيف أخيرة
+      // تعيدها دون كسر DM/البروتين (far-off allotment)
+      return (
+        hardViolation ||
+        (repairStarted &&
+          allDryCows &&
+          (result.energyBalance > 5 || result.energyBalance < -5))
+      )
+    }
+
+    // مخففات من المكتبة: خشن فقير PDI (قش/دريس عشب/سيلاج
+    // ذرة) أو مركّز منخفض PDI (لب بنجر) — لا دبس أبدًا،
+    // ولا نسخة ثانية لعلف موجود بمفتاح أساسي آخر
+    const diluentFeeds = selectableFeeds.filter((feed) => {
+      if (isMolassesFeed(feed)) return false
+      const pdi = getSafeNonNegativeNumber(feed.digestibleProtein)
+      return feed.type === "forage" ? pdi <= 70 : pdi <= 60
+    })
+
+    for (let guard = 0; guard < 240; guard += 1) {
+      validation = validateRation(
+        safeTargetCows,
+        optimized,
+        availableFeeds
+      )
+      if (!needsRepair(validation)) break
+      const currentScore = repairScore(validation)
+      const stepKg = (allDryCows ? 0.05 : 0.1) * headCount
+      let best:
+        | { components: RationComponent[]; score: number }
+        | undefined
+
+      const consider = (trial: RationComponent[]) => {
+        const cleaned = trial.filter(
+          (component) => component.quantity > 1e-9
+        )
+        if (cleaned.length === 0) return
+        const trialValidation = validateRation(
+          safeTargetCows,
+          cleaned,
+          availableFeeds
+        )
+        const score = repairScore(trialValidation)
+        if (score < currentScore - 0.005 && (!best || score < best.score)) {
+          best = { components: cleaned, score }
+        }
+      }
+
+      const outComponents = optimized.filter((component) => {
+        const feed = getIngredient(component.ingredientId)
+        return (
+          feed !== undefined &&
+          (feed.type === "forage" || feed.type === "concentrate") &&
+          component.quantity >= stepKg * 0.99
+        )
+      })
+
+      for (const diluent of diluentFeeds) {
+        if (getRemainingAvailability(diluent) < stepKg) continue
+        const duplicateVersion = optimized.some((component) => {
+          const existing = getIngredient(component.ingredientId)
+          return (
+            existing !== undefined &&
+            existing.id !== diluent.id &&
+            baseFeedKey(existing) === baseFeedKey(diluent)
+          )
+        })
+        if (duplicateVersion) continue
+
+        // إضافة مخفف فقط (رفع MS الجافات)
+        if (allDryCows) {
+          const trial = optimized.map((component) => ({ ...component }))
+          const existing = trial.find(
+            (component) => component.ingredientId === diluent.id
+          )
+          if (existing) existing.quantity += stepKg
+          else trial.push({ ingredientId: diluent.id, quantity: stepKg })
+          consider(trial)
+        }
+
+        // استبدال خطوة من مكوّن قائم بالمخفف
+        for (const outComponent of outComponents) {
+          if (outComponent.ingredientId === diluent.id) continue
+          const trial = optimized.map((component) => ({ ...component }))
+          const trialOut = trial.find(
+            (component) =>
+              component.ingredientId === outComponent.ingredientId
+          )
+          if (!trialOut) continue
+          trialOut.quantity = Math.max(0, trialOut.quantity - stepKg)
+          const existing = trial.find(
+            (component) => component.ingredientId === diluent.id
+          )
+          if (existing) existing.quantity += stepKg
+          else trial.push({ ingredientId: diluent.id, quantity: stepKg })
+          consider(trial)
+        }
+      }
+
+      // إزالة خطوة دبس/مكوّن فائض دون بديل إن حسّنت الدرجة
+      for (const outComponent of outComponents) {
+        const outFeed = getIngredient(outComponent.ingredientId)
+        if (!outFeed) continue
+        if (
+          !isMolassesFeed(outFeed) &&
+          !(allDryCows && validation.proteinBalance > 15)
+        ) {
+          continue
+        }
+        const trial = optimized.map((component) => ({ ...component }))
+        const trialOut = trial.find(
+          (component) =>
+            component.ingredientId === outComponent.ingredientId
+        )
+        if (!trialOut) continue
+        trialOut.quantity = Math.max(0, trialOut.quantity - stepKg)
+        consider(trial)
+      }
+
+      if (!best) break
+      optimized.splice(0, optimized.length, ...best.components)
+    }
+    validation = validateRation(
+      safeTargetCows,
+      optimized,
+      availableFeeds
+    )
   }
 
   // ========================================
