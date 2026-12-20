@@ -75,6 +75,11 @@ export function validateRation(
   let saltKg = 0
   let premixKg = 0
   let hasPremix = false
+  // بوابة بيانات ناقصة: اسم العلف + العنصر الناقص،
+  // تُجمع مرة لكل علف حتى لا تغرق التحذيرات بالتكرار
+  const dcadMissingByFeed = new Map<string, string[]>()
+  const starchMissingFeeds = new Map<string, string>()
+  const rumenStarchMissingFeeds = new Map<string, string>()
   let totalCalciumAbsorbable = 0
   let totalPhosphorusAbsorbable = 0
   let absorbableComplete = true
@@ -103,6 +108,31 @@ export function validateRation(
 
       if (quantity <= 0) {
         return
+      }
+
+      const feedLabel = ingredient.nameAr || ingredient.name || ingredient.id
+      const dcadMissing = (
+        [
+          ["sodium", "Na الصوديوم"],
+          ["potassium", "K البوتاسيوم"],
+          ["chloride", "Cl الكلور"],
+          ["sulfur", "S الكبريت"],
+        ] as const
+      )
+        .filter(
+          ([key]) =>
+            ingredient[key] === undefined ||
+            !Number.isFinite(ingredient[key])
+        )
+        .map(([, label]) => label)
+      if (dcadMissing.length > 0) {
+        dcadMissingByFeed.set(feedLabel, dcadMissing)
+      }
+      if (
+        (ingredient.type === "forage" || ingredient.type === "concentrate") &&
+        (ingredient.starch === undefined || !Number.isFinite(ingredient.starch))
+      ) {
+        starchMissingFeeds.set(feedLabel, "starch النشا")
       }
 
       const ufl =
@@ -243,6 +273,12 @@ export function validateRation(
           getRumenStarchDegradability(ingredient)
         if (starchPart > 0 && degradability === null) {
           rumenStarchComplete = false
+          // التحذير الصريح لمصادر النشا المؤثرة (≥10% MS)؛
+          // صويا/لب بنجر منخفضا النشا لا يغرقان القائمة
+          if ((ingredient.starch ?? 0) >= 10) rumenStarchMissingFeeds.set(
+            ingredient.nameAr || ingredient.name || ingredient.id,
+            "معامل تحلل النشا كرشيًا"
+          )
         } else {
           rumenDegradableStarchKg +=
             starchPart * (degradability ?? 0)
@@ -731,17 +767,25 @@ export function validateRation(
     const label = cow.name || cow.earTag || "بقرة"
     const tb = getSafeNonNegativeNumber(cow.milkFat)
     const tp = getSafeNonNegativeNumber(cow.milkProtein)
-    if (
-      tb > 0 &&
-      tp > 0 &&
-      tb / tp > INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO
-    ) {
-      warnings.push(
-        `🟡 اشتباه كيتوزية تحت سريرية (${label}): TB/TP = ${(tb / tp).toFixed(2)} فوق عتبة ${INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO.toFixed(2)} في أول 60 يومًا`
-      )
-      recommendations.push(
-        "افحص كيتونات الدم/الحليب (BHB) وراجع كثافة طاقة عليقة بداية الإدرار"
-      )
+    if (tb > 0 && tp > 0) {
+      const ratio = tb / tp
+      if (ratio >= INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO) {
+        warnings.push(
+          `🟡 اشتباه كيتوزية تحت سريرية (${label}): TB/TP = ${ratio.toFixed(2)} عند/فوق عتبة ${INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO.toFixed(2)} في أول 60 يومًا`
+        )
+        recommendations.push(
+          "افحص كيتونات الدم/الحليب (BHB) وراجع كثافة طاقة عليقة بداية الإدرار"
+        )
+      } else if (
+        ratio >= INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_EARLY_MIN
+      ) {
+        warnings.push(
+          `🟡 تنبيه كيتوز مبكر خفيف (${label}): TB/TP = ${ratio.toFixed(2)} في مجال المراقبة ${INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_EARLY_MIN.toFixed(2)}–${INRA_STANDARDS.MOBILISATION.KETOSIS_TB_TP_RATIO.toFixed(2)} في أول 60 يومًا — دون عتبة الاشتباه القوية لكنه يستحق المتابعة`
+        )
+        recommendations.push(
+          "راقب BHB وBCS والابتلاع أسبوعيًا، وكثّف طاقة بداية الإدرار ضمن حدود الألياف إن استمر الارتفاع"
+        )
+      }
     }
     const calvingBcs = getSafeNumber(
       cow.calvingBodyConditionScore,
@@ -1230,6 +1274,53 @@ export function validateRation(
     }
   }
 
+  // بوابة البيانات الناقصة: DCAD والنشا لا يُحسبان
+  // بافتراض صفر؛ التحذير يسمي العلف والعنصر الناقص.
+  // DCAD حرج خصوصًا في Close-up (حمى الحليب)، والنشا
+  // السريع حرج خصوصًا عند اشتباه SARA (TB/TP<1).
+  if (totalDM > 0 && dcadMissingByFeed.size > 0) {
+    const closeUp = safeTargetCows.some(isCloseUpAnimal)
+    const details = [...dcadMissingByFeed.entries()]
+      .map(([feed, missing]) => `${feed}: ينقص ${missing.join("، ")}`)
+      .join("؛ ")
+    warnings.push(
+      `${closeUp ? "🔴" : "⚠️"} فحص DCAD ناقص${closeUp ? " — حرج في Close-up" : ""}: تعذّر حساب DCAD لعدم اكتمال Na/K/Cl/S (${details}) — لا يُفترض صفر لأي عنصر`
+    )
+    recommendations.push(
+      "أدخل قيم Cl/S (وNa/K إن نقصا) من جداول INRA أو تحليل مخبر للأعلاف المذكورة لإكمال فحص DCAD"
+    )
+  }
+  if (
+    totalDM > 0 &&
+    (starchMissingFeeds.size > 0 || rumenStarchMissingFeeds.size > 0)
+  ) {
+    const saraRisk = safeTargetCows.some((cow) => {
+      const tb = getSafeNonNegativeNumber(cow.milkFat)
+      const tp = getSafeNonNegativeNumber(cow.milkProtein)
+      return (
+        isLactatingCowAnimal(cow) &&
+        getSafeNonNegativeNumber(cow.dailyMilkProduction) > 0 &&
+        tb > 0 &&
+        tp > 0 &&
+        tb / tp < INRA_STANDARDS.CLINICAL_ALERTS.SARA_TB_TP_YELLOW
+      )
+    })
+    const details = [
+      ...[...starchMissingFeeds.entries()].map(
+        ([feed, missing]) => `${feed}: ينقص ${missing}`
+      ),
+      ...[...rumenStarchMissingFeeds.entries()].map(
+        ([feed, missing]) => `${feed}: ينقص ${missing}`
+      ),
+    ].join("؛ ")
+    warnings.push(
+      `${saraRisk ? "🔴" : "⚠️"} فحص النشا/النشا السريع ناقص${saraRisk ? " — حرج مع اشتباه SARA" : ""}: تعذّر حساب النشا الكلي/المتحلل كرشيًا (${details}) — لا يُفترض صفر`
+    )
+    recommendations.push(
+      "أدخل starch ومعامل تحلله كرشيًا من جداول INRA/Feedipedia أو تحليل مخبر للأعلاف المذكورة لإكمال فحص SARA"
+    )
+  }
+
 // ========================================
   // الكالسيوم والفوسفور
   // ========================================
@@ -1579,6 +1670,38 @@ export function validateRation(
     !allotmentAnalysis
       .hasMixedPhysiologicalStages
 
+  // أواخر الإدرار (C14: DIM320 وحليب 10): استغلال سعة
+  // دون 85% وحده لا يُسقط الحكم إن توازنت الطاقة
+  // والبروتين والألياف والمعادن — ملء السعة قسرًا عندها
+  // يعني فائض طاقة/سمنة قبل التجفيف. يبقى ملاحظة في
+  // التحذيرات وتنبيه التجفيف المتأخر كما هو. مجموعة
+  // مختلطة فيها مبكرة/عالية لا تستفيد من الإعفاء.
+  const lateLactationOnly =
+    safeTargetCows.length > 0 &&
+    safeTargetCows.every(
+      (cow) =>
+        isLactatingCowAnimal(cow) &&
+        (getSafeNonNegativeNumber(cow.daysInMilk) >= 250 ||
+          getSafeNonNegativeNumber(cow.dailyMilkProduction) <= 15)
+    )
+  const capacityUnderuseExempt =
+    lateLactationOnly &&
+    actualIntakeCapacity > 0 &&
+    totalDM < actualIntakeCapacity * 0.85 &&
+    totalDM <= actualIntakeCapacity * 1.1 &&
+    energyIsBalanced &&
+    proteinIsBalanced &&
+    fiberIsBalanced &&
+    mineralsAreBalanced &&
+    allotmentIsAcceptable
+  const effectiveIntakeBalanced =
+    intakeIsBalanced || capacityUnderuseExempt
+  if (capacityUnderuseExempt) {
+    warnings.push(
+      `🟡 ملاحظة سعة أواخر إدرار: استغلال ${((totalDM / actualIntakeCapacity) * 100).toFixed(0)}% من السعة دون حد 85%، لكن الطاقة والبروتين والألياف والمعادن متوازنة — لا يُسقط الحكم وحده، ولا تملأ السعة قسرًا قبل التجفيف`
+    )
+  }
+
   // أسباب الرفض صراحة بجانب الحكم: كل قيد فرعي ساقط
   // بقيمته وحدّه (Amal-D21 قبل الإصلاح: «غير متوازنة»
   // وسببها الوحيد استغلال سعة 71% دون أي تصريح)
@@ -1589,7 +1712,7 @@ export function validateRation(
   if (totalDM <= 0) {
     balanceReasons.push("العليقة فارغة")
   }
-  if (!intakeIsBalanced && totalDM > 0) {
+  if (!effectiveIntakeBalanced && totalDM > 0) {
     balanceReasons.push(
       actualIntakeCapacity > 0
         ? `استغلال سعة الاستهلاك ${((totalDM / actualIntakeCapacity) * 100).toFixed(0)}% (${totalDM.toFixed(1)} من ${actualIntakeCapacity.toFixed(1)} كغ MS، المطلوب 85–110% للحلوب)`
@@ -1623,7 +1746,7 @@ export function validateRation(
   const isBalanced =
     safeTargetCows.length > 0 &&
     totalDM > 0 &&
-    intakeIsBalanced &&
+    effectiveIntakeBalanced &&
     energyIsBalanced &&
     proteinIsBalanced &&
     fiberIsBalanced &&

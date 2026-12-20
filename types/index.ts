@@ -30,6 +30,7 @@ export interface Cow {
   daysPregnant?: number
   calvingDate?: string
   lastCalvingDate?: string
+  inseminationDate?: string // تاريخ التلقيح المسجل؛ لا يعني وحده حملًا مؤكدًا
   geneticIndex?: number
   notes?: string
   animalCategory?: AnimalCategory

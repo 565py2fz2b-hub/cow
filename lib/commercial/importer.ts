@@ -1,4 +1,4 @@
-import type { Cow } from "@/types"
+import type { Cow, HousingSystem } from "@/types"
 
 // ==========================================
 // P1-9: مستورد CSV/Excel مع ربط أعمدة (column mapping)
@@ -30,6 +30,12 @@ export type ImportFieldKey =
   | "daysInMilk"
   | "daysPregnant"
   | "bodyConditionScore"
+  | "calvingBodyConditionScore"
+  | "housingSystem"
+  | "inseminationDate"
+  | "dailyWeightChangeKg"
+  | "minTemperatureC"
+  | "potential305MilkKg"
   | "pregnancyStatus"
   | "groupId"
   | "notes"
@@ -38,7 +44,11 @@ export interface ImportFieldSpec {
   key: ImportFieldKey
   labelAr: string
   required: boolean
-  kind: "text" | "number" | "date" | "status"
+  kind: "text" | "number" | "date" | "status" | "housing"
+  /** حقل يقود العليقة: غياب عموده تحذير صريح، وفراغ خليته خطأ (عدا TB/TP للجافة) */
+  vital?: boolean
+  /** القيمة الافتراضية المعلنة عند غياب العمود كليًا (توافق الاستيرادات القديمة) */
+  absentColumnDefault?: string
   aliases: string[]
 }
 
@@ -52,25 +62,37 @@ export const COW_IMPORT_FIELDS: ImportFieldSpec[] = [
   { key: "birthDate", labelAr: "تاريخ الولادة (الميلاد)", required: false, kind: "date",
     aliases: ["birth date", "birthdate", "date naissance", "naissance", "تاريخ الولادة", "تاريخ الميلاد", "الميلاد"] },
   { key: "lastCalvingDate", labelAr: "تاريخ آخر ولادة", required: false, kind: "date",
-    aliases: ["last calving", "calving date", "date velage", "velage", "dernier velage", "تاريخ آخر ولادة", "آخر ولادة", "الولادة الأخيرة"] },
+    aliases: ["last calving date", "last calving", "calving date", "date velage", "velage", "dernier velage", "تاريخ آخر ولادة", "آخر ولادة", "الولادة الأخيرة"] },
   { key: "calvingDate", labelAr: "تاريخ الولادة المتوقع", required: false, kind: "date",
     aliases: ["expected calving", "due date", "velage prevu", "date prevue", "تاريخ الولادة المتوقع", "الولادة المتوقعة"] },
-  { key: "weight", labelAr: "الوزن (كغ)", required: false, kind: "number",
-    aliases: ["weight", "poids", "الوزن", "وزن"] },
-  { key: "dailyMilkProduction", labelAr: "الحليب اليومي (لتر)", required: false, kind: "number",
-    aliases: ["milk", "daily milk", "production", "lait", "production lait", "الحليب", "إنتاج الحليب", "الحليب اليومي"] },
-  { key: "milkFat", labelAr: "الدهن TB %", required: false, kind: "number",
-    aliases: ["fat", "tb", "taux butyreux", "الدهن", "نسبة الدهن"] },
-  { key: "milkProtein", labelAr: "البروتين TP %", required: false, kind: "number",
-    aliases: ["protein", "tp", "taux proteique", "البروتين", "نسبة البروتين"] },
-  { key: "lactationNumber", labelAr: "رقم الحلبة", required: false, kind: "number",
-    aliases: ["lactation", "lactation number", "numero lactation", "rang lactation", "الحلبة", "رقم الحلبة"] },
-  { key: "daysInMilk", labelAr: "أيام الحلب DIM", required: false, kind: "number",
+  { key: "dailyWeightChangeKg", labelAr: "تغير الوزن ΔBW (كغ/يوم)", required: false, kind: "number",
+    aliases: ["delta bw kg", "delta bw", "daily weight change kg", "daily weight change", "variation poids", "تغير الوزن اليومي", "تغير الوزن"] },
+  { key: "weight", labelAr: "الوزن (كغ)", required: false, kind: "number", vital: true, absentColumnDefault: "650 كغ",
+    aliases: ["bw kg", "body weight kg", "live weight kg", "weight", "poids vif", "poids", "الوزن الحي", "الوزن", "وزن"] },
+  { key: "dailyMilkProduction", labelAr: "الحليب اليومي (لتر)", required: false, kind: "number", vital: true, absentColumnDefault: "0 كغ/يوم",
+    aliases: ["milk kg", "milk", "daily milk", "production", "lait", "production lait", "الحليب", "إنتاج الحليب", "الحليب اليومي"] },
+  { key: "milkFat", labelAr: "الدهن TB %", required: false, kind: "number", vital: true, absentColumnDefault: "4.0%",
+    aliases: ["tb pct", "tb percent", "fat pct", "fat", "tb", "taux butyreux", "matiere grasse", "الدهن", "نسبة الدهن"] },
+  { key: "milkProtein", labelAr: "البروتين TP %", required: false, kind: "number", vital: true, absentColumnDefault: "3.2%",
+    aliases: ["tp pct", "tp percent", "protein pct", "protein", "tp", "taux proteique", "matiere proteique", "البروتين", "نسبة البروتين"] },
+  { key: "lactationNumber", labelAr: "رقم الحلبة", required: false, kind: "number", vital: true, absentColumnDefault: "1",
+    aliases: ["lactation number", "lactation", "numero lactation", "rang lactation", "الحلبة", "رقم الحلبة"] },
+  { key: "daysInMilk", labelAr: "أيام الحلب DIM", required: false, kind: "number", vital: true, absentColumnDefault: "0 يوم",
     aliases: ["dim", "days in milk", "jours lactation", "أيام الحلب", "ايام الحلب"] },
   { key: "daysPregnant", labelAr: "أيام الحمل", required: false, kind: "number",
-    aliases: ["days pregnant", "jours gestation", "gestation", "أيام الحمل", "ايام الحمل"] },
-  { key: "bodyConditionScore", labelAr: "BCS", required: false, kind: "number",
+    aliases: ["gestation days", "days pregnant", "jours gestation", "gestation", "أيام الحمل", "ايام الحمل"] },
+  { key: "calvingBodyConditionScore", labelAr: "BCS عند الولادة", required: false, kind: "number",
+    aliases: ["calving bcs", "bcs velage", "nec velage", "حالة الجسم عند الولادة"] },
+  { key: "bodyConditionScore", labelAr: "BCS", required: false, kind: "number", vital: true, absentColumnDefault: "3.0",
     aliases: ["bcs", "body condition", "note etat", "nec", "حالة الجسم"] },
+  { key: "housingSystem", labelAr: "نظام الإيواء A1/A2/A3", required: false, kind: "housing",
+    aliases: ["housing", "housing system", "systeme logement", "logement", "نظام الإيواء", "الإيواء"] },
+  { key: "inseminationDate", labelAr: "تاريخ التلقيح", required: false, kind: "date",
+    aliases: ["insemination date", "date insemination", "date ia", "ia date", "تاريخ التلقيح", "التلقيح"] },
+  { key: "minTemperatureC", labelAr: "الحرارة الصغرى (°C)", required: false, kind: "number",
+    aliases: ["temp min c", "min temperature c", "temperature min", "tmin", "الحرارة الصغرى"] },
+  { key: "potential305MilkKg", labelAr: "الإنتاج الكامن 305 أيام (كغ)", required: false, kind: "number",
+    aliases: ["potential 305 kg", "potential 305", "potentiel 305", "production potentielle", "الإنتاج الكامن"] },
   { key: "pregnancyStatus", labelAr: "حالة الحمل", required: false, kind: "status",
     aliases: ["pregnancy", "status", "statut", "gestante", "حالة الحمل", "الحالة"] },
   { key: "groupId", labelAr: "المجموعة", required: false, kind: "text",
@@ -98,19 +120,25 @@ export function suggestColumnMapping(headers: string[]): ColumnMapping {
   const mapping: ColumnMapping = {}
   const used = new Set<string>()
   const normalized = headers.map((h) => normalizeHeader(h))
-  for (const field of COW_IMPORT_FIELDS) {
-    const aliases = field.aliases.map(normalizeHeader)
-    let idx = normalized.findIndex((h, i) => !used.has(headers[i]) && aliases.includes(h))
-    if (idx < 0) {
-      idx = normalized.findIndex(
+  // مرحلتان: المطابقة الدقيقة لكل الحقول أولًا، ثم التقريبية؛
+  // وإلا سرق alias عام (bcs/weight) عمودًا خاصًا (calving_bcs/delta_bw_kg)
+  for (const exactPass of [true, false]) {
+    for (const field of COW_IMPORT_FIELDS) {
+      if (mapping[field.key]) continue
+      const aliases = field.aliases.map(normalizeHeader)
+      const idx = normalized.findIndex(
         (h, i) =>
           !used.has(headers[i]) &&
-          aliases.some((a) => a.length >= 3 && (h.includes(a) || a.includes(h)) && h.length >= 3)
+          (exactPass
+            ? aliases.includes(h)
+            : aliases.some(
+                (a) => a.length >= 3 && (h.includes(a) || a.includes(h)) && h.length >= 3
+              ))
       )
-    }
-    if (idx >= 0) {
-      mapping[field.key] = headers[idx]
-      used.add(headers[idx])
+      if (idx >= 0) {
+        mapping[field.key] = headers[idx]
+        used.add(headers[idx])
+      }
     }
   }
   return mapping
@@ -344,6 +372,9 @@ export interface ImportIssue {
     | "invalid-number"
     | "out-of-range"
     | "invalid-status"
+    | "invalid-housing"
+    | "missing-vital-column"
+    | "inconsistent-insemination"
     | "blank-row"
     | "blank-cell"
   message: string
@@ -351,7 +382,7 @@ export interface ImportIssue {
 }
 
 export interface ImportResult {
-  /** سجلات سليمة فقط، جاهزة للدمج (قيم افتراضية للحقول الغائبة) */
+  /** سجلات سليمة فقط؛ غياب عمود حيوي يُعلن بتحذير مع قيمته الافتراضية، وفراغ خليته خطأ */
   cows: Cow[]
   errors: ImportIssue[]
   warnings: ImportIssue[]
@@ -384,13 +415,33 @@ const NUMBER_RANGES: Partial<Record<ImportFieldKey, [number, number]>> = {
   daysInMilk: [0, 700],
   daysPregnant: [0, 320],
   bodyConditionScore: [1, 5],
+  calvingBodyConditionScore: [1, 5],
+  dailyWeightChangeKg: [-2, 2],
+  minTemperatureC: [-10, 45],
+  potential305MilkKg: [1, 20000],
 }
 
-function parseStatus(raw: string): Cow["pregnancyStatus"] | null {
+type ParsedStatus =
+  | { kind: "lactating" }
+  | { kind: "dry" }
+  | { kind: "pregnant" }
+  | { kind: "open" }
+
+function parseStatus(raw: string): ParsedStatus | null {
   const v = normalizeHeader(raw)
-  if (["pregnant", "gestante", "pleine", "حامل", "عشار"].includes(v)) return "pregnant"
-  if (["dry", "tarie", "جافة", "ناشفة"].includes(v)) return "dry"
-  if (["open", "vide", "فارغة", "غير حامل", "مفتوحة"].includes(v)) return "open"
+  if (["lactating", "lactation", "en lactation", "allaitante", "حلوب", "مرضعة"].includes(v))
+    return { kind: "lactating" }
+  if (["pregnant", "gestante", "pleine", "حامل", "عشار"].includes(v)) return { kind: "pregnant" }
+  if (["dry", "tarie", "جافة", "ناشفة"].includes(v)) return { kind: "dry" }
+  if (["open", "vide", "فارغة", "غير حامل", "مفتوحة"].includes(v)) return { kind: "open" }
+  return null
+}
+
+function parseHousing(raw: string): HousingSystem | null {
+  const v = normalizeHeader(raw)
+  if (["a1", "peu de deplacements", "حركة قليلة"].includes(v)) return "A1"
+  if (["a2", "stabulation libre", "free stall", "حظيرة حرة"].includes(v)) return "A2"
+  if (["a3", "paturage", "grazing", "رعي"].includes(v)) return "A3"
   return null
 }
 
@@ -451,6 +502,30 @@ export function importCowsFromRows(rows: string[][], options: ImportOptions = {}
     }
   }
 
+  // غياب عمود حيوي كليًا لا يمر صامتًا: الاستيراد القديم
+  // المشروع (حلقة+حليب مثلًا) يبقى مقبولًا، لكن كل قيمة
+  // افتراضية ستُستعمل تُعلن مرة واحدة على مستوى الملف.
+  for (const field of COW_IMPORT_FIELDS) {
+    if (field.vital && (!mapping[field.key] || !columnIndex.has(mapping[field.key]!))) {
+      warnings.push({
+        row: 1, field: field.key, code: "missing-vital-column",
+        message: `لا عمود ${field.labelAr} في الملف — ستُستعمل القيمة الافتراضية المعلنة ${field.absentColumnDefault ?? ""} لكل الصفوف؛ أضف العمود لقيم حقيقية`,
+      })
+    }
+  }
+  if (!mapping.breed || !columnIndex.has(mapping.breed)) {
+    warnings.push({
+      row: 1, field: "breed", code: "missing-vital-column",
+      message: "لا عمود سلالة في الملف — ستُستعمل Holstein افتراضيًا لكل الصفوف",
+    })
+  }
+  if (!mapping.pregnancyStatus || !columnIndex.has(mapping.pregnancyStatus)) {
+    warnings.push({
+      row: 1, field: "pregnancyStatus", code: "missing-vital-column",
+      message: "لا عمود حالة في الملف — تُستنتج الحالة من أيام الحمل فقط (حامل إن >0 وإلا مفتوحة)",
+    })
+  }
+
   const existing = new Set(
     [...(options.existingEarTags ?? [])].map((t) => t.trim().toLowerCase())
   )
@@ -493,17 +568,61 @@ export function importCowsFromRows(rows: string[][], options: ImportOptions = {}
       }
     }
 
+    // الحالة تُقرأ قبل الحقول: فراغ TB/TP خطأ للحلوب
+    // ومقبول بتحذير للجافة (لا حليب يُقاس)، وstatus=lactating
+    // يحدد animalCategory وpregnancyStatus من أيام الحمل.
+    const rawStatus = get("pregnancyStatus")
+    const parsedStatus = rawStatus ? parseStatus(rawStatus) : null
+    if (rawStatus && !parsedStatus) {
+      rowErrors.push({ row: rowNumber, field: "pregnancyStatus", code: "invalid-status", raw: rawStatus, message: `حالة غير معروفة: «${rawStatus}» (المقبول: lactating/dry/pregnant/open أو مقابلاتها)` })
+    }
+    const isDryRow = parsedStatus?.kind === "dry"
+
     const numbers = new Map<ImportFieldKey, number>()
     const dates = new Map<ImportFieldKey, string>()
+    let housingSystem: HousingSystem | undefined
     for (const field of COW_IMPORT_FIELDS) {
       if (field.key === "earTag") continue
       const raw = get(field.key)
       if (!mapping[field.key]) continue
       if (raw === "") {
-        warnings.push({
-          row: rowNumber, field: field.key, code: "blank-cell",
-          message: `خلية فارغة: ${field.labelAr}`,
-        })
+        const dryMilkComponent =
+          isDryRow && (field.key === "milkFat" || field.key === "milkProtein")
+        if (field.vital && !dryMilkComponent) {
+          // عمود حيوي موجود وخلية فارغة: لا استبدال صامت
+          // بقيمة افتراضية تقود العليقة — الصف يُرفض صراحة
+          rowErrors.push({
+            row: rowNumber, field: field.key, code: "missing-required",
+            message: `خلية فارغة في حقل حيوي: ${field.labelAr} — املأها أو احذف العمود كليًا (عندها تُعلن القيمة الافتراضية بتحذير)`,
+          })
+        } else if (
+          [
+            "calvingBodyConditionScore",
+            "housingSystem",
+            "inseminationDate",
+            "dailyWeightChangeKg",
+            "minTemperatureC",
+            "potential305MilkKg",
+            "daysPregnant",
+            "groupId",
+            "notes",
+          ].includes(field.key)
+        ) {
+          // حقل إثرائي اختياري فارغ = غير مسجل (undefined)
+          // بلا قيمة افتراضية وبلا إغراق تحذيرات
+          continue
+        } else {
+          warnings.push({
+            row: rowNumber, field: field.key, code: "blank-cell",
+            message: dryMilkComponent
+              ? `خلية فارغة: ${field.labelAr} لجافة بلا حليب — سُجلت 0 صراحة لا قيمة افتراضية`
+              : field.key === "breed"
+                ? "خلية سلالة فارغة — ستُستعمل Holstein افتراضيًا لهذا الصف"
+                : field.key === "name"
+                  ? "خلية اسم فارغة — سيُستعمل رقم الحلقة اسمًا لهذا الصف"
+                  : `خلية فارغة: ${field.labelAr} — يبقى الحقل غير مسجل دون قيمة افتراضية`,
+          })
+        }
         continue
       }
       if (field.kind === "number") {
@@ -529,6 +648,13 @@ export function importCowsFromRows(rows: string[][], options: ImportOptions = {}
           continue
         }
         dates.set(field.key, iso)
+      } else if (field.kind === "housing") {
+        const parsed = parseHousing(raw)
+        if (!parsed) {
+          rowErrors.push({ row: rowNumber, field: field.key, code: "invalid-housing", raw, message: `نظام إيواء غير معروف: «${raw}» (المقبول A1/A2/A3)` })
+        } else {
+          housingSystem = parsed
+        }
       }
     }
 
@@ -544,15 +670,66 @@ export function importCowsFromRows(rows: string[][], options: ImportOptions = {}
       }
     }
 
+    const gestationDays = numbers.get("daysPregnant")
     let status: Cow["pregnancyStatus"] = "open"
-    const rawStatus = get("pregnancyStatus")
-    if (rawStatus) {
-      const parsed = parseStatus(rawStatus)
-      if (!parsed) {
-        rowErrors.push({ row: rowNumber, field: "pregnancyStatus", code: "invalid-status", raw: rawStatus, message: `حالة حمل غير معروفة: «${rawStatus}»` })
-      } else status = parsed
-    } else if ((numbers.get("daysPregnant") ?? 0) > 0) {
+    let animalCategory: Cow["animalCategory"]
+    if (parsedStatus?.kind === "dry") {
+      status = "dry"
+      animalCategory = "dryCow"
+    } else if (parsedStatus?.kind === "lactating") {
+      animalCategory = "lactatingCow"
+      status = (gestationDays ?? 0) > 0 ? "pregnant" : "open"
+    } else if (parsedStatus?.kind === "pregnant") {
       status = "pregnant"
+    } else if (parsedStatus?.kind === "open") {
+      status = "open"
+    } else if ((gestationDays ?? 0) > 0) {
+      status = "pregnant"
+    }
+
+    // TB/TP للحلوب المنتجة: مدى فيزيولوجي 1.5–9% (نفس
+    // تحقق الإدخال اليدوي)؛ الصفر/الكسر العشري خطأ صريح
+    const milkKg = numbers.get("dailyMilkProduction")
+    if (!isDryRow && (milkKg ?? 0) > 0) {
+      for (const key of ["milkFat", "milkProtein"] as const) {
+        const value = numbers.get(key)
+        if (value !== undefined && (value < 1.5 || value > 9)) {
+          rowErrors.push({
+            row: rowNumber, field: key, code: "out-of-range", raw: String(value),
+            message: `${key === "milkFat" ? "الدهن TB" : "البروتين TP"} خارج المدى الفيزيولوجي 1.5–9% لحلوب منتجة: ${value}`,
+          })
+        }
+      }
+    }
+
+    // التلقيح: يُحفظ تاريخه كما هو ولا يُستنتج منه حمل
+    // مؤكد وحده (نفس قاعدة أحداث الحظيرة)، ويُحذَّر صراحة
+    // عند تعارضه مع أيام الحمل بأكثر من 14 يومًا. لا يُكتب
+    // تاريخ ولادة متوقع مشتق في calvingDate: حساب الحمل
+    // الفعّال الحالي يشتق من calvingDate بثابت 285 يومًا
+    // قديم (dates.ts) فيزيح الحمل +5 أيام عن gestation_days
+    // الصريح؛ الولادة المتوقعة = تلقيح+280 تُحسب عند العرض.
+    const inseminationDate = dates.get("inseminationDate")
+    const expectedCalving = dates.get("calvingDate")
+    if (inseminationDate) {
+      if (birth && inseminationDate <= birth) {
+        rowErrors.push({ row: rowNumber, field: "inseminationDate", code: "date-order", raw: inseminationDate, message: "تاريخ التلقيح قبل تاريخ الميلاد أو مساوٍ له" })
+      }
+      const impliedGestation = Math.round(
+        (Date.parse(referenceDate) - Date.parse(inseminationDate)) / 86_400_000
+      )
+      if (gestationDays !== undefined && Math.abs(impliedGestation - gestationDays) > 14) {
+        warnings.push({
+          row: rowNumber, field: "inseminationDate", code: "inconsistent-insemination", raw: inseminationDate,
+          message: `تعارض تلقيح/حمل: التلقيح ${inseminationDate} يوحي بـ${impliedGestation} يوم حمل عند ${referenceDate} مقابل gestation_days=${gestationDays} — بقيت القيمتان كما أُدخلتا، راجعهما`,
+        })
+      }
+      if (status === "open" && (gestationDays ?? 0) === 0) {
+        warnings.push({
+          row: rowNumber, field: "inseminationDate", code: "inconsistent-insemination", raw: inseminationDate,
+          message: "تاريخ تلقيح مسجل دون حمل مؤكد — حُفظ التاريخ وبقيت الحالة مفتوحة حتى تأكيد الحمل",
+        })
+      }
     }
 
     if (rowErrors.length > 0) {
@@ -571,13 +748,20 @@ export function importCowsFromRows(rows: string[][], options: ImportOptions = {}
       lactationNumber: Math.round(numbers.get("lactationNumber") ?? 1),
       daysInMilk: Math.round(numbers.get("daysInMilk") ?? 0),
       dailyMilkProduction: numbers.get("dailyMilkProduction") ?? 0,
-      milkFat: numbers.get("milkFat") ?? 4,
-      milkProtein: numbers.get("milkProtein") ?? 3.2,
+      milkFat: numbers.get("milkFat") ?? (isDryRow && mapping.milkFat ? 0 : 4),
+      milkProtein: numbers.get("milkProtein") ?? (isDryRow && mapping.milkProtein ? 0 : 3.2),
       bodyConditionScore: numbers.get("bodyConditionScore") ?? 3,
       pregnancyStatus: status,
-      daysPregnant: numbers.get("daysPregnant"),
-      calvingDate: dates.get("calvingDate"),
+      animalCategory,
+      daysPregnant: gestationDays,
+      calvingDate: expectedCalving,
       lastCalvingDate: lastCalving,
+      inseminationDate,
+      housingSystem,
+      calvingBodyConditionScore: numbers.get("calvingBodyConditionScore"),
+      dailyWeightChangeKg: numbers.get("dailyWeightChangeKg"),
+      minTemperatureC: numbers.get("minTemperatureC"),
+      potential305MilkKg: numbers.get("potential305MilkKg"),
       groupId: get("groupId") || undefined,
       notes: get("notes") || undefined,
     })

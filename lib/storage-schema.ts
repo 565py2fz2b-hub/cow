@@ -90,7 +90,7 @@ function isCow(value: unknown): value is Cow {
       isOneOf(value.housingSystem, ["A1", "A2", "A3"])) &&
     optionalFieldsValid(
       value,
-      ["calvingDate", "lastCalvingDate", "notes", "groupId"],
+      ["calvingDate", "lastCalvingDate", "inseminationDate", "notes", "groupId"],
       [
         "daysPregnant",
         "geneticIndex",
