@@ -126,6 +126,7 @@ export interface FeedIngredient {
   
   // Métadonnées
   source?: string // Source INRA ou autre
+  sourceBasis?: string // مصدر/أساس كل قيمة (SYSTEM_BASIS.md)
   description?: string // وصف العلف
   notes?: string
   labAnalysis?: boolean // هل من تحليل مخبري أم قيم معتارف عليها
