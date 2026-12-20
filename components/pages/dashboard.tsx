@@ -1,19 +1,31 @@
 "use client"
 
 import { motion } from "framer-motion"
-import { Users, Droplet, AlertCircle, Calendar, Milk, Sparkles, ClipboardList, Activity } from "lucide-react"
+import { Users, Droplet, AlertCircle, Calendar, Milk, Sparkles, ClipboardList, Activity, Settings2, Wallet } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
-import type { Cow, Ration, HealthRecord } from "@/types"
+import type { Cow, Ration, HealthRecord, FarmSettings, CurrencyCode } from "@/types"
+import { Input } from "@/components/ui/input"
+import { CURRENCY_OPTIONS, calculateIofcLocal, formatMoney } from "@/hooks/use-farm-settings"
 import { calculateIntakeCapacity } from "@/lib/calculations" 
 
 interface DashboardProps {
   cows: Cow[]
   rations: Ration[]
   healthRecords: HealthRecord[]
+  farmSettings: FarmSettings
+  setFarmSettings: (value: FarmSettings | ((previous: FarmSettings) => FarmSettings)) => unknown
 }
 
-export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
+export function Dashboard({ cows, rations, healthRecords, farmSettings, setFarmSettings }: DashboardProps) {
+  const updateSettings = (patch: Partial<FarmSettings>) =>
+    setFarmSettings((previous) => ({ ...previous, ...patch }))
+  const numberField = (value: string, max?: number): number | undefined => {
+    if (value.trim() === "") return undefined
+    const parsed = Number(value)
+    if (!Number.isFinite(parsed) || parsed < 0) return undefined
+    return max !== undefined ? Math.min(parsed, max) : parsed
+  }
   const totalCows = cows.length
   const lactatingCows = cows.filter(c => c.pregnancyStatus !== "dry").length
   const avgMilkProduction = lactatingCows > 0
@@ -26,6 +38,22 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
     .reduce((sum, c) => sum + calculateIntakeCapacity(c), 0);
   
   const avgFCE = totalLactatingDMI > 0 ? totalMilkProduction / totalLactatingDMI : 0;
+
+  // IOFC: متوسط حليب الحلوب × سعر اللتر − كلفة علف الرأس من أحدث
+  // عليقة محفوظة (costPerDay إجمالي مجموعتها ÷ عدد رؤوسها)
+  const latestRation = rations.length > 0
+    ? [...rations].sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime())[0]
+    : null
+  const feedCostPerHead = latestRation
+    ? latestRation.costPerDay / Math.max(1, latestRation.headCount ?? 1)
+    : 0
+  const iofc = latestRation && lactatingCows > 0
+    ? calculateIofcLocal({
+        milkLitersPerHead: totalMilkProduction / lactatingCows,
+        milkPricePerLiter: farmSettings.milkPricePerLiter,
+        feedCostPerHead,
+      })
+    : null
   
   const upcomingCalvings = cows.filter(c => 
     c.pregnancyStatus === "pregnant" && c.daysPregnant && c.daysPregnant > 250
@@ -115,7 +143,7 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
               <Milk className="h-6 w-6" />
             </span>
             <div className="leading-tight">
-              <p className="text-xl font-extrabold text-white sm:text-2xl">
+              <p dir="ltr" className="numeric-ltr text-xl font-extrabold text-white sm:text-2xl">
                 {totalMilkProduction.toFixed(1)} L
               </p>
               <p className="text-[11px] font-medium text-emerald-100/75">
@@ -147,7 +175,7 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
                   <p className="mt-3 text-[11px] font-bold uppercase tracking-wide text-muted-foreground sm:text-xs">
                     {stat.title}
                   </p>
-                  <p className="mt-0.5 truncate text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-3xl">
+                  <p dir="ltr" className="numeric-ltr mt-0.5 truncate text-2xl font-extrabold tracking-tight text-emerald-950 sm:text-3xl">
                     {stat.value}
                   </p>
                   <p className="mt-1 truncate text-xs font-semibold text-muted-foreground">{stat.subtitle}</p>
@@ -238,7 +266,7 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
                       <div className="mt-2 flex gap-4 text-xs text-gray-600">
                         <span>{ration.totalUFL.toFixed(1)} UFL</span>
                         <span>{ration.totalPDI.toFixed(0)} g PDI</span>
-                        <span>{ration.costPerDay.toFixed(2)} €/jour</span>
+                        <span dir="ltr" className="numeric-ltr">{formatMoney(ration.costPerDay, farmSettings)}/jour</span>
                       </div>
                     </div>
                   ))}
@@ -296,6 +324,119 @@ export function Dashboard({ cows, rations, healthRecords }: DashboardProps) {
             </CardContent>
           </Card>
         </motion.div>
+      </div>
+
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Settings2 className="h-5 w-5 text-emerald-700" />
+              إعدادات المزرعة / Paramètres de l&apos;exploitation
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium">اسم المزرعة</span>
+              <Input value={farmSettings.farmName ?? ""} placeholder="مزرعة …"
+                onChange={(event) => updateSettings({ farmName: event.target.value || undefined })} />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium">الاستشاري</span>
+              <Input value={farmSettings.consultantName ?? ""} placeholder="اسم الاستشاري"
+                onChange={(event) => updateSettings({ consultantName: event.target.value || undefined })} />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium">العملة</span>
+              <select className="h-11 w-full rounded-xl border border-input bg-card/90 px-3 text-sm"
+                value={farmSettings.currency}
+                onChange={(event) => updateSettings({ currency: event.target.value as CurrencyCode })}>
+                {CURRENCY_OPTIONS.map((option) => (
+                  <option key={option.code} value={option.code}>{option.label}</option>
+                ))}
+              </select>
+            </label>
+            {farmSettings.currency === "CUSTOM" && (
+              <label className="block text-sm">
+                <span className="mb-1 block font-medium">رمز عملة مخصص</span>
+                <Input value={farmSettings.customCurrencySymbol ?? ""} maxLength={12} placeholder="مثال: DA"
+                  onChange={(event) => updateSettings({ customCurrencySymbol: event.target.value || undefined })} />
+              </label>
+            )}
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium">سعر لتر الحليب</span>
+              <Input type="number" inputMode="decimal" min="0" step="0.01" dir="ltr"
+                value={farmSettings.milkPricePerLiter ?? ""}
+                onChange={(event) => updateSettings({ milkPricePerLiter: numberField(event.target.value) })} />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium">سعة الخلاطة (kg خام)</span>
+              <Input type="number" inputMode="decimal" min="0" step="50" dir="ltr"
+                value={farmSettings.mixerCapacityKg ?? ""}
+                onChange={(event) => updateSettings({ mixerCapacityKg: numberField(event.target.value) })} />
+            </label>
+            <label className="block text-sm">
+              <span className="mb-1 block font-medium">المرفوضات refus (% فوق الاحتياج)</span>
+              <Input type="number" inputMode="decimal" min="0" max="50" step="0.5" dir="ltr"
+                value={farmSettings.refusPercent ?? ""}
+                onChange={(event) => updateSettings({ refusPercent: numberField(event.target.value, 50) })} />
+            </label>
+            <p className="text-xs text-muted-foreground sm:col-span-2">
+              تُحفظ فورًا في هذا الجهاز (farmSettings) وتظهر في الهيدر وورقة الخلط والتقرير التقني.
+            </p>
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Wallet className="h-5 w-5 text-emerald-700" />
+              هامش الحليب فوق العلف IOFC
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {iofc ? (
+              <div className="space-y-3">
+                <div className="grid grid-cols-3 gap-3 text-center">
+                  <div className="rounded-2xl bg-secondary/50 p-3 ring-1 ring-border/60">
+                    <p className="text-[11px] font-bold uppercase text-muted-foreground">دخل الحليب/رأس</p>
+                    <p dir="ltr" className="numeric-ltr mt-1 text-lg font-extrabold">{formatMoney(iofc.milkRevenuePerHead, farmSettings)}</p>
+                  </div>
+                  <div className="rounded-2xl bg-secondary/50 p-3 ring-1 ring-border/60">
+                    <p className="text-[11px] font-bold uppercase text-muted-foreground">كلفة العلف/رأس</p>
+                    <p dir="ltr" className="numeric-ltr mt-1 text-lg font-extrabold">{formatMoney(iofc.feedCostPerHead, farmSettings)}</p>
+                  </div>
+                  <div className="rounded-2xl bg-emerald-700/10 p-3 ring-1 ring-emerald-700/20">
+                    <p className="text-[11px] font-bold uppercase text-muted-foreground">IOFC/رأس/يوم</p>
+                    <p dir="ltr" className={`numeric-ltr mt-1 text-lg font-extrabold ${iofc.iofcPerHead < 0 ? "text-red-700" : "text-emerald-800"}`}>
+                      {formatMoney(iofc.iofcPerHead, farmSettings)}
+                    </p>
+                  </div>
+                </div>
+                <p className="text-sm text-muted-foreground">
+                  IOFC للقطيع الحلوب:{" "}
+                  <span dir="ltr" className="numeric-ltr font-bold text-foreground">
+                    {formatMoney(iofc.iofcPerHead * lactatingCows, farmSettings)}/jour
+                  </span>
+                  {iofc.iofcPerLiter !== null && (
+                    <> • لكل لتر: <span dir="ltr" className="numeric-ltr font-bold text-foreground">{formatMoney(iofc.iofcPerLiter, farmSettings)}/L</span></>
+                  )}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  على أساس أحدث عليقة محفوظة «{latestRation?.name}» ومتوسط إنتاج الحلوب الحالي.
+                </p>
+              </div>
+            ) : (
+              <p className="py-6 text-center text-sm text-muted-foreground">
+                {!farmSettings.milkPricePerLiter
+                  ? "أدخل سعر لتر الحليب في إعدادات المزرعة لحساب IOFC."
+                  : !latestRation
+                    ? "احفظ عليقة أولًا لحساب IOFC من كلفتها."
+                    : "لا أبقار حلوب مسجلة حاليًا."}
+              </p>
+            )}
+          </CardContent>
+        </Card>
       </div>
 
       <motion.div

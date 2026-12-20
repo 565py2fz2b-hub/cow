@@ -3,9 +3,17 @@
 import { AlertCircle, CheckCircle } from "lucide-react"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
+import { calculateIofcLocal, formatMoney } from "@/hooks/use-farm-settings"
 
 export function RationAnalysis(props: any) {
-  const { analysisResult, aggregateNeeds, headCount, averageSummary, intakeUtilization, forageLevel, calciumRatio, calciumToPhosphorusRatio } = props
+  const { analysisResult, aggregateNeeds, headCount, averageSummary, intakeUtilization, forageLevel, calciumRatio, phosphorusRatio, magnesiumRatio, calciumToPhosphorusRatio, farmSettings, milkLitersPerHead } = props
+  const iofc = analysisResult
+    ? calculateIofcLocal({
+        milkLitersPerHead: milkLitersPerHead ?? 0,
+        milkPricePerLiter: farmSettings?.milkPricePerLiter,
+        feedCostPerHead: (analysisResult.rationCost ?? 0) / Math.max(1, headCount),
+      })
+    : null
 
   return (
     <>
@@ -84,7 +92,7 @@ export function RationAnalysis(props: any) {
                       المادة الجافة MS
                     </p>
 
-                    <p className="text-xl font-bold">
+                    <p dir="ltr" className="numeric-ltr text-xl font-bold">
                       {analysisResult.totalDM.toFixed(
                         1
                       )}
@@ -103,7 +111,7 @@ export function RationAnalysis(props: any) {
                       الطاقة UFL
                     </p>
 
-                    <p className="text-xl font-bold">
+                    <p dir="ltr" className="numeric-ltr text-xl font-bold">
                       {analysisResult.totalUFL.toFixed(
                         1
                       )}
@@ -131,7 +139,7 @@ export function RationAnalysis(props: any) {
                       البروتين PDI
                     </p>
 
-                    <p className="text-xl font-bold">
+                    <p dir="ltr" className="numeric-ltr text-xl font-bold">
                       {analysisResult.totalPDI.toFixed(
                         0
                       )}
@@ -150,7 +158,7 @@ export function RationAnalysis(props: any) {
                       الألياف NDF
                     </p>
 
-                    <p className="text-xl font-bold">
+                    <p dir="ltr" className="numeric-ltr text-xl font-bold">
                       {analysisResult.totalNDF.toFixed(
                         1
                       )}
@@ -171,7 +179,7 @@ export function RationAnalysis(props: any) {
                 <div className="grid grid-cols-2 gap-3 text-sm">
                   <div className="rounded bg-amber-50 p-3 text-center">
                     <p className="text-xs text-gray-600">النشا الكلي % MS</p>
-                    <p className="text-xl font-bold">
+                    <p dir="ltr" className="numeric-ltr text-xl font-bold">
                       {analysisResult.starchPercent !== null &&
                       analysisResult.starchPercent !== undefined
                         ? `${analysisResult.starchPercent.toFixed(1)}%`
@@ -182,7 +190,7 @@ export function RationAnalysis(props: any) {
                     <p className="text-xs text-gray-600">
                       نشا متحلل كرشيًا % MS (حد عملي 20%)
                     </p>
-                    <p className="text-xl font-bold">
+                    <p dir="ltr" className="numeric-ltr text-xl font-bold">
                       {analysisResult.rumenDegradableStarchPercent !==
                         null &&
                       analysisResult.rumenDegradableStarchPercent !==
@@ -204,7 +212,7 @@ export function RationAnalysis(props: any) {
                     </p>
 
                     <p
-                      className={`text-lg font-bold ${
+                      dir="ltr" className={`numeric-ltr text-lg font-bold ${
                         analysisResult.energyBalance <
                         -5
                           ? "text-red-600"
@@ -231,7 +239,7 @@ export function RationAnalysis(props: any) {
                     </p>
 
                     <p
-                      className={`text-lg font-bold ${
+                      dir="ltr" className={`numeric-ltr text-lg font-bold ${
                         analysisResult.proteinBalance <
                         -5
                           ? "text-red-600"
@@ -253,7 +261,7 @@ export function RationAnalysis(props: any) {
                       قيمة الإشغال
                     </p>
 
-                    <p className="text-lg font-bold">
+                    <p dir="ltr" className="numeric-ltr text-lg font-bold">
                       {(
                         analysisResult.dietFillValue ??
                         0
@@ -289,7 +297,7 @@ export function RationAnalysis(props: any) {
                         MS / tête
                       </p>
 
-                      <p className="mt-1 text-lg font-bold text-cyan-950">
+                      <p dir="ltr" className="numeric-ltr mt-1 text-lg font-bold text-cyan-950">
                         {averageSummary.dryMatter.toFixed(
                           2
                         )}
@@ -305,7 +313,7 @@ export function RationAnalysis(props: any) {
                         UFL / tête
                       </p>
 
-                      <p className="mt-1 text-lg font-bold text-green-700">
+                      <p dir="ltr" className="numeric-ltr mt-1 text-lg font-bold text-green-700">
                         {averageSummary.ufl.toFixed(
                           2
                         )}
@@ -321,7 +329,7 @@ export function RationAnalysis(props: any) {
                         PDI / tête
                       </p>
 
-                      <p className="mt-1 text-lg font-bold text-purple-700">
+                      <p dir="ltr" className="numeric-ltr mt-1 text-lg font-bold text-purple-700">
                         {averageSummary.pdi.toFixed(
                           0
                         )}
@@ -337,7 +345,7 @@ export function RationAnalysis(props: any) {
                         سعة الاستهلاك / tête
                       </p>
 
-                      <p className="mt-1 text-lg font-bold text-orange-700">
+                      <p dir="ltr" className="numeric-ltr mt-1 text-lg font-bold text-orange-700">
                         {averageSummary.intake.toFixed(
                           2
                         )}
@@ -353,7 +361,7 @@ export function RationAnalysis(props: any) {
                         Ca / tête
                       </p>
 
-                      <p className="mt-1 text-lg font-bold text-blue-700">
+                      <p dir="ltr" className="numeric-ltr mt-1 text-lg font-bold text-blue-700">
                         {averageSummary.calcium.toFixed(
                           1
                         )}
@@ -369,7 +377,7 @@ export function RationAnalysis(props: any) {
                         P / tête
                       </p>
 
-                      <p className="mt-1 text-lg font-bold text-indigo-700">
+                      <p dir="ltr" className="numeric-ltr mt-1 text-lg font-bold text-indigo-700">
                         {averageSummary.phosphorus.toFixed(
                           1
                         )}
@@ -388,7 +396,7 @@ export function RationAnalysis(props: any) {
                         الكثافة الطاقية
                       </p>
 
-                      <p className="mt-1 text-2xl font-bold text-blue-950">
+                      <p dir="ltr" className="numeric-ltr mt-1 text-2xl font-bold text-blue-950">
                         {averageSummary.density.toFixed(
                           2
                         )}
@@ -404,7 +412,7 @@ export function RationAnalysis(props: any) {
                         الكثافة البروتينية
                       </p>
 
-                      <p className="mt-1 text-2xl font-bold text-purple-950">
+                      <p dir="ltr" className="numeric-ltr mt-1 text-2xl font-bold text-purple-950">
                         {averageSummary.proteinDensity.toFixed(
                           0
                         )}
@@ -417,7 +425,7 @@ export function RationAnalysis(props: any) {
                   </div>
 
                   {/* مؤشرات إضافية */}
-                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-4">
+                  <div className="mt-4 grid grid-cols-2 gap-3 text-sm md:grid-cols-3">
                     <div className="rounded-lg bg-white p-3">
                       <p className="text-xs text-gray-500">
                         استغلال السعة
@@ -458,6 +466,27 @@ export function RationAnalysis(props: any) {
                     </div>
 
                     <div className="rounded-lg bg-white p-3">
+                      <p className="text-xs text-gray-500">Mg / tête</p>
+                      <p dir="ltr" className="numeric-ltr font-bold text-gray-900">
+                        {(averageSummary.magnesium ?? 0).toFixed(1)} g
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg bg-white p-3">
+                      <p className="text-xs text-gray-500">تغطية P</p>
+                      <p dir="ltr" className="numeric-ltr font-bold text-gray-900">
+                        {(phosphorusRatio ?? 0).toFixed(1)}%
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg bg-white p-3">
+                      <p className="text-xs text-gray-500">تغطية Mg</p>
+                      <p dir="ltr" className="numeric-ltr font-bold text-gray-900">
+                        {(magnesiumRatio ?? 0).toFixed(1)}%
+                      </p>
+                    </div>
+
+                    <div className="rounded-lg bg-white p-3">
                       <p className="text-xs text-gray-500">
                         Ca:P
                       </p>
@@ -469,6 +498,32 @@ export function RationAnalysis(props: any) {
                       </p>
                     </div>
                   </div>
+                </div>
+
+                <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+                  <h4 className="font-bold text-emerald-950">هامش الحليب فوق العلف IOFC / رأس / يوم</h4>
+                  {iofc ? (
+                    <div className="mt-2 grid grid-cols-3 gap-3 text-center">
+                      <div>
+                        <p className="text-xs text-gray-600">دخل الحليب</p>
+                        <p dir="ltr" className="numeric-ltr text-lg font-extrabold">{formatMoney(iofc.milkRevenuePerHead, farmSettings)}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-600">كلفة العلف</p>
+                        <p dir="ltr" className="numeric-ltr text-lg font-extrabold">{formatMoney(iofc.feedCostPerHead, farmSettings)}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-gray-600">IOFC</p>
+                        <p dir="ltr" className={`numeric-ltr text-lg font-extrabold ${iofc.iofcPerHead < 0 ? "text-red-700" : "text-emerald-800"}`}>
+                          {formatMoney(iofc.iofcPerHead, farmSettings)}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <p className="mt-1 text-sm text-gray-600">
+                      أدخل سعر لتر الحليب في إعدادات المزرعة (لوحة التحكم) لعرض IOFC هنا.
+                    </p>
+                  )}
                 </div>
 
                 {(analysisResult.waterLiters ?? 0) > 0 && (

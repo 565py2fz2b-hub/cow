@@ -105,6 +105,17 @@ function isCow(value: unknown): value is Cow {
   )
 }
 
+// الحقول الغذائية الاختيارية التي لا معنى لقيمة سالبة فيها:
+// وجودها برقم سالب/غير منتهٍ = بيانات تالفة تُسقط العنصر،
+// وغيابها = غير معروف (يبقى مقبولًا، بيانات قديمة).
+const NON_NEGATIVE_OPTIONAL_FEED_FIELDS = [
+  "pdin",
+  "calciumAbsorbable",
+  "phosphorusAbsorbable",
+  "chloride",
+  "sulfur",
+]
+
 function isFeedIngredient(value: unknown): value is FeedIngredient {
   if (!isRecord(value)) return false
   return (
@@ -112,6 +123,11 @@ function isFeedIngredient(value: unknown): value is FeedIngredient {
     isOneOf(value.type, ["forage", "concentrate", "mineral", "supplement"]) &&
     (value.forageForm === undefined ||
       isOneOf(value.forageForm, ["long", "chopped", "ground"])) &&
+    // dryMatter: عند القراءة يُقبل أي رقم منتهٍ، حتى خارج 10–99،
+    // حتى لا تضيع بيانات قديمة محفوظة قبل فرض المدى عند الترقية.
+    // المدى 10–99 يُفرض عند الحفظ في الواجهة (validateMsPct)، فأي
+    // تعديل جديد لعلف قديم خارج المدى يجب أن يصحّح القيمة أولًا،
+    // وعرض السعر الخام يحمي نفسه من القيمة القديمة بدل الانهيار.
     hasFiniteNumbers(value, [
       "dryMatter",
       "crudeProtein",
@@ -128,11 +144,28 @@ function isFeedIngredient(value: unknown): value is FeedIngredient {
       "price",
       "availability",
     ]) &&
+    NON_NEGATIVE_OPTIONAL_FEED_FIELDS.every(
+      (field) =>
+        value[field] === undefined ||
+        (typeof value[field] === "number" &&
+          Number.isFinite(value[field]) &&
+          (value[field] as number) >= 0)
+    ) &&
     optionalFieldsValid(
       value,
-      ["nameAr", "nameFr", "source", "description", "notes", "analysisDate"],
-      ["fillValue", "substitutionRate", "pdin", "calciumAbsorbable", "phosphorusAbsorbable", "starch", "sugars", "etherExtract", "starchRumenDegradability"],
-      ["labAnalysis"]
+      [
+        "nameAr",
+        "nameFr",
+        "source",
+        "description",
+        "notes",
+        "analysisDate",
+        "labName",
+        "lotCode",
+        "baseFeedId",
+      ],
+      ["fillValue", "substitutionRate", "pdin", "calciumAbsorbable", "phosphorusAbsorbable", "chloride", "sulfur", "starch", "sugars", "etherExtract", "starchRumenDegradability"],
+      ["labAnalysis", "isCustomLabLot"]
     )
   )
 }

@@ -46,13 +46,13 @@ export function NutritionNeedsCard(props: any) {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                 <div className="rounded-lg border border-amber-200 bg-white p-3 text-center">
                   <p className="text-xs text-gray-600">
                     سعة الاستهلاك MS
                   </p>
 
-                  <p className="text-2xl font-bold text-amber-900">
+                  <p dir="ltr" className="numeric-ltr text-2xl font-bold text-amber-900">
                     {aggregateNeeds.intakeCapacity.toFixed(
                       1
                     )}
@@ -100,7 +100,7 @@ export function NutritionNeedsCard(props: any) {
                       : ""}
                   </p>
 
-                  <p className="text-2xl font-bold text-blue-900">
+                  <p dir="ltr" className="numeric-ltr text-2xl font-bold text-blue-900">
                     {aggregateNeeds.energy.total.toFixed(
                       1
                     )}
@@ -122,7 +122,7 @@ export function NutritionNeedsCard(props: any) {
                     بروتين PDI
                   </p>
 
-                  <p className="text-2xl font-bold text-red-900">
+                  <p dir="ltr" className="numeric-ltr text-2xl font-bold text-red-900">
                     {aggregateNeeds.protein.total.toFixed(
                       0
                     )}
@@ -148,7 +148,7 @@ export function NutritionNeedsCard(props: any) {
                     كالسيوم Ca
                   </p>
 
-                  <p className="text-2xl font-bold text-cyan-900">
+                  <p dir="ltr" className="numeric-ltr text-2xl font-bold text-cyan-900">
                     {aggregateNeeds.minerals.calcium.toFixed(
                       0
                     )}
@@ -169,12 +169,38 @@ export function NutritionNeedsCard(props: any) {
                   )}
                 </div>
 
+                <div className="rounded-lg border border-indigo-200 bg-white p-3 text-center">
+                  <p className="text-xs text-gray-600">فوسفور P</p>
+                  <p dir="ltr" className="numeric-ltr text-2xl font-bold text-indigo-900">
+                    {(aggregateNeeds.minerals.phosphorus ?? 0).toFixed(0)}
+                    <span className="ml-1 text-xs">g</span>
+                  </p>
+                  {headCount > 1 && (
+                    <p dir="ltr" className="numeric-ltr mt-1 text-xs text-indigo-700">
+                      {((aggregateNeeds.minerals.phosphorus ?? 0) / safeHeadCount).toFixed(1)} g / tête
+                    </p>
+                  )}
+                </div>
+
+                <div className="rounded-lg border border-violet-200 bg-white p-3 text-center">
+                  <p className="text-xs text-gray-600">مغنيسيوم Mg</p>
+                  <p dir="ltr" className="numeric-ltr text-2xl font-bold text-violet-900">
+                    {(aggregateNeeds.minerals.magnesium ?? 0).toFixed(0)}
+                    <span className="ml-1 text-xs">g</span>
+                  </p>
+                  {headCount > 1 && (
+                    <p dir="ltr" className="numeric-ltr mt-1 text-xs text-violet-700">
+                      {((aggregateNeeds.minerals.magnesium ?? 0) / safeHeadCount).toFixed(1)} g / tête
+                    </p>
+                  )}
+                </div>
+
                 <div className="rounded-lg border border-sky-200 bg-white p-3 text-center">
                   <p className="text-xs text-gray-600">
                     ماء الشرب / Eau
                   </p>
 
-                  <p className="text-2xl font-bold text-sky-900">
+                  <p dir="ltr" className="numeric-ltr text-2xl font-bold text-sky-900">
                     {(aggregateNeeds.waterLiters ?? 0).toFixed(0)}
 
                     <span className="ml-1 text-xs">

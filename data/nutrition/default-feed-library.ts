@@ -8,6 +8,19 @@
 // 5.7/9.2/1.8، كولزا 6.3/10.5/2.4، قطن سكريات 5.2/دهن 3.0،
 // نخالة قمح 23.1/7.2/3.9، لب بنجر 0.5/5.2/0.5، دبس قصب
 // سكريات 64.1/دهن 1.0. غياب الحقل = غير معروف لا صفر.
+// حقول pdin/calciumAbsorbable/phosphorusAbsorbable/chloride/sulfur
+// (كلها g/kg MS) مملوءة فقط حيث وُجد مدخل منشور مطابق في جداول
+// INRA-CIRAD-AFZ (feedtables.com، قيم على أساس المادة الجافة):
+// PDIN وفق INRA 2007، وCa_abs/P_abs للمجترات، وCl/S من العناصر
+// المعدنية. اسم المدخل المنشور مكتوب بجانب كل قيمة pdin. تنبيه:
+// digestibleProtein الحالية ليست بالضرورة PDIE للمدخل نفسه، ولم
+// تُغيَّر هنا. ما بقي غائبًا = غير معروف (لا صفر) ويُوسم ناقصًا في
+// الواجهة: الأعلاف الخشنة f1–f5 (لا مدخل مطابق في جداول المواد
+// العلفية، وFeedipedia لا تنشر Cl/S لها)، رجيع الكسكس c12 (تركيبه
+// لا يطابق Wheat middlings المنشور)، الدهن المحمي c14 والخميرة
+// الحية s1 (منتجان خاصان لا مدخل مطابق)، CMV m1/m2 والبريمكس m7
+// (خلطات عامة بلا تركيب منشور)، وكل مداخل *_lab (تحاليل لم تُقَس
+// فيها هذه العناصر فلا تُملأ بقيم جدولية). K/Na موجودة في الكل.
 // ==========================================
 
 export const DEFAULT_FEED_LIBRARY = [
@@ -239,6 +252,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.2,
     potassium: 28,
     sodium: 0.6,
+    pdin: 131, // INRA-CIRAD-AFZ "Alfalfa, dehydrated, protein 19-22% dry matter"
+    calciumAbsorbable: 7.5, // g/kg MS
+    phosphorusAbsorbable: 2, // g/kg MS
+    chloride: 6.3, // g Cl/kg MS
+    sulfur: 3.1, // g S/kg MS
     fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.25,
     availability: 3000,
@@ -264,6 +282,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.0,
     potassium: 12,
     sodium: 0.3,
+    pdin: 24, // INRA-CIRAD-AFZ "Wheat straw"
+    calciumAbsorbable: 1.8, // g/kg MS
+    phosphorusAbsorbable: 0.4, // g/kg MS
+    chloride: 6, // g Cl/kg MS
+    sulfur: 1.1, // g S/kg MS
     fillValue: 1.45, // قيمة الإشغال UEL/kg MS
     price: 0.05,
     availability: 8000,
@@ -296,6 +319,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.2,
     potassium: 4,
     sodium: 0.1,
+    pdin: 69, // INRA-CIRAD-AFZ "Maize"
+    calciumAbsorbable: 0.2, // g/kg MS
+    phosphorusAbsorbable: 2.2, // g/kg MS
+    chloride: 0.6, // g Cl/kg MS
+    sulfur: 1.3, // g S/kg MS
     fillValue: 0.75, // قيمة الإشغال UEL/kg MS
     price: 0.22,
     availability: 5000,
@@ -353,6 +381,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.3,
     potassium: 5,
     sodium: 0.2,
+    pdin: 77, // INRA-CIRAD-AFZ "Barley"
+    calciumAbsorbable: 0.4, // g/kg MS
+    phosphorusAbsorbable: 2.9, // g/kg MS
+    chloride: 1.2, // g Cl/kg MS
+    sulfur: 1.5, // g S/kg MS
     fillValue: 0.78, // قيمة الإشغال UEL/kg MS
     price: 0.20,
     availability: 4000,
@@ -410,6 +443,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.4,
     potassium: 4.5,
     sodium: 0.1,
+    pdin: 84, // INRA-CIRAD-AFZ "Wheat, soft"
+    calciumAbsorbable: 0.4, // g/kg MS
+    phosphorusAbsorbable: 2.6, // g/kg MS
+    chloride: 0.9, // g Cl/kg MS
+    sulfur: 1.6, // g S/kg MS
     fillValue: 0.75, // قيمة الإشغال UEL/kg MS
     price: 0.24,
     availability: 3000,
@@ -435,6 +473,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1.5,
     potassium: 4.2,
     sodium: 0.2,
+    pdin: 67, // INRA-CIRAD-AFZ "Oats"
+    calciumAbsorbable: 0.6, // g/kg MS
+    phosphorusAbsorbable: 2.7, // g/kg MS
+    chloride: 0.9, // g Cl/kg MS
+    sulfur: 1.8, // g S/kg MS
     fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.21,
     availability: 2000,
@@ -467,6 +510,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.0,
     potassium: 22,
     sodium: 0.3,
+    pdin: 384, // INRA-CIRAD-AFZ "Soybean meal, oil <5%, 48% protein+oil"
+    calciumAbsorbable: 2.1, // g/kg MS
+    phosphorusAbsorbable: 4.9, // g/kg MS
+    chloride: 0.3, // g Cl/kg MS
+    sulfur: 4.5, // g S/kg MS
     fillValue: 0.8, // قيمة الإشغال UEL/kg MS
     price: 0.45,
     availability: 3000,
@@ -524,6 +572,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 4.5,
     potassium: 12,
     sodium: 0.4,
+    pdin: 248, // INRA-CIRAD-AFZ "Rapeseed meal, oil <5%"
+    calciumAbsorbable: 4.7, // g/kg MS
+    phosphorusAbsorbable: 9, // g/kg MS
+    chloride: 0.7, // g Cl/kg MS
+    sulfur: 8.3, // g S/kg MS
     fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.35,
     availability: 2500,
@@ -549,6 +602,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.8,
     potassium: 11,
     sodium: 0.3,
+    pdin: 198, // INRA-CIRAD-AFZ "Sunflower meal, oil <5%, non-dehulled"
+    calciumAbsorbable: 2.3, // g/kg MS
+    phosphorusAbsorbable: 7.2, // g/kg MS
+    chloride: 1.4, // g Cl/kg MS
+    sulfur: 4.4, // g S/kg MS
     fillValue: 0.95, // قيمة الإشغال UEL/kg MS
     price: 0.30,
     availability: 2000,
@@ -576,6 +634,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 5.5,
     potassium: 14,
     sodium: 0.2,
+    pdin: 285, // INRA-CIRAD-AFZ "Cottonseed meal, oil <5%, crude fibre 15-20%"
+    calciumAbsorbable: 1.6, // g/kg MS
+    phosphorusAbsorbable: 7.8, // g/kg MS
+    chloride: 0.6, // g Cl/kg MS
+    sulfur: 3.7, // g S/kg MS
     fillValue: 0.9, // قيمة الإشغال UEL/kg MS
     price: 0.32,
     availability: 1500,
@@ -608,6 +671,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 5.0,
     potassium: 13,
     sodium: 0.2,
+    pdin: 112, // INRA-CIRAD-AFZ "Wheat bran"
+    calciumAbsorbable: 0.8, // g/kg MS
+    phosphorusAbsorbable: 8.2, // g/kg MS
+    chloride: 0.9, // g Cl/kg MS
+    sulfur: 2.1, // g S/kg MS
     fillValue: 0.95, // قيمة الإشغال UEL/kg MS
     price: 0.18,
     availability: 3000,
@@ -665,6 +733,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 2.0,
     potassium: 6,
     sodium: 3.5,
+    pdin: 64, // INRA-CIRAD-AFZ "Beet pulp, dried"
+    calciumAbsorbable: 2.9, // g/kg MS
+    phosphorusAbsorbable: 0.9, // g/kg MS
+    chloride: 0.5, // g Cl/kg MS
+    sulfur: 2.4, // g S/kg MS
     fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.16,
     availability: 4000,
@@ -693,6 +766,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 3.5,
     potassium: 35,
     sodium: 1.5,
+    pdin: 33, // INRA-CIRAD-AFZ "Molasses, sugarcane"
+    calciumAbsorbable: 5, // g/kg MS
+    phosphorusAbsorbable: 0.5, // g/kg MS
+    chloride: 22, // g Cl/kg MS
+    sulfur: 7.2, // g S/kg MS
     fillValue: 0.5, // قيمة الإشغال UEL/kg MS
     price: 0.12,
     availability: 2000,
@@ -748,6 +826,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 4.0,
     potassium: 8,
     sodium: 0.2,
+    pdin: 145, // INRA-CIRAD-AFZ "Linseed, whole"
+    calciumAbsorbable: 1.6, // g/kg MS
+    phosphorusAbsorbable: 4.6, // g/kg MS
+    chloride: 0.5, // g Cl/kg MS
+    sulfur: 3, // g S/kg MS
     fillValue: 0.8, // قيمة الإشغال UEL/kg MS
     price: 0.55,
     availability: 500,
@@ -855,6 +938,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 2,
     potassium: 0,
     sodium: 0,
+    pdin: 0, // INRA-CIRAD-AFZ "Calcium carbonate"
+    calciumAbsorbable: 147, // g/kg MS
+    phosphorusAbsorbable: 0, // g/kg MS
+    chloride: 0.6, // g Cl/kg MS
+    sulfur: 0.7, // g S/kg MS
     fillValue: 0.02, // قيمة الإشغال UEL/kg MS
     price: 0.15,
     availability: 2000,
@@ -880,6 +968,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 1,
     potassium: 0,
     sodium: 0,
+    pdin: 0, // INRA-CIRAD-AFZ "Dicalcium phosphate dihydrate"
+    calciumAbsorbable: 115, // g/kg MS
+    phosphorusAbsorbable: 119, // g/kg MS
+    chloride: 2.3, // g Cl/kg MS
+    sulfur: 0, // g S/kg MS
     fillValue: 0.02, // قيمة الإشغال UEL/kg MS
     price: 0.60,
     availability: 1000,
@@ -905,6 +998,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 0,
     potassium: 0,
     sodium: 390,
+    pdin: 0, // INRA-CIRAD-AFZ "Sodium chloride"
+    calciumAbsorbable: 0, // g/kg MS
+    phosphorusAbsorbable: 0, // g/kg MS
+    chloride: 587, // g Cl/kg MS
+    sulfur: 0, // g S/kg MS
     fillValue: 0.02, // قيمة الإشغال UEL/kg MS
     price: 0.10,
     availability: 3000,
@@ -930,6 +1028,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 550,
     potassium: 0,
     sodium: 0,
+    pdin: 0, // INRA-CIRAD-AFZ "Magnesium oxide"
+    calciumAbsorbable: 0, // g/kg MS
+    phosphorusAbsorbable: 0, // g/kg MS
+    chloride: 0, // g Cl/kg MS
+    sulfur: 0, // g S/kg MS
     fillValue: 0.02, // قيمة الإشغال UEL/kg MS
     price: 0.50,
     availability: 500,
@@ -1010,6 +1113,11 @@ export const DEFAULT_FEED_LIBRARY = [
     magnesium: 0,
     potassium: 0,
     sodium: 270,
+    pdin: 0, // INRA-CIRAD-AFZ "Sodium bicarbonate"
+    calciumAbsorbable: 0, // g/kg MS
+    phosphorusAbsorbable: 0, // g/kg MS
+    chloride: 0.3, // g Cl/kg MS
+    sulfur: 0, // g S/kg MS
     fillValue: 0.05, // قيمة الإشغال UEL/kg MS
     price: 0.40,
     availability: 500,

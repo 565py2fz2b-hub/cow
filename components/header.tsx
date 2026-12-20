@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button"
 
 interface HeaderProps {
   onMenuClick: () => void
+  farmName?: string
+  consultantName?: string
 }
 
-export function Header({ onMenuClick }: HeaderProps) {
+export function Header({ onMenuClick, farmName, consultantName }: HeaderProps) {
   return (
     <header className="fixed left-0 right-0 top-0 z-50 h-16 border-b border-emerald-900/10 bg-[#fbf8f1]/80 shadow-[0_8px_30px_-18px_hsl(160_35%_20%/0.45)] backdrop-blur-xl lg:pl-64 print:hidden">
       <div className="flex h-full items-center justify-between gap-2 px-3 sm:px-4 lg:px-6">
@@ -40,7 +42,9 @@ export function Header({ onMenuClick }: HeaderProps) {
                 </span>
               </h1>
               <p className="truncate text-[11px] font-medium text-emerald-900/60 sm:text-xs">
-                Professional Edition v7 • by Alaeddine
+                {farmName
+                  ? `${farmName}${consultantName ? ` • ${consultantName}` : ""}`
+                  : "Professional Edition v7 • by Alaeddine"}
               </p>
             </div>
           </div>
