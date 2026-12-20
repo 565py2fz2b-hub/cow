@@ -60,7 +60,8 @@
           "phosphorusAbsorbable": 45.080771883426
         },
         "intakeCapacity": 21.803046025743,
-        "intakeCapacityUEL": 16.724996069854
+        "intakeCapacityUEL": 16.724996069854,
+        "waterLiters": 95.819117323249
       }
     },
     "dry": {
@@ -122,7 +123,8 @@
           "phosphorusAbsorbable": 12.536
         },
         "intakeCapacity": 13.6,
-        "intakeCapacityUEL": 14.59653772588
+        "intakeCapacityUEL": 14.59653772588,
+        "waterLiters": 56.838
       }
     },
     "growingHeifer": {
@@ -184,7 +186,8 @@
           "phosphorusAbsorbable": 11.2274
         },
         "intakeCapacity": 7.14,
-        "intakeCapacityUEL": 7.48
+        "intakeCapacityUEL": 7.48,
+        "waterLiters": 63.9852
       }
     },
     "closeUpHeifer": {
@@ -246,7 +249,8 @@
           "phosphorusAbsorbable": 18.5272
         },
         "intakeCapacity": 10.92,
-        "intakeCapacityUEL": 11.44
+        "intakeCapacityUEL": 11.44,
+        "waterLiters": 70.3356
       }
     }
   },
@@ -281,7 +285,8 @@
           "phosphorusAbsorbable": 85.225236053848
         },
         "intakeCapacity": 42.137622037196,
-        "intakeCapacityUEL": 33.02039504276
+        "intakeCapacityUEL": 33.02039504276,
+        "waterLiters": 185.571205022489
       },
       "analysis": {
         "shouldWarn": false,
@@ -343,7 +348,8 @@
           "phosphorusAbsorbable": 35.134784628382
         },
         "intakeCapacity": 25.86240069053,
-        "intakeCapacityUEL": 27.301105848014
+        "intakeCapacityUEL": 27.301105848014,
+        "waterLiters": 111.428833160091
       },
       "analysis": {
         "shouldWarn": false,
@@ -402,6 +408,9 @@
       "substitutionRate": 0.55,
       "foragePercent": 0,
       "starchPercent": 0,
+      "rumenDegradableStarchPercent": 0,
+      "groundForagePercent": 0,
+      "concentratePercent": 0,
       "sugarsPercent": 0,
       "etherExtractPercent": 0,
       "forageNdfPercent": 0,
@@ -518,6 +527,9 @@
       "substitutionRate": 0.55,
       "foragePercent": 57.162071284465,
       "starchPercent": null,
+      "rumenDegradableStarchPercent": null,
+      "groundForagePercent": 0,
+      "concentratePercent": 42.030934767989,
       "sugarsPercent": null,
       "etherExtractPercent": null,
       "forageNdfPercent": 25.722932078009,

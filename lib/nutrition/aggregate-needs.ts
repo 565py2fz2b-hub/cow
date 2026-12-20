@@ -1,7 +1,7 @@
 import type { Cow, NutritionNeeds } from "@/types"
 
 import { getSafeNonNegativeNumber } from "./numeric"
-import { calculateEnergyNeeds, calculateProteinNeeds, calculateMineralNeeds, calculateAbsorbableMineralNeeds, calculateIntakeCapacity, calculateIntakeCapacityUEL, type EnergyNeedsOptions } from "./cow-needs"
+import { calculateEnergyNeeds, calculateProteinNeeds, calculateMineralNeeds, calculateAbsorbableMineralNeeds, calculateIntakeCapacity, calculateWaterNeeds, calculateIntakeCapacityUEL, type EnergyNeedsOptions } from "./cow-needs"
 
 // ==========================================
 // تجميع احتياجات المجموعة
@@ -35,6 +35,8 @@ export function getAggregateNeeds(
   // سعة إشغال UEL/يوم (INRA 2018) — للتحقق من العليقة وحاسبة F+C1+C2
   // سعة الكغ الفعلية = intakeCapacityUEL ÷ قيمة إشغال العليقة
   intakeCapacityUEL: number
+  // ماء شرب حر تقديري (لتر/يوم، Murphy 1983) — انظر cow-needs
+  waterLiters: number
 } {
   const energy: NutritionNeeds = {
     maintenance: 0,
@@ -68,6 +70,7 @@ export function getAggregateNeeds(
 
   let intakeCapacity = 0
   let intakeCapacityUEL = 0
+  let waterLiters = 0
 
   const safeCows = Array.isArray(cows) ? cows.filter(Boolean) : []
   if (safeCows.length === 0) {
@@ -78,6 +81,7 @@ export function getAggregateNeeds(
       mineralsAbsorbable,
       intakeCapacity,
       intakeCapacityUEL,
+      waterLiters,
     }
   }
 
@@ -208,6 +212,11 @@ export function getAggregateNeeds(
           dietPdiPerUfl
         )
       )
+
+    waterLiters +=
+      getSafeNonNegativeNumber(
+        calculateWaterNeeds(cow)
+      )
   })
 
   return {
@@ -217,5 +226,6 @@ export function getAggregateNeeds(
     mineralsAbsorbable,
     intakeCapacity,
     intakeCapacityUEL,
+    waterLiters,
   }
 }

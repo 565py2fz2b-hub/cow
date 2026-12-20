@@ -34,6 +34,12 @@ export interface RationValidationResult {
   // قيود مكوّنات/مغذيات (% من MS العليقة): النشا/السكريات/الدهن
   // null عند غياب الحقل عن أي مكوّن مستعمل (فحص ناقص مصرّح به)
   starchPercent: number | null
+  // نشا متحلل كرشيًا % MS (نشا × معامل تحلل الحبة)؛ null
+  // عند غياب النشا أو معامل التحلل عن مكوّن مستعمل
+  rumenDegradableStarchPercent: number | null
+  // خشن مطحون % من MS العليقة ومركّز % MS (فحص الاجترار)
+  groundForagePercent: number
+  concentratePercent: number
   sugarsPercent: number | null
   etherExtractPercent: number | null
   forageNdfPercent: number

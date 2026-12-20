@@ -109,6 +109,8 @@ function isFeedIngredient(value: unknown): value is FeedIngredient {
   return (
     hasStrings(value, ["id", "name"]) &&
     isOneOf(value.type, ["forage", "concentrate", "mineral", "supplement"]) &&
+    (value.forageForm === undefined ||
+      isOneOf(value.forageForm, ["long", "chopped", "ground"])) &&
     hasFiniteNumbers(value, [
       "dryMatter",
       "crudeProtein",
@@ -128,7 +130,7 @@ function isFeedIngredient(value: unknown): value is FeedIngredient {
     optionalFieldsValid(
       value,
       ["nameAr", "nameFr", "source", "description", "notes", "analysisDate"],
-      ["fillValue", "substitutionRate", "pdin", "calciumAbsorbable", "phosphorusAbsorbable", "starch", "sugars", "etherExtract"],
+      ["fillValue", "substitutionRate", "pdin", "calciumAbsorbable", "phosphorusAbsorbable", "starch", "sugars", "etherExtract", "starchRumenDegradability"],
       ["labAnalysis"]
     )
   )

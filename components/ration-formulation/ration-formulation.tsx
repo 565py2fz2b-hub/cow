@@ -22,6 +22,7 @@ import type { Cow, Ration } from "@/types"
 import type { RationFormulationProps } from "./types"
 import { TargetSelector } from "./target-selector"
 import { SaveRationCard } from "./save-ration-card"
+import { RationTransitionCard } from "./ration-transition-card"
 import { SavedRations } from "./saved-rations"
 import { IngredientDialog } from "./ingredient-dialog"
 import { NutritionNeedsCard } from "./nutrition-needs-card"
@@ -369,6 +370,9 @@ export function RationFormulation({
 
           {/* نتيجة التحليل */}
           <RationAnalysis {...{ analysisResult, aggregateNeeds, headCount, averageSummary, intakeUtilization, forageLevel, calciumRatio, calciumToPhosphorusRatio }} />
+{/* خطة الانتقال التدريجي 10 أيام */}
+      <RationTransitionCard {...{ currentRation, rations, feedLibrary }} />
+
 {/* حفظ العليقة */}
       <SaveRationCard {...{ currentRation, rationName, setRationName, handleSaveRation, targetIsMixed }} />
 

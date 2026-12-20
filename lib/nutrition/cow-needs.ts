@@ -1238,3 +1238,53 @@ export function calculateAbsorbableMineralNeeds(
     growth,
   }
 }
+
+// ==========================================
+// ماء الشرب الحر (لتر/يوم)
+// معادلة Murphy et al. 1983 المعتمدة في NRC 2001:
+// FWI = 15.99 + 1.58×DMI + 0.90×حليب + 0.05×Na(غ)
+//       + 1.20×الحرارة الصغرى (°C)
+// المقرر يعدّ الماء احتياجًا نوعيًا بلا معادلة، فهذه
+// الصيغة المنشورة هي الأساس. الافتراضات مصرّح بها في
+// INRA_STANDARDS.WATER: DMI من سعة الاستهلاك المتوقعة،
+// Na عند 0.2% من MS، حرارة صغرى مرجعية 15°C. المعادلة
+// مشتقة على حلوب هولشتاين؛ لغير الحلوب تقدير تقريبي.
+// ==========================================
+
+export interface WaterNeedsOptions {
+  dryMatterIntakeKg?: number
+  sodiumIntakeG?: number
+  minTemperatureC?: number
+}
+
+export function calculateWaterNeeds(
+  cow: Cow,
+  options: WaterNeedsOptions = {}
+): number {
+  const standard = INRA_STANDARDS.WATER
+  const dryMatterIntake =
+    options.dryMatterIntakeKg !== undefined &&
+    Number.isFinite(options.dryMatterIntakeKg)
+      ? getSafeNonNegativeNumber(options.dryMatterIntakeKg)
+      : calculateIntakeCapacity(cow)
+  const sodiumIntake =
+    options.sodiumIntakeG !== undefined &&
+    Number.isFinite(options.sodiumIntakeG)
+      ? getSafeNonNegativeNumber(options.sodiumIntakeG)
+      : dryMatterIntake *
+        standard.DEFAULT_SODIUM_G_PER_KG_DM
+  const minTemperature =
+    options.minTemperatureC !== undefined &&
+    Number.isFinite(options.minTemperatureC)
+      ? options.minTemperatureC
+      : standard.DEFAULT_MIN_TEMP_C
+
+  const water =
+    standard.INTERCEPT +
+    standard.PER_KG_DMI * dryMatterIntake +
+    standard.PER_KG_MILK * getSafeMilkProduction(cow) +
+    standard.PER_G_SODIUM * sodiumIntake +
+    standard.PER_C_MIN_TEMP * minTemperature
+
+  return Math.max(0, water)
+}

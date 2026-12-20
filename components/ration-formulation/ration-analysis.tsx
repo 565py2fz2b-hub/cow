@@ -117,6 +117,32 @@ export function RationAnalysis(props: any) {
                   </div>
                 </div>
 
+                {/* نشا كلي ومتحلل كرشيًا (مقرر Nutrition animale) */}
+                <div className="grid grid-cols-2 gap-3 text-sm">
+                  <div className="rounded bg-amber-50 p-3 text-center">
+                    <p className="text-xs text-gray-600">النشا الكلي % MS</p>
+                    <p className="text-xl font-bold">
+                      {analysisResult.starchPercent !== null &&
+                      analysisResult.starchPercent !== undefined
+                        ? `${analysisResult.starchPercent.toFixed(1)}%`
+                        : "غير مكتمل البيانات"}
+                    </p>
+                  </div>
+                  <div className="rounded bg-orange-50 p-3 text-center">
+                    <p className="text-xs text-gray-600">
+                      نشا متحلل كرشيًا % MS (حد عملي 20%)
+                    </p>
+                    <p className="text-xl font-bold">
+                      {analysisResult.rumenDegradableStarchPercent !==
+                        null &&
+                      analysisResult.rumenDegradableStarchPercent !==
+                        undefined
+                        ? `${analysisResult.rumenDegradableStarchPercent.toFixed(1)}%`
+                        : "غير مكتمل البيانات"}
+                    </p>
+                  </div>
+                </div>
+
                 {/* مؤشرات التوازن */}
                 <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-3">
                   <div className="rounded-lg border p-3">

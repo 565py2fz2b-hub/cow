@@ -37,7 +37,7 @@ export function NutritionNeedsCard(props: any) {
                 </div>
               )}
 
-              <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
+              <div className="grid grid-cols-2 gap-4 md:grid-cols-5">
                 <div className="rounded-lg border border-amber-200 bg-white p-3 text-center">
                   <p className="text-xs text-gray-600">
                     سعة الاستهلاك MS
@@ -145,7 +145,37 @@ export function NutritionNeedsCard(props: any) {
                     </p>
                   )}
                 </div>
+
+                <div className="rounded-lg border border-sky-200 bg-white p-3 text-center">
+                  <p className="text-xs text-gray-600">
+                    ماء الشرب / Eau
+                  </p>
+
+                  <p className="text-2xl font-bold text-sky-900">
+                    {(aggregateNeeds.waterLiters ?? 0).toFixed(0)}
+
+                    <span className="ml-1 text-xs">
+                      L
+                    </span>
+                  </p>
+
+                  {headCount > 1 && (
+                    <p className="mt-1 text-xs text-sky-700">
+                      {(
+                        (aggregateNeeds.waterLiters ?? 0) /
+                        safeHeadCount
+                      ).toFixed(0)}{" "}
+                      L / tête
+                    </p>
+                  )}
+                </div>
               </div>
+
+              <p className="text-xs text-gray-600">
+                ماء الشرب تقدير بمعادلة Murphy et al. 1983 (NRC 2001) من المادة
+                الجافة المتوقعة والحليب، بافتراض صوديوم 0.2% من MS وحرارة صغرى
+                مرجعية 15°C — يرتفع فعليًا مع الحرارة والصوديوم.
+              </p>
 
               <div className="grid grid-cols-1 gap-3 text-sm md:grid-cols-2">
                 <div className="rounded-lg border bg-white p-3">
