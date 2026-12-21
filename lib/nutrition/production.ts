@@ -263,7 +263,7 @@ function generateStageRecommendations(cow: Cow, stage: string): string[] {
   }
   
   // توصيات حسب الحمل
-  if (cow.pregnancyStatus === "pregnant" && cow.daysPregnant) {
+  if (cow.pregnancyStatus !== "open" && cow.daysPregnant) {
     if (cow.daysPregnant > 250) {
       recommendations.push("🤰 حامل متقدم: ابدأ التحضير للولادة")
     }

@@ -276,12 +276,33 @@ function isProductionGroup(value: unknown): value is ProductionGroup {
   )
 }
 
+// ترحيل بيانات قديمة حُفظت قبل كتابة updatedAt (عجول أُنشئت من
+// إدارة العجول، وعلائق قديمة): نملأ updatedAt من createdAt بدل
+// إسقاط السجل كاملًا وفقدان بيانات المستخدم عند إعادة التحميل
+// أو استعادة نسخة احتياطية.
+function migrateMissingUpdatedAt(raw: unknown): unknown {
+  if (!Array.isArray(raw)) return raw
+  return raw.map((entry) => {
+    if (!isRecord(entry)) return entry
+    if (typeof entry.updatedAt === "string") return entry
+    const fallback =
+      typeof entry.createdAt === "string"
+        ? entry.createdAt
+        : typeof entry.birthDate === "string"
+          ? entry.birthDate
+          : undefined
+    return fallback ? { ...entry, updatedAt: fallback } : entry
+  })
+}
+
 export const validateStoredCows = (raw: unknown) => filterValid(raw, isCow)
 export const validateStoredFeedLibrary = (raw: unknown) =>
   filterValid(raw, isFeedIngredient)
-export const validateStoredRations = (raw: unknown) => filterValid(raw, isRation)
+export const validateStoredRations = (raw: unknown) =>
+  filterValid(migrateMissingUpdatedAt(raw), isRation)
 export const validateStoredHealthRecords = (raw: unknown) =>
   filterValid(raw, isHealthRecord)
-export const validateStoredCalves = (raw: unknown) => filterValid(raw, isCalf)
+export const validateStoredCalves = (raw: unknown) =>
+  filterValid(migrateMissingUpdatedAt(raw), isCalf)
 export const validateStoredProductionGroups = (raw: unknown) =>
   filterValid(raw, isProductionGroup)

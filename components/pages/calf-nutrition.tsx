@@ -178,6 +178,7 @@ export function CalfNutrition({ calves, setCalves }: CalfNutritionProps) {
                     ...(calf.weightHistory || []),
                     { date: new Date().toISOString(), weight },
                   ],
+                  updatedAt: new Date().toISOString(),
                 }
                 setCalves(calves.map(c => (c.id === calfId ? updatedCalf : c)))
               }

@@ -17,6 +17,7 @@ import {
   isSaltFeed,
 } from "./feed-classification"
 import { isLactatingCowAnimal } from "./animal-classification"
+import { getEffectiveStarchCaps } from "./clinical-risk"
 
 // ==========================================
 // التحقق من توازن العليقة
@@ -1436,13 +1437,23 @@ export function validateRation(
     // الأدنى وحده للسقف تجاوز مؤكد يُسقط «متوازنة
     // بالكامل»؛ ودون السقف مع تغطية ناقصة يُعرض حدًا
     // أدنى/ناقص التغطية لا قيمة مكتملة صامتة
+    // سقوف النشا الفعالة: مشددة عند بقرة طازجة عالية خطر
+    // الكيتوزية، فتجاوزها المؤكد يُسقط «متوازنة» كأي سقف
+    // كرش آخر بدل وسم مطمئن على نشا عدواني (H-01)
+    const starchCaps = getEffectiveStarchCaps(safeTargetCows)
+    const starchLabel = starchCaps.freshKetosisRisk
+      ? "النشا (سقف طازجة كيتوزية)"
+      : "النشا"
+    const rumenStarchLabel = starchCaps.freshKetosisRisk
+      ? "النشا المتحلل كرشيًا (سقف طازجة كيتوزية)"
+      : "النشا المتحلل كرشيًا"
     const capWarnings: Array<
       [number, number, string, number]
     > = [
       [molassesPercent, rationConstraints.MOLASSES_MAX_PERCENT, "الدبس", 100],
       [cottonseedPercent, rationConstraints.COTTONSEED_MAX_PERCENT, "كسبة القطن", 100],
-      [rumenLowerBounds.starchPercent, rationConstraints.STARCH_MAX_PERCENT, "النشا", rumenCoverage.starchPercent],
-      [rumenLowerBounds.rumenDegradableStarchPercent, rationConstraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT, "النشا المتحلل كرشيًا", rumenCoverage.rumenDegradableStarchPercent],
+      [rumenLowerBounds.starchPercent, starchCaps.starchMaxPercent, starchLabel, rumenCoverage.starchPercent],
+      [rumenLowerBounds.rumenDegradableStarchPercent, starchCaps.rumenDegradableStarchMaxPercent, rumenStarchLabel, rumenCoverage.rumenDegradableStarchPercent],
       [rumenLowerBounds.sugarsPercent, rationConstraints.SUGARS_MAX_PERCENT, "السكريات", rumenCoverage.sugarsPercent],
       [rumenLowerBounds.etherExtractPercent, rationConstraints.ETHER_EXTRACT_MAX_PERCENT, "الدهن الخام", rumenCoverage.etherExtractPercent],
     ]
@@ -1465,6 +1476,14 @@ export function validateRation(
           `ℹ️ ${label}: حد أدنى معروف ${percent.toFixed(1)}% DM — ناقص التغطية (${coverage.toFixed(0)}% من DM)، فلا يُحسم بقاؤه دون سقف ${cap}%`
         )
       }
+    }
+    if (starchCaps.freshKetosisRisk) {
+      warnings.push(
+        `🔴 بقرة طازجة عالية خطر الكيتوزية: سقفا نشا مشددان مطبقان (نشا ≤${starchCaps.starchMaxPercent}% ونشا متحلل كرشيًا ≤${starchCaps.rumenDegradableStarchMaxPercent}% DM؛ الحد الأدنى المعروف ${rumenLowerBounds.starchPercent.toFixed(1)}%/${rumenLowerBounds.rumenDegradableStarchPercent.toFixed(1)}%) — لا تُسدّ الطاقة بنشا ذرة عدواني، وافحص BHB وراقب الابتلاع وBCS`
+      )
+      recommendations.push(
+        "فضّل لب البنجر والدهن المحمي ضمن سقوفهما والخشن الفعّال على رفع الذرة/الشعير، وأعد فحص BHB قبل أي رفع نشا"
+      )
     }
     // تضاد K×Mg (PR #27): بوتاسيوم مرتفع يضعف امتصاص Mg
     if (

@@ -7,6 +7,7 @@ import { analyzeGroupAllotment } from "./group-allotment"
 import { analyzeSubstitution, calculateRationCost, dedupeFeeds } from "./ration-totals"
 import {
   baseFeedKey,
+  excludeSeededLabLots,
   getRumenStarchDegradability,
   isBeetPulpFeed,
   isBicarbonateFeed,
@@ -20,6 +21,7 @@ import {
 import { INRA_STANDARDS } from "@/data/nutrition"
 import { validateRation } from "./ration-validation"
 import { getEstimatedMobilisation } from "./cow-needs"
+import { getEffectiveStarchCaps } from "./clinical-risk"
 
 // ==========================================
 // تحسين العليقة حسب نوع الحيوان
@@ -57,7 +59,7 @@ export function optimizeRation(
     return []
   }
 
-  const availableFeeds =
+  const availableFeeds = excludeSeededLabLots(
     safeFeedLibrary.filter(
       (feed) =>
         getSafeNonNegativeNumber(
@@ -68,6 +70,7 @@ export function optimizeRation(
           -1
         ) >= 0
     )
+  )
 
   if (
     availableFeeds.length === 0
@@ -331,6 +334,14 @@ export function optimizeRation(
               ingredient.magnesium
             )
 
+          totals.ndf +=
+            quantity *
+            (Math.min(
+              100,
+              getSafeNonNegativeNumber(ingredient.ndf)
+            ) /
+              100)
+
           if (
             ingredient.type ===
             "forage"
@@ -399,6 +410,7 @@ export function optimizeRation(
           magnesium: 0,
           forage: 0,
           forageNdf: 0,
+          ndf: 0,
           starch: 0,
           rumenDegradableStarch: 0,
           sugars: 0,
@@ -447,6 +459,9 @@ export function optimizeRation(
   // ========================================
 
   const constraints = INRA_STANDARDS.RATION_CONSTRAINTS
+  // سقوف نشا فعالة: مشددة (22/17%) عند بقرة طازجة عالية
+  // خطر الكيتوزية في المجموعة، وإلا العامة (28/20%)
+  const starchCaps = getEffectiveStarchCaps(safeTargetCows)
 
   // مبدأ بداية الإدرار: عند تعبئة تقديرية (ΔBW غائب،
   // DIM≤60) لا يجوّع المحسّن بقرة لديها سعة أكل — الهدف
@@ -636,13 +651,19 @@ export function optimizeRation(
     if (quantities.length === 0) return 0
     const capKg = isPhosphateFeed(feed)
       ? Math.min(
-          constraints.PHOSPHATE_MAX_KG_PER_HEAD *
-            safeTargetCows.length,
+          Math.max(
+            constraints.PHOSPHATE_MAX_KG_PER_HEAD *
+              safeTargetCows.length,
+            referenceDryMatter * 0.005
+          ),
           (referenceDryMatter *
             constraints.PHOSPHATE_MAX_PERCENT) /
             100
         )
-      : 0.25 * safeTargetCows.length
+      : Math.max(
+          0.25 * safeTargetCows.length,
+          referenceDryMatter * 0.012
+        )
     let quantity = Math.max(
       0,
       Math.min(
@@ -704,7 +725,7 @@ export function optimizeRation(
       return false
     }
     const checks: Array<[number | undefined, number, number]> = [
-      [feed.starch, totals.starch, constraints.STARCH_MAX_PERCENT],
+      [feed.starch, totals.starch, starchCaps.starchMaxPercent],
       [feed.sugars, totals.sugars, constraints.SUGARS_MAX_PERCENT],
       [
         feed.etherExtract,
@@ -741,7 +762,7 @@ export function optimizeRation(
       if (
         projectedRumenStarch >
         nutrientCapKg(
-          constraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT
+          starchCaps.rumenDegradableStarchMaxPercent
         ) +
           1e-9
       ) {
@@ -858,7 +879,7 @@ export function optimizeRation(
       [
         getSafeNonNegativeNumber(feed.phosphorus),
         totals.phosphorus,
-        mineralNeeds.phosphorus * 1.3,
+        mineralNeeds.phosphorus * 1.15,
         weights.PHOSPHORUS,
       ],
       [
@@ -894,6 +915,38 @@ export function optimizeRation(
       }
     }
     return 1 + penalty
+  }
+
+
+  // عقوبة كسر أرضية NDF الكلي (32% للحلوب) أثناء الملء
+  // الجشع: كثافة NDF المطلوبة في المادة الجافة المتبقية
+  // للبلوغ 32.3% من المرجع؛ علف دونها (ذرة 10%، صويا
+  // 12%) يُعاقب تربيعيًا بقدر عجزه عنها فيُفضَّل لب بنجر/
+  // شعير/نخالة عند ضيق الميزانية. بلا هذا كسرت عليقات
+  // بداية الإدرار الأرضية (29.6–31.4%) بعد تصحيح PDIE
+  // لأن كمية الصويا/الذرة اللازمة ارتفعت.
+  const fiberPenaltyDivisor = (
+    feed: FeedIngredient,
+    totals: ReturnType<typeof calculateTotals>
+  ): number => {
+    if (!allLactatingCows) return 1
+    const remainingDryMatter = Math.max(
+      referenceDryMatter * 0.01,
+      referenceDryMatter - totals.dryMatter
+    )
+    const neededNdfPercent =
+      ((0.323 * referenceDryMatter - totals.ndf) /
+        remainingDryMatter) *
+      100
+    if (neededNdfPercent <= 0) return 1
+    const feedNdf = Math.min(
+      100,
+      getSafeNonNegativeNumber(feed.ndf)
+    )
+    if (feedNdf >= neededNdfPercent) return 1
+    const deficitRatio =
+      (neededNdfPercent - feedNdf) / neededNdfPercent
+    return 1 + 8 * deficitRatio * deficitRatio
   }
 
   // اشتباه SARA من انقلاب TB/TP<1.00 عند أي حلوب منتجة:
@@ -1093,6 +1146,7 @@ export function optimizeRation(
                     : 0)) /
                 (Math.sqrt(getPriceDenominator(feed)) *
                   mineralPenaltyDivisor(feed, totals) *
+                  fiberPenaltyDivisor(feed, totals) *
                   fastStarchPenaltyDivisor(feed))
               : (effectiveEnergyWeight *
                   getSafeNonNegativeNumber(feed.ufl) +
@@ -1100,6 +1154,7 @@ export function optimizeRation(
                     (effectiveProteinDensity(feed) / 100)) /
                 (getPriceDenominator(feed) *
                   mineralPenaltyDivisor(feed, totals) *
+                  fiberPenaltyDivisor(feed, totals) *
                   fastStarchPenaltyDivisor(feed))
           return score(second) - score(first)
         })
@@ -1392,7 +1447,7 @@ export function optimizeRation(
   // تكميل معدني لغير الحلوب: اختيار مكمل واحد أولًا قد
   // يغطي أكبر عجز (Mg عند Nora-G بعد رفع هدف Close-up)
   // ويترك عجزًا آخر (P)؛ حلقة تكميل كالتي للحلوب بعد
-  // الاستبدال، بسقف إجمالي الأكبر بين 350غ/رأس و1.5% MS دون ملح/بريمكس
+  // الاستبدال، بسقف إجمالي الأكبر بين 350غ/رأس و1.8% MS دون ملح/بريمكس
   // ========================================
 
   if (!allLactatingCows) {
@@ -1489,16 +1544,24 @@ export function optimizeRation(
     const grossEnergyBalance = (
       result: ReturnType<typeof validateRation>
     ) => {
-      const gross = result.energyNeeds.total + estimatedMobilisation
+      const gross =
+        (result.energyNeeds.total + estimatedMobilisation) *
+        leadFactor
       return gross > 0
         ? ((result.totalUFL - gross) / gross) * 100
         : result.energyBalance
     }
+    // بروتين مقابل هدف القيادة أيضًا: توازن مقابل المتوسط
+    // وحده يوقف التكثيف وبقرة القمة عند −5% بروتين
+    const leadProteinBalance = (
+      result: ReturnType<typeof validateRation>
+    ) =>
+      ((1 + result.proteinBalance / 100) / leadFactor - 1) * 100
     const deficitScore = (
       result: ReturnType<typeof validateRation>
     ) =>
       Math.max(0, -grossEnergyBalance(result)) +
-      Math.max(0, -result.proteinBalance)
+      Math.max(0, -leadProteinBalance(result))
 
     for (let guard = 0; guard < 120; guard += 1) {
       validation = validateRation(
@@ -1508,7 +1571,10 @@ export function optimizeRation(
       )
       const currentScore = deficitScore(validation)
       if (
-        currentScore <= 1 ||
+        // مجموعة بعامل قيادة: التوقف عند عجز قيادة ~3.5%
+        // لا 1% — استهداف المئوي 80 كاملًا في مجموعة صغيرة
+        // يفرط في إطعام أدناها فوق +12% (C07/C11)
+        currentScore <= (leadFactor > 1 ? 3.5 : 1) ||
         validation.foragePercent <= 45.5 ||
         validation.forageNdfPercent <= 19.5
       ) {
@@ -1605,9 +1671,9 @@ export function optimizeRation(
           trialValidation.phosphorusBalance <= 32 &&
           trialValidation.magnesiumPercent <= 0.52 &&
           trialValidation.rumenLowerBounds.starchPercent <=
-            constraints.STARCH_MAX_PERCENT + 0.1 &&
+            starchCaps.starchMaxPercent + 0.1 &&
           trialValidation.rumenLowerBounds.rumenDegradableStarchPercent <=
-            constraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT +
+            starchCaps.rumenDegradableStarchMaxPercent +
               0.1 &&
           trialValidation.rumenLowerBounds.sugarsPercent <=
             constraints.SUGARS_MAX_PERCENT + 0.1 &&
@@ -1726,7 +1792,7 @@ export function optimizeRation(
         const currentScore = deficitScore(validation)
         if (
           proteinMode
-            ? validation.proteinBalance >= -5 ||
+            ? leadProteinBalance(validation) >= -5 ||
               validation.forageNdfPercent <= 19.5
             : grossEnergyBalance(validation) >=
                 energyThresholdPercent ||
@@ -1878,12 +1944,12 @@ export function optimizeRation(
                 trialValidation.rumenLowerBounds.starchPercent,
                 knownStarch
               ) <=
-                constraints.STARCH_MAX_PERCENT + 0.1 &&
+                starchCaps.starchMaxPercent + 0.1 &&
               Math.max(
                 trialValidation.rumenLowerBounds.rumenDegradableStarchPercent,
                 knownRumenStarch
               ) <=
-                constraints.RUMEN_DEGRADABLE_STARCH_MAX_PERCENT +
+                starchCaps.rumenDegradableStarchMaxPercent +
                   0.1 &&
               Math.max(
                 trialValidation.rumenLowerBounds.sugarsPercent,
@@ -1950,14 +2016,14 @@ export function optimizeRation(
 
     // ذرة/مركّزات أكثف أولًا عند عجز أعمق من −1.5%، ثم
     // الدهن المحمي فقط إن بقي العجز أعمق من −2.5%
-    densifyConcentrates(false, -1.5)
+    densifyConcentrates(false, leadFactor > 1 ? -4 : -1.5)
     // تكثيف بروتيني مركّز←مركّز أكثف PDI (شعير/لب بنجر
     // ←صويا/كولزا/قطن ضمن سقوفها) عند عجز بروتين أعمق
     // من −5% ولو بقي الخشن >47%: نسبة الخشن لا تتغير
     // بهذا الاستبدال، وحصره بحد الخشن كان يترك بكيرة/
     // جيرسي مبكرة بعجز −20..−27% رغم هامش NDF واسع
     densifyConcentrates(false, 0, 32.3, true)
-    densifyConcentrates(true, -2.5, 32.15)
+    densifyConcentrates(true, leadFactor > 1 ? -6 : -2.5, 32.15)
     validation = validateRation(
       safeTargetCows,
       optimized,
@@ -1967,7 +2033,7 @@ export function optimizeRation(
     // تكميل معدني بعد الاستبدال: تقليل الخشن قد يفتح عجز
     // Ca/P لم يكن موجودًا عند اختيار المكمل الأول، فيُزاد
     // مكمل مناسب (كربونات/فوسفات ثنائي الكالسيوم) ضمن سقف
-    // عملي إجمالي (الأكبر بين 350غ/رأس و1.5% MS؛ سقف 350 الثابت خنق X05) للمكملات المعدنية غير الملح/البريمكس
+    // عملي إجمالي (الأكبر بين 350غ/رأس و1.8% MS؛ سقف 350 الثابت خنق X05) للمكملات المعدنية غير الملح/البريمكس
     for (let guard = 0; guard < 3; guard += 1) {
       validation = validateRation(
         safeTargetCows,
@@ -2074,11 +2140,20 @@ export function optimizeRation(
           0,
           result.molassesPercent - constraints.MOLASSES_MAX_PERCENT
         )
-      // الطاقة/البروتين مقابل حدود حكم التحقق نفسها
+      // الطاقة/البروتين مقابل حدود حكم التحقق نفسها.
+      // الفائض يُقاس مقابل الإجمالي قبل التعبئة لا الصافي:
+      // بداية الإدرار تستهدف الإجمالي قصدًا، وعقوبة الفائض
+      // مقابل الصافي كانت تفضّل التخفيف بالقش على لب البنجر
+      const grossBalance =
+        result.grossEnergyNeed > 0
+          ? ((result.totalUFL - result.grossEnergyNeed) /
+              result.grossEnergyNeed) *
+            100
+          : result.energyBalance
       score += 2.5 * Math.max(0, -5 - result.energyBalance)
-      score += 1.5 * Math.max(0, result.energyBalance - 10)
-      score += 3 * Math.max(0, result.energyBalance - 5)
-      score += 0.15 * Math.abs(result.energyBalance)
+      score += 1.5 * Math.max(0, grossBalance - 10)
+      score += 3 * Math.max(0, grossBalance - 5)
+      score += 0.15 * Math.abs(grossBalance)
       score += 2.5 * Math.max(0, -5 - result.proteinBalance)
       score += 4 * Math.max(0, result.proteinBalance - 15)
       score += 0.02 * Math.abs(result.proteinBalance - 5)
@@ -2107,6 +2182,18 @@ export function optimizeRation(
             INRA_STANDARDS.FIBER.NDF_MAX_NON_LACTATING
         )
       score += 0.8 * Math.max(0, 45 - result.foragePercent)
+      // أرضية NDF الكلي للحلوب 32.3% (هامش فوق حد التحقق
+      // 32%): كسرها بعد تصحيح PDIE كان يترك عليقات بداية
+      // الإدرار عند 29.6–31.4% بلا إصلاح
+      if (allLactatingCows) {
+        score += 4 * Math.max(0, 32.3 - result.totalNDF)
+        // فائض فوسفور فوق هدف الجودة +15% (حكم التحقق
+        // يسمح +30% لكن الفائض مكلف بيئيًا واقتصاديًا)
+        score += 0.4 * Math.max(0, result.phosphorusBalance - 15)
+        // لا إصلاح ألياف على حساب عجز إجمالي عميق: عجز
+        // مقابل الاحتياج قبل التعبئة أعمق من −5% يُعاقب
+        score += 2 * Math.max(0, -5 - grossBalance)
+      }
       if (result.intakeCapacity > 0) {
         score +=
           4 *
@@ -2133,6 +2220,9 @@ export function optimizeRation(
       const hardViolation =
         result.molassesPercent >
           constraints.MOLASSES_MAX_PERCENT + 1e-9 ||
+        (allLactatingCows &&
+          (result.totalNDF < 32.3 - 1e-9 ||
+            result.phosphorusBalance > 15)) ||
         (allDryCows &&
           (result.totalDM < dryDmTargetKg - 1e-9 ||
             result.proteinBalance > 15 ||
@@ -2162,6 +2252,17 @@ export function optimizeRation(
       const pdi = getSafeNonNegativeNumber(feed.digestibleProtein)
       return feed.type === "forage" ? pdi <= 70 : pdi <= 60
     })
+    // للحلوب: بدائل الإصلاح عالية الألياف (NDF ≥35%: خشن،
+    // لب بنجر، نخالة) لرفع NDF الكلي باستبدال مركّز منخفض
+    // الألياف (ذرة/صويا) دون كسر توازن الطاقة/البروتين —
+    // الدرجة المركبة تحكم القبول خطوة بخطوة
+    const repairInFeeds = allLactatingCows
+      ? selectableFeeds.filter(
+          (feed) =>
+            !isMolassesFeed(feed) &&
+            getSafeNonNegativeNumber(feed.ndf) >= 35
+        )
+      : diluentFeeds
 
     for (let guard = 0; guard < 240; guard += 1) {
       validation = validateRation(
@@ -2201,7 +2302,7 @@ export function optimizeRation(
         )
       })
 
-      for (const diluent of diluentFeeds) {
+      for (const diluent of repairInFeeds) {
         if (getRemainingAvailability(diluent) < stepKg) continue
         const duplicateVersion = optimized.some((component) => {
           const existing = getIngredient(component.ingredientId)

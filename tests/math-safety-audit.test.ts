@@ -279,13 +279,32 @@ test("بند5 فصل E وتنبيه K×Mg وأساس Ca:P", () => {
 
   for (const cow of [base, inra01]) {
     const v = rationOf(cow)
-    assert.ok(v.potassiumPercent > 2.0, `${v.potassiumPercent}`)
-    assert.ok(
+    // بعد تصحيح PDIE واستبعاد دفعات المختبر المزروعة صارت
+    // عليقة المحسّن عند K≈1.9–2.0% فلا تنبيه — التنبيه
+    // يشتعل فقط فوق 2.0% فعلًا، لا افتراضًا
+    assert.equal(
       v.warnings.some((w) => w.includes("تضاد K×Mg")),
-      v.warnings.join(" | ")
+      v.potassiumPercent > 2.0,
+      `${v.potassiumPercent}`
     )
     assert.equal(v.calciumToPhosphorusBasis, "total")
   }
+  // عليقة غنية بسيلاج العشب (K مرتفع) تشعل التنبيه صراحة
+  const grass = library.find((feed) => feed.id === "f2")!
+  const corn = library.find((feed) => feed.id === "c1")!
+  const highK = validateRation(
+    [base],
+    [
+      { ingredientId: grass.id, quantity: 15 },
+      { ingredientId: corn.id, quantity: 5 },
+    ],
+    library
+  )
+  assert.ok(highK.potassiumPercent > 2.0, `${highK.potassiumPercent}`)
+  assert.ok(
+    highK.warnings.some((w) => w.includes("تضاد K×Mg")),
+    highK.warnings.join(" | ")
+  )
 })
 
 test("بند6 IL أسبوع16: الخام 0.977 والمطبق 1.0 بتطبيع أسبوع8", () => {

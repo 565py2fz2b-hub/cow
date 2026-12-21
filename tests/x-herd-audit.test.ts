@@ -112,7 +112,10 @@ test("بند4 برد X13: تنبيه تجمد وأرضية Murphy عند −30",
 })
 
 test("بند5 X10 حمل282: متأخرة بيومين لا خلال ≤3 أيام", () => {
-  const v = rationOf([cow("X10")])
+  // تثبيت «اليوم»: أيام الحمل صريحة وبلا calvingDate حتى لا
+  // يُشتق الحمل من تاريخ الجهاز (قنبلة تاريخ كانت تحمرّ كل
+  // يوم بعد 2026-12-20).
+  const v = rationOf([{ ...cow("X10"), daysPregnant: 282, calvingDate: undefined }])
   assert.ok(
     v.warnings.some((w) => w.includes("متأخرة عن الموعد المتوقع بـ2"))
   )

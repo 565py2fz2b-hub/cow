@@ -110,7 +110,9 @@ test("الدهن المحمي ملاذ أخير بسقف 300غ عند غياب �
 })
 
 test("تنبيه أصفر: عجز طاقة <-3% في أول 60 يومًا دون تغيير الحكم", () => {
-  // عليقة Bella قبل التكثيف: عجز −4.1% وحكم متوازنة
+  // عليقة Bella قبل التكثيف: عجز نحو −3.7% وحكم متوازنة
+  // (ذرة مخبر 0.40 لا 0.20: بقيم PDIE المصححة كانت
+  // العليقة القديمة عند −5.1% فخرجت من هامش الحكم)
   const byName = (needle: string) =>
     library.find((feed) => feed.name.includes(needle))!
   const ration = [
@@ -121,7 +123,7 @@ test("تنبيه أصفر: عجز طاقة <-3% في أول 60 يومًا دون
     { ingredientId: byName("ملح الطعام").id, quantity: 0.07 },
     { ingredientId: byName("بريمكس").id, quantity: 0.1 },
     { ingredientId: byName("كربونات الكالسيوم").id, quantity: 0.06 },
-    { ingredientId: byName("الذرة - تحليل").id, quantity: 0.2 },
+    { ingredientId: byName("الذرة - تحليل").id, quantity: 0.4 },
   ]
   const validation = validateRation([bella], ration, library)
   assert.ok(validation.energyBalance < -3)

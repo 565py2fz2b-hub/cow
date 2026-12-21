@@ -102,6 +102,7 @@ export function CalfManagement({ calves, setCalves }: CalfManagementProps) {
       id: editingCalf?.id || generateId(),
       targetDailyGain: formData.targetDailyGain || autoGain,
       createdAt: editingCalf?.createdAt || new Date().toISOString(),
+      updatedAt: new Date().toISOString(),
       weightHistory: editingCalf?.weightHistory || [],
     } as Calf
 

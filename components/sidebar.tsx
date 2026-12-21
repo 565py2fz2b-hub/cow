@@ -62,7 +62,7 @@ export function Sidebar({ currentPage, setCurrentPage, isOpen, onClose }: Sideba
         initial={{ x: -280 }}
         animate={{ x: isOpen ? 0 : -280 }}
         transition={{ type: "spring", damping: 25, stiffness: 200 }}
-        className="fixed left-0 top-0 z-50 flex h-full w-64 flex-col overflow-hidden bg-gradient-to-b from-emerald-950 via-[#0b3d2c] to-[#07271c] text-emerald-50 shadow-[24px_0_50px_-30px_hsl(160_60%_8%/0.8)] lg:translate-x-0 print:hidden"
+        className="fixed left-0 top-0 z-50 flex h-full w-64 flex-col overflow-hidden bg-gradient-to-b from-emerald-950 via-[#0b3d2c] to-[#07271c] text-emerald-50 shadow-[24px_0_50px_-30px_hsl(160_60%_8%/0.8)] lg:!translate-x-0 print:hidden"
       >
         {/* هالة كهرمانية خفيفة أعلى الشريط */}
         <div

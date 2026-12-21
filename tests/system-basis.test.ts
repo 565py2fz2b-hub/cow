@@ -13,8 +13,21 @@ test("الأعلاف الـ19 تحمل وسم مصدر/أساس صريحًا", (
     const feed = library.find((f) => f.id === id)
     assert.ok(feed, id)
     assert.ok(feed.sourceBasis?.includes("feedtables"), id)
-    assert.ok(feed.sourceBasis?.includes("غير موثقة الأساس"), id)
+    assert.ok(feed.sourceBasis?.includes("INRA 2007") || feed.sourceBasis?.includes("صفر بنيوي"), id)
     assert.ok(feed.sourceBasis?.includes("SYSTEM_BASIS"), id)
+  }
+})
+
+test("قيم PDIE/UFL المصححة تطابق INRA 2007 feedtables", () => {
+  const expected: Record<string, [number, number]> = {
+    f6: [0.76, 110], f7: [0.42, 44], c1: [1.26, 95], c2: [1.09, 100], c3: [1.18, 104],
+    c4: [0.97, 74], c5: [1.18, 264], c6: [0.95, 156], c7: [0.69, 109], c8: [0.94, 200],
+    c9: [0.9, 91], c10: [1, 108], c11: [0.85, 62], c13: [1.57, 77],
+  }
+  for (const [id, [ufl, pdie]] of Object.entries(expected)) {
+    const feed = library.find((f) => f.id === id)
+    assert.equal(feed?.ufl, ufl, `${id} ufl`)
+    assert.equal(feed?.digestibleProtein, pdie, `${id} pdie`)
   }
 })
 

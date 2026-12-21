@@ -508,8 +508,14 @@ export function buildHerdDashboard(
     archivedHeadCount: cows.length - active.length,
     lactatingCount: lactating.length,
     dryCount: active.length - lactating.length,
+    // الجافة الحامل حامل أيضًا: الوسم "dry" حالة إدرار لا نفي حمل
     pregnantCount: active.filter(
-      (cow) => cow.pregnancyStatus === "pregnant" || cow.pregnancyConfirmedDate
+      (cow) =>
+        cow.pregnancyStatus === "pregnant" ||
+        cow.pregnancyConfirmedDate ||
+        (cow.pregnancyStatus === "dry" &&
+          typeof cow.daysPregnant === "number" &&
+          cow.daysPregnant > 0)
     ).length,
     dueDryOff,
     closeToCalving,
