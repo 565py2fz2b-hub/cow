@@ -15,6 +15,7 @@ import {
   isImminentCalving,
   isUpcomingCalving,
 } from "@/lib/dashboard-alerts"
+import { conseilDuJour } from "@/lib/conseils"
 
 interface DashboardProps {
   cows: Cow[]
@@ -33,6 +34,7 @@ export function Dashboard({ cows, rations, healthRecords, farmSettings, setFarmS
     if (!Number.isFinite(parsed) || parsed < 0) return undefined
     return max !== undefined ? Math.min(parsed, max) : parsed
   }
+  const conseil = conseilDuJour()
   const totalCows = cows.length
   const lactatingCows = cows.filter(c => c.pregnancyStatus !== "dry").length
   const avgMilkProduction = lactatingCows > 0
@@ -454,9 +456,8 @@ export function Dashboard({ cows, rations, healthRecords, farmSettings, setFarmS
             <CardTitle className="flex items-center gap-2 text-emerald-950"><Sparkles className="h-5 w-5 text-amber-500" />Conseil du jour</CardTitle>
           </CardHeader>
           <CardContent>
-            <p className="leading-relaxed text-emerald-900/85">
-              L&apos;efficacité de conversion alimentaire (FCE) mesure combien de litres de lait sont produits par kg de matière sèche consommée. Un bon FCE est généralement supérieur à 1.3 L/kg MS.
-            </p>
+            <p className="font-semibold text-emerald-950">{conseil.titre}</p>
+            <p className="mt-1 leading-relaxed text-emerald-900/85">{conseil.texte}</p>
           </CardContent>
         </Card>
       </motion.div>
