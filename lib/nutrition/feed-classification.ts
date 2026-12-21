@@ -133,6 +133,26 @@ export function isPremixFeed(feed: FeedIngredient): boolean {
   )
 }
 
+
+/**
+ * دفعة مختبر مزروعة في المكتبة الافتراضية (تحليل نموذجي
+ * بتاريخ قديم، لا تحليل مزرعة المستخدم): قيمها غير مصححة
+ * على أساس INRA 2007 فلا يختارها المحسّن تلقائيًا ما دامت
+ * بدائل جدولية موجودة. دفعة المستخدم الخاصة
+ * (isCustomLabLot) ليست مزروعة وتُستعمل عاديًا، والجمع
+ * اليدوي في تكوين العليقة يبقى متاحًا دائمًا.
+ */
+export function isSeededLabLot(feed: FeedIngredient): boolean {
+  return Boolean(feed.labAnalysis) && !feed.isCustomLabLot
+}
+
+export function excludeSeededLabLots(
+  feeds: FeedIngredient[]
+): FeedIngredient[] {
+  const withoutSeeded = feeds.filter((feed) => !isSeededLabLot(feed))
+  return withoutSeeded.length > 0 ? withoutSeeded : feeds
+}
+
 /**
  * مفتاح «نفس العلف» لمنع الازدواج التلقائي في المحسّن:
  * نسخة مخبرية ونسخة جدولية من العلف نفسه (سيلاج عشب مثلًا)

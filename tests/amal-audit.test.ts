@@ -110,8 +110,11 @@ test("المحسّن يملأ السعة نحو الإجمالي والتعبئ�
     `DM ${validation.totalDM}`
   )
   assert.ok(validation.totalUFL > 19, `UFL ${validation.totalUFL}`)
+  // الإجمالي 23.47 لا 23.62: بعد استبعاد دفعات المختبر
+  // المزروعة من الاختيار التلقائي صار الخشن الأساسي سيلاج
+  // العشب الجدولي فانخفض تصحيح E قليلًا
   assert.ok(
-    Math.abs(validation.grossEnergyNeed - 23.62) < 0.1,
+    Math.abs(validation.grossEnergyNeed - 23.47) < 0.1,
     `gross ${validation.grossEnergyNeed}`
   )
   assert.equal(validation.maxMobilisationUfl, 5.5)

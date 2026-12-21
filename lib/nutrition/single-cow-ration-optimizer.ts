@@ -3,6 +3,8 @@ import type { Cow, FeedIngredient, RationComponent } from "@/types"
 import { calculatePreciseNeeds } from "./production"
 import { getSafeNonNegativeNumber } from "./numeric"
 import { dedupeFeeds } from "./ration-totals"
+import { excludeSeededLabLots, getRumenStarchDegradability } from "./feed-classification"
+import { getEffectiveStarchCaps } from "./clinical-risk"
 
 // ==========================================
 // تحسين العليقة تلقائياً بالذكاء الاصطناعي
@@ -25,7 +27,7 @@ export function optimizeRationAI(
   // فلترة الأعلاف المتوفرة فقط، مع رفض القيم غير المنتهية/السالبة
   // (سعر ‎-0.1‎ مثلًا كان يجعل مقام نقاط الاختيار صفرًا)
   const safeFeedLibrary = dedupeFeeds(Array.isArray(feedLibrary) ? feedLibrary.filter(Boolean) : [])
-  const availableFeeds = safeFeedLibrary
+  const availableFeeds = excludeSeededLabLots(safeFeedLibrary)
     .filter(f => Number.isFinite(f.availability) && f.availability > 0)
     .map(f => ({
       ...f,
@@ -36,6 +38,54 @@ export function optimizeRationAI(
   
   if (availableFeeds.length === 0) {
     return []
+  }
+
+  // سقوف نشا فعالة (مشددة لبقرة طازجة كيتوزية): كمية أي
+  // مكوّن تُقصّ حتى لا يتجاوز النشا المعروف السقف على
+  // مرجع سعة الاستهلاك، بدل سدّ الطاقة بذرة عدوانية
+  const starchCaps = getEffectiveStarchCaps([cow])
+  const capQuantityByStarch = (
+    feed: FeedIngredient,
+    quantity: number
+  ): number => {
+    if (quantity <= 0 || feed.starch === undefined || !Number.isFinite(feed.starch)) {
+      return quantity
+    }
+    const starchFraction = Math.min(100, getSafeNonNegativeNumber(feed.starch)) / 100
+    if (starchFraction <= 0) return quantity
+    let currentStarchKg = 0
+    let currentRumenStarchKg = 0
+    for (const component of optimized) {
+      const ingredient = availableFeeds.find((f) => f.id === component.ingredientId)
+      if (!ingredient || ingredient.starch === undefined || !Number.isFinite(ingredient.starch)) continue
+      const kg = component.quantity * (Math.min(100, getSafeNonNegativeNumber(ingredient.starch)) / 100)
+      currentStarchKg += kg
+      const degradability = getRumenStarchDegradability(ingredient)
+      if (degradability !== null) currentRumenStarchKg += kg * degradability
+    }
+    const referenceDm = Math.max(0.01, needs.intakeCapacity)
+    let capped = Math.min(
+      quantity,
+      Math.max(
+        0,
+        (referenceDm * (starchCaps.starchMaxPercent / 100) - currentStarchKg) /
+          starchFraction
+      )
+    )
+    const degradability = getRumenStarchDegradability(feed)
+    if (degradability !== null && degradability > 0) {
+      capped = Math.min(
+        capped,
+        Math.max(
+          0,
+          (referenceDm *
+            (starchCaps.rumenDegradableStarchMaxPercent / 100) -
+            currentRumenStarchKg) /
+            (starchFraction * degradability)
+        )
+      )
+    }
+    return capped
   }
   
   const forages = availableFeeds.filter(f => f.type === "forage")
@@ -109,9 +159,12 @@ export function optimizeRationAI(
         needs.intakeCapacity - currentDM
       )
       
-      const cappedProteinQuantity = Math.min(
-        proteinQuantity,
-        Math.max(0, needs.intakeCapacity * maxConcentrateShare - concentrateDM)
+      const cappedProteinQuantity = capQuantityByStarch(
+        proteinSource,
+        Math.min(
+          proteinQuantity,
+          Math.max(0, needs.intakeCapacity * maxConcentrateShare - concentrateDM)
+        )
       )
       if (cappedProteinQuantity > 0.1) {
         const rounded = parseFloat(cappedProteinQuantity.toFixed(2))
@@ -149,9 +202,12 @@ export function optimizeRationAI(
         energySource.availability
       )
       
-      const cappedEnergyQuantity = Math.min(
-        energyQuantity,
-        Math.max(0, needs.intakeCapacity * maxConcentrateShare - concentrateDM)
+      const cappedEnergyQuantity = capQuantityByStarch(
+        energySource,
+        Math.min(
+          energyQuantity,
+          Math.max(0, needs.intakeCapacity * maxConcentrateShare - concentrateDM)
+        )
       )
       if (cappedEnergyQuantity > 0.1) {
         const rounded = parseFloat(cappedEnergyQuantity.toFixed(2))

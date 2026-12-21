@@ -7,7 +7,14 @@ import { Badge } from "@/components/ui/badge"
 import type { Cow, Ration, HealthRecord, FarmSettings, CurrencyCode } from "@/types"
 import { Input } from "@/components/ui/input"
 import { CURRENCY_OPTIONS, calculateIofcLocal, formatMoney } from "@/hooks/use-farm-settings"
-import { calculateIntakeCapacity } from "@/lib/calculations" 
+import { calculateIntakeCapacity } from "@/lib/calculations"
+import {
+  cowNeedsAttention,
+  hasHighBodyCondition,
+  hasLowBodyCondition,
+  isImminentCalving,
+  isUpcomingCalving,
+} from "@/lib/dashboard-alerts"
 
 interface DashboardProps {
   cows: Cow[]
@@ -55,9 +62,7 @@ export function Dashboard({ cows, rations, healthRecords, farmSettings, setFarmS
       })
     : null
   
-  const upcomingCalvings = cows.filter(c => 
-    c.pregnancyStatus === "pregnant" && c.daysPregnant && c.daysPregnant > 250
-  ).length
+  const upcomingCalvings = cows.filter((cow) => isUpcomingCalving(cow)).length
 
   const recentHealthIssues = healthRecords.filter(r => {
     const recordDate = new Date(r.date)
@@ -101,14 +106,7 @@ export function Dashboard({ cows, rations, healthRecords, farmSettings, setFarmS
     }
   ]
 
-  const cowsNeedingAttention = cows.filter(c => {
-    return (
-      c.bodyConditionScore < 2.5 ||
-      c.bodyConditionScore > 4 ||
-      (c.pregnancyStatus === "pregnant" && c.daysPregnant && c.daysPregnant > 270) ||
-      (c.dailyMilkProduction < 10 && c.pregnancyStatus !== "dry")
-    )
-  }).slice(0, 5)
+  const cowsNeedingAttention = cows.filter((cow) => cowNeedsAttention(cow)).slice(0, 5)
 
   return (
     <div className="space-y-6">
@@ -211,13 +209,13 @@ export function Dashboard({ cows, rations, healthRecords, farmSettings, setFarmS
                       <p className="text-sm text-gray-600">Boucle: {cow.earTag}</p>
                     </div>
                     <div className="flex gap-2">
-                      {cow.bodyConditionScore < 2.5 && (
+                      {hasLowBodyCondition(cow) && (
                         <Badge variant="destructive">NEC Faible</Badge>
                       )}
-                      {cow.bodyConditionScore > 4 && (
+                      {hasHighBodyCondition(cow) && (
                         <Badge variant="destructive">NEC Élevé</Badge>
                       )}
-                      {cow.pregnancyStatus === "pregnant" && cow.daysPregnant && cow.daysPregnant > 270 && (
+                      {isImminentCalving(cow) && (
                         <Badge className="bg-amber-500 text-amber-950 hover:bg-amber-500/85">Vêlage Imminent</Badge>
                       )}
                       {cow.dailyMilkProduction < 10 && cow.pregnancyStatus !== "dry" && (

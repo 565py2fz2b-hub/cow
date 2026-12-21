@@ -150,7 +150,7 @@ export function HerdManagement({ cows, setCows, groups = [] }: HerdManagementPro
                       <Row label="Lactation" value={`N°${cow.lactationNumber}`} />
                       <Row label="Jours en lait" value={`${cow.daysInMilk} j`} />
                       <Row label="Production" value={`${cow.dailyMilkProduction} L/j`} valueClass="font-bold text-blue-600" />
-                      <Row label="NEC" value={cow.bodyConditionScore.toFixed(1)} valueClass={cow.bodyConditionScore < 2.5 || cow.bodyConditionScore > 4 ? "font-medium text-red-600" : "font-medium text-green-600"} />
+                      <Row label="NEC" value={cow.bodyConditionScore.toFixed(1)} valueClass={cow.bodyConditionScore <= 2.5 || cow.bodyConditionScore > 4 ? "font-medium text-red-600" : "font-medium text-green-600"} />
                     </div>
                   </CardContent>
                 </Card>
