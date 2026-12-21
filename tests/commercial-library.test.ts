@@ -42,9 +42,13 @@ const DOCUMENTED: Record<string, [number, number, number, number, number]> = {
   s2: [0, 0, 0, 0.3, 0], // Sodium bicarbonate
 }
 
-// لا مدخل منشور مطابق: تبقى الحقول غائبة (غير معروف) لا صفرًا مخترعًا
+// لا مدخل منشور مطابق: تبقى الحقول غائبة (غير معروف) لا صفرًا مخترعًا.
+// الخشنات f1–f5 صار لها PDIN موثق INRA 2007 (2026-12-21) لكن
+// Ca_abs/P_abs/Cl/S تبقى غائبة (غير منشورة/متضاربة المصادر).
+const ROUGHAGE_PDIN: Record<string, number> = {
+  f1: 42, f2: 82, f3: 118, f4: 107, f5: 58,
+}
 const MUST_STAY_MISSING = [
-  "f1", "f2", "f3", "f4", "f5", // أعلاف خشنة بلا مدخل مطابق/Cl-S منشور
   "c12", // رجيع الكسكس لا يطابق Wheat middlings
   // c14 دهن محمي: pdin/Cl/S أصفار بنيوية منذ PR26،
   // وCa_abs/P_abs فقط يبقيان غائبين (يُفحص في اختبار PR26)
@@ -82,6 +86,14 @@ test("القيم الموثقة مطابقة لجداول INRA-CIRAD-AFZ", () =>
 })
 
 test("ما لا مصدر مطابق له يبقى غائبًا لا صفرًا", () => {
+  for (const [id, pdin] of Object.entries(ROUGHAGE_PDIN)) {
+    const feed = byId.get(id)
+    assert.ok(feed, id)
+    assert.equal(feed.pdin, pdin, `${id}.pdin موثق INRA 2007`)
+    for (const field of FIVE_FIELDS.filter((f) => f !== "pdin")) {
+      assert.equal(feed[field], undefined, `${id}.${field} يجب أن يبقى غائبًا`)
+    }
+  }
   for (const id of MUST_STAY_MISSING) {
     const feed = byId.get(id)
     assert.ok(feed, id)
@@ -229,7 +241,6 @@ test("إنشاء دفعة مخبر ينسخ دون تعديل الأصل", () =>
 test("وسوم النقص وDCAD", () => {
   const maizeSilage = byId.get("f1")!
   assert.deepEqual(missingDataBadges(maizeSilage), [
-    "PDIN ناقص",
     "Ca_abs ناقص",
     "P_abs ناقص",
     "DCAD ناقص",

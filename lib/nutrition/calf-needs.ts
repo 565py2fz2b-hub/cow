@@ -1,16 +1,15 @@
 import type { Calf } from "@/types"
 
-import { CALF_MINERAL_MODEL, CALF_STANDARDS, DEFAULT_CALF_SETTINGS } from "@/data/nutrition"
+import {
+  CALF_MAINTENANCE,
+  CALF_MINERAL_MODEL,
+  CALF_STANDARDS,
+  DEFAULT_CALF_SETTINGS,
+  INRA2007_CALF_TABLE,
+  type CalfTableRow,
+} from "@/data/nutrition"
 
 import { getSafeNonNegativeNumber } from "./numeric"
-
-function getCalfStandard(calf: Calf): (typeof CALF_STANDARDS)[keyof typeof CALF_STANDARDS] {
-  // معيار غير معروف من بيانات قديمة/تالفة لا يجب أن يُسقط الحساب
-  return (
-    CALF_STANDARDS[calf.nutritionStandard] ??
-    CALF_STANDARDS.INRA2018
-  )
-}
 
 // ==========================================
 // الزيادة اليومية المستهدفة حسب العمر
@@ -100,8 +99,69 @@ export function getTargetWeightByBreed(
 }
 
 // ==========================================
-// احتياجات طاقة العجل
+// احتياجات طاقة وبروتين العجل — جداول INRA 2007
+// استيفاء ثنائي (وزن × ADG) من INRA2007_CALF_TABLE؛ الصيانة
+// 0.041×BW^0.75 UFL و3.25×BW^0.75 غ PDI للعرض، والنمو = الباقي
+// حتى يطابق الإجمالي الجدول دائمًا. المفتاحان المحفوظان
+// INRA2018/NRC2001 موحّدان على هذا النموذج (انظر calf-standards).
 // ==========================================
+
+function interpolateRow(
+  row: CalfTableRow,
+  adg: number
+): { ufl: number; pdi: number } {
+  const pts = row.points
+  // استقراء خطي بميل أقرب عقدتين خارج نطاق ADG الجدولي
+  let lo = pts[0]
+  let hi = pts[1]
+  if (adg >= pts[pts.length - 1][0]) {
+    lo = pts[pts.length - 2]
+    hi = pts[pts.length - 1]
+  } else {
+    for (let i = 0; i < pts.length - 1; i++) {
+      if (adg >= pts[i][0] && adg <= pts[i + 1][0]) {
+        lo = pts[i]
+        hi = pts[i + 1]
+        break
+      }
+    }
+  }
+  const t = (adg - lo[0]) / (hi[0] - lo[0])
+  return {
+    ufl: lo[1] + t * (hi[1] - lo[1]),
+    pdi: lo[2] + t * (hi[2] - lo[2]),
+  }
+}
+
+function calfTableTotals(
+  bw: number,
+  adg: number
+): { ufl: number; pdi: number; intakeKgMs: number } {
+  const table = INRA2007_CALF_TABLE
+  const clampedBw = Math.min(
+    Math.max(bw, table[0].bw),
+    table[table.length - 1].bw
+  )
+  let lo = table[0]
+  let hi = table[table.length - 1]
+  for (let i = 0; i < table.length - 1; i++) {
+    if (clampedBw >= table[i].bw && clampedBw <= table[i + 1].bw) {
+      lo = table[i]
+      hi = table[i + 1]
+      break
+    }
+  }
+  const t =
+    hi.bw === lo.bw ? 0 : (clampedBw - lo.bw) / (hi.bw - lo.bw)
+  const a = interpolateRow(lo, adg)
+  const b = interpolateRow(hi, adg)
+  return {
+    ufl: a.ufl + t * (b.ufl - a.ufl),
+    pdi: a.pdi + t * (b.pdi - a.pdi),
+    intakeKgMs:
+      lo.intakeKgMs + t * (hi.intakeKgMs - lo.intakeKgMs),
+  }
+}
 
 export function calculateCalfEnergyNeeds(
   calf: Calf
@@ -110,17 +170,9 @@ export function calculateCalfEnergyNeeds(
   growth: number
   total: number
 } {
-  const standard =
-    getCalfStandard(calf)
-
   const currentWeight =
     getSafeNonNegativeNumber(
       calf.currentWeight
-    )
-
-  const targetDailyGain =
-    getSafeNonNegativeNumber(
-      calf.targetDailyGain
     )
 
   if (currentWeight <= 0) {
@@ -131,39 +183,31 @@ export function calculateCalfEnergyNeeds(
     }
   }
 
-  const metabolicWeight =
+  const maintenance =
+    CALF_MAINTENANCE.ENERGY_UFL_PER_KG075 *
     Math.pow(
       currentWeight,
       0.75
     )
 
-  const maintenance =
+  const tableTotal = calfTableTotals(
+    currentWeight,
     getSafeNonNegativeNumber(
-      standard.ENERGY
-        .MAINTENANCE_BASE
-    ) *
-    metabolicWeight
+      calf.targetDailyGain
+    )
+  ).ufl
 
-  const growth =
-    getSafeNonNegativeNumber(
-      standard.ENERGY
-        .GROWTH_FACTOR
-    ) *
-    targetDailyGain
+  const total = Math.max(
+    tableTotal,
+    maintenance
+  )
 
   return {
     maintenance,
-    growth,
-
-    total:
-      maintenance +
-      growth,
+    growth: total - maintenance,
+    total,
   }
 }
-
-// ==========================================
-// احتياجات بروتين العجل
-// ==========================================
 
 export function calculateCalfProteinNeeds(
   calf: Calf
@@ -172,17 +216,9 @@ export function calculateCalfProteinNeeds(
   growth: number
   total: number
 } {
-  const standard =
-    getCalfStandard(calf)
-
   const currentWeight =
     getSafeNonNegativeNumber(
       calf.currentWeight
-    )
-
-  const targetDailyGain =
-    getSafeNonNegativeNumber(
-      calf.targetDailyGain
     )
 
   if (currentWeight <= 0) {
@@ -193,33 +229,29 @@ export function calculateCalfProteinNeeds(
     }
   }
 
-  const metabolicWeight =
+  const maintenance =
+    CALF_MAINTENANCE.PROTEIN_PDI_G_PER_KG075 *
     Math.pow(
       currentWeight,
       0.75
     )
 
-  const maintenance =
+  const tableTotal = calfTableTotals(
+    currentWeight,
     getSafeNonNegativeNumber(
-      standard.PROTEIN
-        .MAINTENANCE_FACTOR
-    ) *
-    metabolicWeight
+      calf.targetDailyGain
+    )
+  ).pdi
 
-  const growth =
-    getSafeNonNegativeNumber(
-      standard.PROTEIN
-        .GROWTH_FACTOR
-    ) *
-    targetDailyGain
+  const total = Math.max(
+    tableTotal,
+    maintenance
+  )
 
   return {
     maintenance,
-    growth,
-
-    total:
-      maintenance +
-      growth,
+    growth: total - maintenance,
+    total,
   }
 }
 
@@ -270,7 +302,7 @@ export function calculateCalfMineralNeeds(
       calf.targetDailyGain
     )
 
-  // DMI (kg DM/day) من عامل المادة الجافة الحالي حسب المفتاح المختار
+  // DMI (kg DM/day) من سعة جداول INRA 2007 بالاستيفاء على الوزن
   const dryMatterIntake =
     calculateCalfIntakeCapacity(calf)
 
@@ -386,9 +418,6 @@ export function calculateCalfMineralNeeds(
 export function calculateCalfIntakeCapacity(
   calf: Calf
 ): number {
-  const standard =
-    getCalfStandard(calf)
-
   const currentWeight =
     getSafeNonNegativeNumber(
       calf.currentWeight
@@ -398,26 +427,26 @@ export function calculateCalfIntakeCapacity(
     return 0
   }
 
-  const dryMatterFactor =
+  // سعة استهلاك جداول INRA 2007 (كغ MS حتى 150 كغ، UEB فوقها)
+  // بالاستيفاء على الوزن — بدل نسبة ثابتة من الوزن كانت تبالغ
+  // عند 50 كغ (1.25 مقابل 0.9) وعند 300 كغ (7.5 مقابل 6.6).
+  const intake = calfTableTotals(
+    currentWeight,
     getSafeNonNegativeNumber(
-      standard.INTAKE
-        .DM_FACTOR
+      calf.targetDailyGain
     )
-
-  const estimatedIntake =
-    currentWeight *
-    dryMatterFactor
+  ).intakeKgMs
 
   if (
     !Number.isFinite(
-      estimatedIntake
+      intake
     )
   ) {
     return 0
   }
 
   return Math.max(
-    estimatedIntake,
+    intake,
     0.1
   )
 }

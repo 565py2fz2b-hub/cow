@@ -2121,6 +2121,12 @@ export function optimizeRation(
 
   {
     const headCount = safeTargetCows.length
+    // تقليم فائض البروتين لفردية خارج بداية الإدرار فقط:
+    // بداية الإدرار تستهدف الإجمالي قبل التعبئة قصدًا
+    const proteinTrimEligible =
+      allLactatingCows &&
+      headCount === 1 &&
+      getSafeNonNegativeNumber(safeTargetCows[0]?.daysInMilk) >= 60
     // هامش أمان 0.5% فوق أرضية 1.5% حتى لا تستقر
     // الجافة عند 1.4999% بغرام واحد دون الحد (C15)
     const dryDmTargetKg =
@@ -2156,6 +2162,16 @@ export function optimizeRation(
       score += 0.15 * Math.abs(grossBalance)
       score += 2.5 * Math.max(0, -5 - result.proteinBalance)
       score += 4 * Math.max(0, result.proteinBalance - 15)
+      // جودة بروتين للحلوب: فائض فوق +2% هدر آزوت/كلفة،
+      // وعجز PDIN المحدِّد دون −5% يسقط حكم التوازن. ظهر
+      // بعد اكتمال PDIN الخشنات f1–f5 (2026-12-21) إذ صارت
+      // تغطية PDIN ≥90% ففعّلت قيد PDIN في التحقق
+      if (proteinTrimEligible) {
+        score += 1.0 * Math.max(0, result.proteinBalance - 2)
+        if (result.pdinBalance !== null) {
+          score += 2 * Math.max(0, -5 - result.pdinBalance)
+        }
+      }
       score += 0.02 * Math.abs(result.proteinBalance - 5)
       // المعادن ضمن −10..+30 وسقف Mg التركيزي
       for (const balance of [
@@ -2222,7 +2238,10 @@ export function optimizeRation(
           constraints.MOLASSES_MAX_PERCENT + 1e-9 ||
         (allLactatingCows &&
           (result.totalNDF < 32.3 - 1e-9 ||
-            result.phosphorusBalance > 15)) ||
+            result.phosphorusBalance > 15 ||
+            (proteinTrimEligible && result.proteinBalance > 2.0) ||
+            (result.pdinBalance !== null &&
+              result.pdinBalance < -5))) ||
         (allDryCows &&
           (result.totalDM < dryDmTargetKg - 1e-9 ||
             result.proteinBalance > 15 ||
@@ -2260,7 +2279,9 @@ export function optimizeRation(
       ? selectableFeeds.filter(
           (feed) =>
             !isMolassesFeed(feed) &&
-            getSafeNonNegativeNumber(feed.ndf) >= 35
+            (getSafeNonNegativeNumber(feed.ndf) >= 35 ||
+              // مصادر آزوت متحلل لإصلاح عجز PDIN المحدِّد
+              getSafeNonNegativeNumber(feed.pdin) >= 150)
         )
       : diluentFeeds
 
@@ -2399,7 +2420,9 @@ export function optimizeRation(
         if (!outFeed) continue
         if (
           !isMolassesFeed(outFeed) &&
-          !(allDryCows && validation.proteinBalance > 15)
+          !(allDryCows && validation.proteinBalance > 15) &&
+          // تقليم خطوة مركّز عند فائض بروتين الحلوب
+          !(proteinTrimEligible && validation.proteinBalance > 2.0)
         ) {
           continue
         }

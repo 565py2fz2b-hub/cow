@@ -797,20 +797,20 @@
     "targetDailyGain": 0.3,
     "targetWeight": 300,
     "energy": {
-      "maintenance": 3.861557544804,
-      "growth": 3.68,
-      "total": 7.541557544804
+      "maintenance": 2.261769419099,
+      "growth": 1.658230580901,
+      "total": 3.92
     },
     "protein": {
-      "maintenance": 159.978812570431,
-      "growth": 216,
-      "total": 375.978812570431
+      "maintenance": 179.286600294449,
+      "growth": 201.113399705551,
+      "total": 380.4
     },
     "minerals": {
       "maintenance": {
         "calcium": 4.62,
-        "phosphorus": 7.466666666667,
-        "magnesium": 5.74
+        "phosphorus": 6.980555555556,
+        "magnesium": 5.39
       },
       "growth": {
         "calcium": 7.148732924893,
@@ -819,11 +819,11 @@
       },
       "total": {
         "calcium": 11.768732924893,
-        "phosphorus": 15.469157055899,
-        "magnesium": 6.938328611971
+        "phosphorus": 14.983045944788,
+        "magnesium": 6.588328611971
       }
     },
-    "intakeCapacity": 5.25,
+    "intakeCapacity": 4.9,
     "currentADG": 0.94262295082,
     "growth": {
       "calf": {
@@ -860,23 +860,23 @@
       "targetADG": 0.8,
       "weightProgress": 48.837209302326,
       "maintenance": {
-        "energy": 3.861557544804,
-        "protein": 159.978812570431,
+        "energy": 2.261769419099,
+        "protein": 179.286600294449,
         "calcium": 4.62,
-        "phosphorus": 7.466666666667
+        "phosphorus": 6.980555555556
       },
       "growth": {
-        "energy": 3.68,
-        "protein": 216,
+        "energy": 1.658230580901,
+        "protein": 201.113399705551,
         "calcium": 7.148732924893,
         "phosphorus": 8.002490389233
       },
       "totals": {
-        "energy": 7.541557544804,
-        "protein": 375.978812570431,
+        "energy": 3.92,
+        "protein": 380.4,
         "calcium": 11.768732924893,
-        "phosphorus": 15.469157055899,
-        "estimatedDMI": 5.25
+        "phosphorus": 14.983045944788,
+        "estimatedDMI": 4.9
       },
       "alerts": [],
       "recommendations": []

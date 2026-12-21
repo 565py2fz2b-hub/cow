@@ -451,8 +451,8 @@ export function CalfManagement({ calves, setCalves }: CalfManagementProps) {
                     onChange={(e) => setFormData({ ...formData, nutritionStandard: e.target.value as "INRA2018" | "NRC2001" })}
                     className="w-full h-10 px-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
                   >
-                    <option value="INRA2018">INRA (تقريبي)</option>
-                    <option value="NRC2001">NRC 2001 (Reference)</option>
+                    <option value="INRA2018">INRA 2007 (جداول العجول/العجلات)</option>
+                    <option value="NRC2001">INRA 2007 (جداول العجول/العجلات)</option>
                   </select>
                 </div>
               </div>
@@ -460,7 +460,7 @@ export function CalfManagement({ calves, setCalves }: CalfManagementProps) {
 
             <div className="bg-green-50 border-l-4 border-green-500 p-4 rounded">
               <p className="text-sm text-green-900">
-                <strong>💡 Aide à la saisie:</strong> La date de naissance détermine automatiquement le gain quotidien cible selon les standards INRA/NRC.
+                <strong>💡 Aide à la saisie:</strong> La date de naissance détermine automatiquement le gain quotidien cible selon les tables INRA 2007 veaux/génisses.
                 Les objectifs de gain varient selon l&apos;âge : nouveau-né (0-30 jours): 0.8-0.9 kg/jour, Jeune (30-60 jours): 0.7-0.8 kg/jour, Adulte (60-90 jours): 0.6-0.7 kg/jour.
               </p>
             </div>
