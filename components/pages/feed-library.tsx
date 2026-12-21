@@ -1175,7 +1175,7 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary, rations = [] }: FeedL
                   />
                 </div>
                 <div>
-                  <label className="text-sm font-medium block mb-1">Cl كلور (اختياري — DCAD)</label>
+                  <label className="text-sm font-medium block mb-1">Cl كلور g/kg MS (اختياري — DCAD، لا % MS)</label>
                   <Input
                     type="number"
                     step="0.1"
@@ -1186,9 +1186,14 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary, rations = [] }: FeedL
                       setFormData({ ...formData, chloride: e.target.value === "" ? undefined : parseFloat(e.target.value) || 0 })
                     }
                   />
+                  {formData.chloride !== undefined && formData.chloride > 0 && formData.chloride < 1 && (
+                    <p className="text-xs text-amber-600 mt-1">
+                      قيمة منخفضة جدًا — تحقق من الوحدة: الإدخال بـg/kg MS لا % MS (0.35% MS = 3.5 g/kg MS).
+                    </p>
+                  )}
                 </div>
                 <div>
-                  <label className="text-sm font-medium block mb-1">S كبريت (اختياري — DCAD)</label>
+                  <label className="text-sm font-medium block mb-1">S كبريت g/kg MS (اختياري — DCAD، لا % MS)</label>
                   <Input
                     type="number"
                     step="0.1"
@@ -1199,6 +1204,11 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary, rations = [] }: FeedL
                       setFormData({ ...formData, sulfur: e.target.value === "" ? undefined : parseFloat(e.target.value) || 0 })
                     }
                   />
+                  {formData.sulfur !== undefined && formData.sulfur > 0 && formData.sulfur < 0.5 && (
+                    <p className="text-xs text-amber-600 mt-1">
+                      قيمة منخفضة جدًا — تحقق من الوحدة: الإدخال بـg/kg MS لا % MS (0.20% MS = 2.0 g/kg MS).
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="text-sm font-medium block mb-1">

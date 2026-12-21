@@ -83,8 +83,8 @@ export function CalfNutrition({ calves, setCalves }: CalfNutritionProps) {
           Besoin de Croissance des Veaux (Calf Growth Requirements)
         </h1>
         <p className="text-gray-600">
-          Calculez les besoins nutritionnels pour la croissance des nouveaux-nés. 
-          Sélectionnez la méthode de référence: INRA (approché) ou NRC 2001
+          Calculez les besoins nutritionnels de croissance des veaux sevrés.
+          Hypothèse: veau sevré/ruminant (tables INRA 2007 veaux d&apos;élevage, dès 50 kg) — la phase lactée (lait/allaitement) n&apos;est pas couverte.
         </p>
       </motion.div>
 
@@ -277,9 +277,7 @@ function CalfGrowthAnalysisView({
                   {analysis.maintenance.energy.toFixed(1)}
                 </p>
                 <p className="text-xs text-blue-700">
-                  Formule: {calf.nutritionStandard === "INRA2018" 
-                    ? `0.07 × ${calf.currentWeight}kg^0.75` 
-                    : `0.081 × ${calf.currentWeight}kg^0.75`}
+                  Formule: {`0.041 × ${calf.currentWeight}kg^0.75 (INRA 2007)`}
                 </p>
               </div>
 
@@ -292,7 +290,7 @@ function CalfGrowthAnalysisView({
                   {analysis.maintenance.protein.toFixed(0)}
                 </p>
                 <p className="text-xs text-red-700">
-                  Formule: {calf.nutritionStandard === "INRA2018" ? "2.9 × BW^0.75" : "2.9 × BW^0.75"}
+                  Formule: 3.25 × BW^0.75 (INRA 2007)
                 </p>
               </div>
 
@@ -336,7 +334,7 @@ function CalfGrowthAnalysisView({
                   {analysis.growth.energy.toFixed(1)}
                 </p>
                 <p className="text-xs text-green-700">
-                  Formule: {calf.nutritionStandard === "INRA2018" ? "4.6 × ADG" : "5.62 × ADG"}
+                  Total: interpolation des tables INRA 2007 (poids × ADG) ; croissance = total − maintenance
                 </p>
                 <p className="text-xs text-gray-500 mt-1">
                   ADG cible: {calf.targetDailyGain.toFixed(2)} kg/jour
@@ -533,23 +531,26 @@ function CalfGrowthAnalysisView({
           </CardHeader>
           <CardContent className="space-y-2 text-sm text-gray-700">
             <p>
-              <strong>Énergie de Maintenance:</strong> {calf.nutritionStandard === "INRA2018" ? "0.07" : "0.081"} × BW^0.75 UFL/jour
+              <strong>Énergie de Maintenance:</strong> 0.041 × BW^0.75 UFL/jour
               <br/>
-              (INRA: adapted from heifer formulas, conservative estimate)
+              (INRA 2007 ; répartition maintenance/croissance indicative, le total est tabulaire)
             </p>
             <p>
-              <strong>Énergie de Croissance:</strong> {calf.nutritionStandard === "INRA2018" ? "4.6" : "5.62"} × ADG UFL/jour
+              <strong>Énergie Totale:</strong> interpolation bilinéaire des tables INRA 2007 veaux/génisses (poids vif × gain quotidien)
               <br/>
-              (INRA: 4.6 UFL/kg gain; NRC 2001: 5.62 UFL/kg gain)
+              (ex. veau 100 kg, ADG 0,8 : 2,3 UFL/jour après sevrage)
             </p>
             <p>
-              <strong>Protéines de Maintenance:</strong> {calf.nutritionStandard === "INRA2018" ? "2.9" : "2.9"} × BW^0.75 g PDI/jour
+              <strong>Protéines de Maintenance:</strong> 3.25 × BW^0.75 g PDI/jour
             </p>
             <p>
-              <strong>Protéines de Croissance:</strong> {calf.nutritionStandard === "INRA2018" ? "270" : "230"} × ADG g PDI/jour
+              <strong>Protéines Totales:</strong> interpolation des tables INRA 2007 (poids vif × gain quotidien) g PDI/jour
             </p>
             <p>
-              <strong>Consommation Estimée:</strong> {calf.nutritionStandard === "INRA2018" ? "2.5" : "3.0"}% du poids corporel (kg MS/jour)
+              <strong>Consommation Estimée:</strong> capacité d&apos;ingestion des tables INRA 2007 selon le poids (kg MS/jour, UEB au-delà de 150 kg)
+            </p>
+            <p>
+              <strong>Hypothèse:</strong> veau sevré/ruminant dès 50 kg (Tableau 3 veaux d&apos;élevage, après sevrage) ; un veau de 50 kg encore au lait relève d&apos;un plan d&apos;allaitement, pas de ces tables.
             </p>
           </CardContent>
         </Card>

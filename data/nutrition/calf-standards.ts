@@ -1,8 +1,8 @@
 // ==========================================
 // معايير تغذية الأبقار المولودة حديثاً (Veaux)
 // CALF NUTRITION STANDARDS
-// Conservative estimates for newborn calves (0-12 months)
-// Sources: INRA classical heifer formulas (adapted, approximate), NRC 2001
+// الطاقة/البروتين/الاستهلاك: جداول INRA 2007 للعجول والعجلات (استيفاء)
+// المعادن: نموذج عاملي موحّد (NRC 2001 / NASEM 2021 / AFRC 1991)
 // ==========================================
 
 // ==========================================
@@ -26,7 +26,7 @@
 //   AC=0.72.
 // - Mg صيانة ممتصة 0.0007×BW + 0.3×DMI: NASEM 2021. نمو ممتص
 //   0.603×EBW^-0.036×EBG: J Dairy Sci 2019. AC=0.30.
-// - DMI من calculateCalfIntakeCapacity (DM_FACTOR حسب المفتاح المختار).
+// - DMI من calculateCalfIntakeCapacity (سعة جداول INRA 2007 بالاستيفاء).
 
 export const CALF_MINERAL_MODEL = {
   CALCIUM: {
@@ -56,65 +56,81 @@ export const CALF_MINERAL_MODEL = {
   EMPTY_BODY_GAIN_FACTOR: 0.9, // EBG = 0.9 × ADG
 } as const
 
+// ==========================================
+// احتياجات العجول/العجلات — جداول INRA 2007 (استيفاء جدولي)
+// CALF/HEIFER REQUIREMENTS — INRA 2007 tables, bilinear interpolation
+// ==========================================
+// الإصلاح (2026-12-21): النموذج السابق (صيانة 0.07×BW^0.75 + نمو
+// 4.6 UFL/كغ ADG) كان يبالغ >2× (عجل 100 كغ/ADG 0.8 ← 5.89 UFL،
+// كثافة مطلوبة 2.36 UFL/كغ DM مستحيلة). السبب: 0.07 هي Mcal
+// NE_l/kg^0.75 لا UFL (الصحيح 0.041 UFL/kg^0.75)، و4.6 كلفة تغيّر
+// وزن بالغة لا نمو عجل صغير (الكلفة الحقيقية ~1.0–2.6 UFL/كغ ADG
+// وتزيد مع الوزن). لا يوجد تحويل موثق NRC→UFL، لذا وحّد المفتاحان
+// المحفوظان INRA2018/NRC2001 على هذا النموذج (توافق البيانات، كما
+// في نموذج المعادن أعلاه).
+//
+// المصدر: جداول INRA 2007 «Apports alimentaires recommandés» —
+// Tableau 3 veaux d'élevage (50–150 كغ، UFL، قيم ما بعد الفطام حيث
+// وُجدت) وTableau 2 génisses de race laitière (150–600 كغ، UFV؛
+// عند 150 كغ تطابق قيم الجدولين 2.8/3.2/3.7 فيُعامل كاستمرارية
+// UFL/UFV كلاسيكية واحدة). نسخة منقولة عن الجداول:
+// https://www.fichier-pdf.fr/2015/10/10/besoins-et-valeur-nutritive-2007/besoins-et-valeur-nutritive-2007.pdf
+// (الأصل: Alimentation des bovins, ovins et caprins, INRA 2007).
+// الصيانة للعرض فقط: طاقة 0.041×BW^0.75 UFL وبروتين 3.25×BW^0.75
+// غ PDI (INRA 2007)، والنمو = الإجمالي الجدولي − الصيانة.
+// الاستهلاك: سعة الجدول (كغ MS حتى 150 كغ، UEB فوقها) بالاستيفاء
+// على الوزن. خارج نطاق الوزن 50–600 يُثبَّت عند الحد؛ ADG خارج
+// عقد الجدول يُستقرأ خطيًا بميل أقرب عقدتين (لا ثوابت مخترعة).
+
+export interface CalfTableRow {
+  bw: number
+  intakeKgMs: number
+  // [adg kg/day, UFL/day, PDI g/day]
+  points: readonly (readonly [number, number, number])[]
+}
+
+export const INRA2007_CALF_TABLE: readonly CalfTableRow[] = [
+  { bw: 50, intakeKgMs: 0.9, points: [[0.6, 1.3, 184], [0.8, 1.5, 220], [1.0, 1.7, 258]] },
+  { bw: 60, intakeKgMs: 1.2, points: [[0.6, 1.5, 203], [0.8, 1.7, 242], [1.0, 2.0, 283]] },
+  { bw: 70, intakeKgMs: 1.5, points: [[0.6, 1.6, 222], [0.8, 1.9, 263], [1.0, 2.3, 306]] },
+  { bw: 80, intakeKgMs: 1.7, points: [[0.6, 1.7, 222], [0.8, 2.0, 265], [1.0, 2.5, 328]] },
+  { bw: 90, intakeKgMs: 2.0, points: [[0.6, 1.8, 232], [0.8, 2.2, 275], [1.0, 2.5, 316]] },
+  { bw: 100, intakeKgMs: 2.3, points: [[0.6, 2.0, 242], [0.8, 2.3, 285], [1.0, 2.7, 326]] },
+  { bw: 125, intakeKgMs: 3.0, points: [[0.6, 2.4, 266], [0.8, 2.8, 308], [1.0, 3.2, 351]] },
+  { bw: 150, intakeKgMs: 3.6, points: [[0.6, 2.8, 286], [0.8, 3.2, 329], [1.0, 3.7, 372]] },
+  { bw: 200, intakeKgMs: 4.7, points: [[0.4, 3.0, 282], [0.6, 3.4, 330], [0.8, 3.8, 373], [1.0, 4.3, 412]] },
+  { bw: 250, intakeKgMs: 5.7, points: [[0.4, 3.5, 319], [0.6, 3.9, 367], [0.8, 4.4, 410], [1.0, 5.0, 448]] },
+  { bw: 300, intakeKgMs: 6.6, points: [[0.2, 3.5, 299], [0.4, 3.9, 355], [0.6, 4.4, 404], [0.8, 5.0, 446], [1.0, 5.6, 483]] },
+  { bw: 350, intakeKgMs: 7.6, points: [[0.2, 3.9, 333], [0.4, 4.4, 391], [0.6, 4.9, 441], [0.8, 5.5, 482], [1.0, 6.2, 516]] },
+  { bw: 400, intakeKgMs: 8.6, points: [[0.2, 4.3, 367], [0.4, 4.8, 428], [0.6, 5.4, 479], [0.8, 6.1, 518], [1.0, 6.9, 552]] },
+  { bw: 450, intakeKgMs: 9.5, points: [[0.2, 4.7, 401], [0.4, 5.2, 465], [0.6, 5.9, 515], [0.8, 6.7, 550], [1.0, 7.5, 600]] },
+  { bw: 500, intakeKgMs: 10.5, points: [[0.2, 5.1, 436], [0.4, 5.7, 505], [0.6, 6.4, 553], [0.8, 7.2, 583], [1.0, 8.2, 664]] },
+  { bw: 550, intakeKgMs: 11.4, points: [[0.2, 5.5, 478], [0.4, 6.1, 552], [0.6, 6.9, 598], [0.8, 7.9, 632], [1.0, 9.0, 720]] },
+  { bw: 600, intakeKgMs: 12.3, points: [[0.2, 5.8, 530], [0.4, 6.5, 612], [0.6, 7.5, 648], [0.8, 8.6, 687], [1.0, 9.9, 792]] },
+]
+
+export const CALF_MAINTENANCE = {
+  ENERGY_UFL_PER_KG075: 0.041, // INRA 2007: 0.041×BW^0.75 UFL/jour
+  PROTEIN_PDI_G_PER_KG075: 3.25, // INRA 2007: 3.25×BW^0.75 g PDI/jour
+} as const
+
+const CALF_BREED_FACTORS = {
+  "Holstein": 1.0,
+  "Jersey": 0.7,
+  "Montbéliarde": 0.85,
+  "Normande": 0.8,
+  "Simmental": 0.9,
+  "Fleckvieh": 0.9,
+  "Brune": 0.85,
+  "Prim'Holstein": 1.0,
+  "Tarentaise": 0.95,
+}
+
+// المفتاحان محفوظان لتوافق البيانات المخزنة؛ الحساب موحّد على
+// جداول INRA 2007 أعلاه (لا تحويل NRC→UFL موثق).
 export const CALF_STANDARDS = {
-  INRA2018: {
-    // Energy maintenance: UFL/jour = BASE_FACTOR × BW^0.75
-    // Conservative estimate adapted from classical INRA heifer formulas
-    ENERGY: {
-      MAINTENANCE_BASE: 0.07,      // UFL per kg^0.75 (conservative - calves have lower metabolic rate per unit weight than adults)
-      GROWTH_FACTOR: 4.6,          // UFL per kg of ADG (classical INRA heifer value)
-    },
-    // Protein: PDI g/jour = FACTOR × BW^0.75
-    PROTEIN: {
-      MAINTENANCE_FACTOR: 2.9,     // g PDI per kg^0.75 (NRC-based, conservative)
-      GROWTH_FACTOR: 270,          // g PDI per kg of ADG (classical INRA heifer value)
-    },
-    // المعادن: نموذج موحّد مصحح — انظر CALF_MINERAL_MODEL أعلاه
-    // Estimated Dry Matter Intake: kg MS/jour
-    // Calves consume ~2.5-3.5% of body weight as DM
-    INTAKE: {
-      DM_FACTOR: 0.025,            // Fraction of body weight consumed as DM (conservative)
-    },
-    // Breed multipliers for growth potential
-    BREED_FACTORS: {
-      "Holstein": 1.0,
-      "Jersey": 0.7,
-      "Montbéliarde": 0.85,
-      "Normande": 0.8,
-      "Simmental": 0.9,
-      "Fleckvieh": 0.9,
-      "Brune": 0.85,
-      "Prim'Holstein": 1.0,
-      "Tarentaise": 0.95,
-    },
-  },
-  NRC2001: {
-    // Based on NRC 2001 - Nutrient Requirements of Dairy Cattle (2001)
-    // More widely referenced standard for calf nutrition
-    ENERGY: {
-      MAINTENANCE_BASE: 0.081,     // UFL per kg^0.75 (0.34 MJ ME/kg^0.75 → UFL conversion)
-      GROWTH_FACTOR: 5.62,         // UFL per kg of ADG (23.5 MJ ME/kg gain → UFL conversion)
-    },
-    PROTEIN: {
-      MAINTENANCE_FACTOR: 2.9,     // g PDI per kg^0.75
-      GROWTH_FACTOR: 230,          // g PDI per kg of ADG (NRC 2001 value)
-    },
-    // المعادن: نموذج موحّد مصحح — انظر CALF_MINERAL_MODEL أعلاه
-    INTAKE: {
-      DM_FACTOR: 0.030,            // Fraction of body weight consumed as DM (slightly higher than INRA)
-    },
-    BREED_FACTORS: {
-      "Holstein": 1.0,
-      "Jersey": 0.7,
-      "Montbéliarde": 0.85,
-      "Normande": 0.8,
-      "Simmental": 0.9,
-      "Fleckvieh": 0.9,
-      "Brune": 0.85,
-      "Prim'Holstein": 1.0,
-      "Tarentaise": 0.95,
-    },
-  },
+  INRA2018: { BREED_FACTORS: CALF_BREED_FACTORS },
+  NRC2001: { BREED_FACTORS: CALF_BREED_FACTORS },
 }
 
 // ==========================================

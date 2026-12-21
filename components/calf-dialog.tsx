@@ -274,8 +274,8 @@ export function CalfDialog({ open, onOpenChange, calf, onSave }: CalfDialogProps
                   onChange={(e) => updateField("nutritionStandard", e.target.value as Calf["nutritionStandard"])}
                   className="w-full h-10 px-3 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-green-500"
                 >
-                  <option value="INRA2018">INRA (تقريبي)</option>
-                  <option value="NRC2001">NRC 2001</option>
+                  <option value="INRA2018">INRA 2007 (جداول العجول/العجلات)</option>
+                  <option value="NRC2001">INRA 2007 (جداول العجول/العجلات)</option>
                 </select>
               </div>
             </div>
@@ -284,7 +284,7 @@ export function CalfDialog({ open, onOpenChange, calf, onSave }: CalfDialogProps
           <div className="bg-green-50 border-l-4 border-green-500 p-4 rounded">
             <p className="text-sm text-green-900">
               <strong>💡 Aide à la saisie:</strong> La date de naissance détermine automatiquement le gain quotidien cible. 
-              Standards appliqués: {formData.nutritionStandard === "INRA2018" ? "INRA (تقريبي)" : "NRC 2001"}. 
+              Standards appliqués: {"INRA 2007 (جداول العجول/العجلات)"}. 
               Nouveaux-nés: 0.8-0.9 kg/jour, Après 30 jours: 0.7-0.8 kg/jour.
             </p>
           </div>

@@ -15,8 +15,10 @@
 // المعدنية. اسم المدخل المنشور مكتوب بجانب كل قيمة pdin. تنبيه:
 // digestibleProtein الحالية ليست بالضرورة PDIE للمدخل نفسه، ولم
 // تُغيَّر هنا. ما بقي غائبًا = غير معروف (لا صفر) ويُوسم ناقصًا في
-// الواجهة: الأعلاف الخشنة f1–f5 (لا مدخل مطابق في جداول المواد
-// العلفية، وFeedipedia لا تنشر Cl/S لها)، رجيع الكسكس c12 (تركيبه
+// الواجهة: Cl/S/Ca_abs/P_abs للأعلاف الخشنة f1–f5 (feedtables لا
+// تشمل الخشنات أصلًا وFeedipedia لا تنشر Cl/S لها؛ مصادر Cl البديلة
+// متضاربة حتى 13 ضعفًا فلا تُدخل كقيم افتراضية — DCAD يبقى غير
+// محسوب صراحة حتى تحليل مخبري)، رجيع الكسكس c12 (تركيبه
 // لا يطابق Wheat middlings المنشور)، الدهن المحمي c14 والخميرة
 // الحية s1 (منتجان خاصان لا مدخل مطابق)، CMV m1/m2 والبريمكس m7
 // (خلطات عامة بلا تركيب منشور)، وكل مداخل *_lab (تحاليل لم تُقَس
@@ -43,9 +45,11 @@ export const DEFAULT_FEED_LIBRARY = [
     nameFr: "Ensilage de maïs",
     type: "forage" as const,
     dryMatter: 32,
-    crudeProtein: 8.0,
-    digestibleProtein: 45,
-    ufl: 0.92,
+    crudeProtein: 6.9,
+    digestibleProtein: 65, // PDIE INRA 2007 (كانت 45 ≈ PDIN خطأً)
+    pdin: 42, // INRA 2007 "Ensilage de maïs"
+    starch: 29.1, // Feedipedia "Maize silage, dry matter 30-35%" % MS
+    ufl: 0.90,
     ufv: 0.90,
     ndf: 42,
     adf: 23,
@@ -57,7 +61,8 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.85, // قيمة الإشغال UEL/kg MS
     price: 0.08,
     availability: 10000,
-    source: "Tables INRA",
+    source: "Tables INRA 2007",
+    sourceBasis: "UFL/PDIN/PDIE/CP: مدخل INRA 2007 \"Ensilage de maïs\" (0.90/42/65، CP 69 غ/كغ MS)؛ نشا 29.1% Feedipedia \"Maize silage, dry matter 30-35%\". Cl/S/Ca_abs/P_abs غير منشورة للخشنات — DCAD يحتاج تحليل مخبر. انظر SYSTEM_BASIS.md",
     labAnalysis: false,
     description: "علف خشن عالي الطاقة، ممتاز للإنتاج العالي",
   },
@@ -94,8 +99,9 @@ export const DEFAULT_FEED_LIBRARY = [
     nameFr: "Ensilage d'herbe",
     type: "forage" as const,
     dryMatter: 25,
-    crudeProtein: 15.0,
-    digestibleProtein: 75,
+    crudeProtein: 13.4,
+    digestibleProtein: 71,
+    pdin: 82, // متوسط سيلاجات عشب محسوب INRA 2007 (Seenovia)
     ufl: 0.85,
     ufv: 0.82,
     ndf: 50,
@@ -108,7 +114,8 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 1.0, // قيمة الإشغال UEL/kg MS
     price: 0.06,
     availability: 8000,
-    source: "Tables INRA",
+    source: "INRA 2007 (moyenne documentée)",
+    sourceBasis: "UFL/PDIN/PDIE/CP: متوسط سيلاجات عشب تقليدية محسوب بقيم INRA 2007 (0.85/82/71، CP 134 غ/كغ MS، دراسة Seenovia Pays de la Loire 2017-2020) — متوسط موثق لا مدخل جدول حرفي. Cl/S/نشا غير منشورة — DCAD يحتاج تحليل مخبر. انظر SYSTEM_BASIS.md",
     labAnalysis: false,
     description: "علف خشن متوازن بروتين وطاقة",
   },
@@ -145,9 +152,10 @@ export const DEFAULT_FEED_LIBRARY = [
     nameFr: "Ensilage de luzerne",
     type: "forage" as const,
     dryMatter: 35,
-    crudeProtein: 19.0,
-    digestibleProtein: 100,
-    ufl: 0.78,
+    crudeProtein: 19.3,
+    digestibleProtein: 68, // PDIE INRA 2007 FE 5140 (كانت 100 بلا مصدر)
+    pdin: 118, // INRA 2007 FE 5140
+    ufl: 0.74,
     ufv: 0.74,
     ndf: 40,
     adf: 30,
@@ -159,7 +167,8 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.95, // قيمة الإشغال UEL/kg MS
     price: 0.12,
     availability: 5000,
-    source: "Tables INRA",
+    source: "Tables INRA 2007 FE 5140",
+    sourceBasis: "UFL/PDIN/PDIE/CP: مدخل INRA 2007 FE 5140 \"Luzerne en ensilage coupe fine préfané\" (0.74/118/68، CP 193 غ/كغ MS). Cl/S/نشا غير منشورة — DCAD يحتاج تحليل مخبر. انظر SYSTEM_BASIS.md",
     labAnalysis: false,
     description: "علف خشن عالي البروتين والكالسيوم",
   },
@@ -174,9 +183,10 @@ export const DEFAULT_FEED_LIBRARY = [
     nameFr: "Foin de luzerne",
     type: "forage" as const,
     dryMatter: 87,
-    crudeProtein: 18.0,
-    digestibleProtein: 95,
-    ufl: 0.72,
+    crudeProtein: 16.3,
+    digestibleProtein: 87,
+    pdin: 107, // INRA 2007 FF 3350
+    ufl: 0.62,
     ufv: 0.68,
     ndf: 45,
     adf: 32,
@@ -188,9 +198,10 @@ export const DEFAULT_FEED_LIBRARY = [
     fillValue: 0.9, // قيمة الإشغال UEL/kg MS
     price: 0.15,
     availability: 5000,
-    source: "Tables INRA",
+    source: "Tables INRA 2007 FF 3350",
+    sourceBasis: "UFL/PDIN/PDIE/CP: مدخل INRA 2007 FF 3350 \"Luzerne en foin fané au sol\" إزهار (0.62/107/87، CP 163 غ/كغ MS). Cl/S/نشا غير منشورة — DCAD يحتاج تحليل مخبر. انظر SYSTEM_BASIS.md",
     labAnalysis: false,
-    description: "دريس عالي الجودة، غني بالبروتين والكالسيوم",
+    description: "دريس برسيم مرحلة إزهار (INRA 2007 FF 3350)، غني بالكالسيوم",
   },
   {
     id: "f4_lab",
@@ -225,21 +236,23 @@ export const DEFAULT_FEED_LIBRARY = [
     nameFr: "Foin de prairie",
     type: "forage" as const,
     dryMatter: 85,
-    crudeProtein: 12.0,
-    digestibleProtein: 65,
-    ufl: 0.68,
+    crudeProtein: 8.8,
+    digestibleProtein: 73,
+    pdin: 58, // INRA 2007 foin de graminées qualité moyenne
+    ufl: 0.63,
     ufv: 0.65,
     ndf: 55,
     adf: 35,
-    calcium: 6.0,
-    phosphorus: 2.8,
+    calcium: 3.9,
+    phosphorus: 3.1,
     magnesium: 2.2,
     potassium: 22,
     sodium: 0.8,
     fillValue: 1.1, // قيمة الإشغال UEL/kg MS
     price: 0.10,
     availability: 6000,
-    source: "Tables INRA",
+    source: "Tables INRA 2007",
+    sourceBasis: "UFL/PDIN/PDIE/CP/Ca/P: مدخل INRA 2007 \"Foin de graminées de qualité moyenne\" (0.63/58/73، CP 88 غ/كغ MS) — أعيد تعريف العلف لأن CP 12% السابقة لا تطابق أي مدخل دريس براري منشور. Cl/S/نشا غير منشورة — DCAD يحتاج تحليل مخبر. انظر SYSTEM_BASIS.md",
     labAnalysis: false,
     description: "دريس متوسط الجودة، عالي الألياف",
   },

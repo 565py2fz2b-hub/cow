@@ -95,7 +95,9 @@ test("بند2 INRA-01 مبدئية: تغطية PDIN/نشا وحدود دنيا",
   assert.equal(v.isBalanced, true)
   assert.equal(v.verdict, "balanced_provisional")
   assert.equal(v.verdictLabel, "متوازنة مبدئيًا — بيانات كرش ناقصة")
-  assert.ok(v.rumenCoverage.pdinPercent < 90)
+  // بعد اكتمال PDIN الخشنات f1–f5 (2026-12-21) التغطية
+  // ≥90% والحكم مبدئي لنقص النشا وحده
+  assert.ok(v.rumenCoverage.pdinPercent >= 90)
   assert.ok(v.rumenCoverage.starchPercent < 90)
   assert.ok(v.rumenLowerBounds.pdinGrams > 0)
   assert.ok(

@@ -3,6 +3,7 @@ import { test } from "node:test"
 import {
   calculateThreeFeedRation,
   getSeuilPDI,
+  resolveManualCorrectionE,
   type ThreeFeedInput,
 } from "@/lib/nutrition/three-feed-ration-calculator"
 import { validateStoredFeedLibrary } from "@/lib/storage-schema"
@@ -132,4 +133,27 @@ test("مخطط التخزين: يقبل الحقول الجديدة ويرفض �
   const valid = validateStoredFeedLibrary([old, withNew, corrupt])
   assert.equal(valid?.length, 2)
   assert.equal(valid?.[1].pdin, 72)
+})
+
+test("هامش E اليدوي: يُصفَّر في وضع البقرة (BesUF شامل E) ويبقى في اليدوي", () => {
+  // وضع البقرة: أي قيمة مدخلة تُصفَّر حتى لا يُحتسب E مرتين
+  assert.equal(resolveManualCorrectionE(false, 1.24), 0)
+  assert.equal(resolveManualCorrectionE(false, 0), 0)
+  // الوضع اليدوي: BesUF خام، الهامش يمر كما هو
+  assert.equal(resolveManualCorrectionE(true, 1.24), 1.24)
+
+  // أثر فعلي: نتيجة وضع البقرة بهامش مدخل = النتيجة دون هامش حرفيًا،
+  // بينما الهامش اليدوي يغيّر الكميات فعلًا
+  const cowMode = calculateThreeFeedRation({
+    ...base,
+    correctionEnergetique: resolveManualCorrectionE(false, 1.24),
+  })
+  const noMargin = calculateThreeFeedRation(base)
+  assert.equal(cowMode.qiForage, noMargin.qiForage)
+  assert.equal(cowMode.qiConcentrate1, noMargin.qiConcentrate1)
+  const manualMode = calculateThreeFeedRation({
+    ...base,
+    correctionEnergetique: resolveManualCorrectionE(true, 1.24),
+  })
+  assert.notEqual(manualMode.qiForage, noMargin.qiForage)
 })

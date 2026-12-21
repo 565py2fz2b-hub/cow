@@ -24,6 +24,7 @@ import {
 import {
   calculateThreeFeedRation,
   getDefaultSubstitutionRate,
+  resolveManualCorrectionE,
   type ThreeFeedResult,
 } from "@/lib/nutrition/three-feed-ration-calculator"
 
@@ -161,7 +162,8 @@ export function ThreeFeedCalculator({
       besoinCalciumAbsorbable: besCaAbs,
       besoinPhosphorusAbsorbable: besPAbs,
       milkProductionKg: milkKg,
-      correctionEnergetique: correctionE,
+      // في وضع البقرة BesUF شامل E أصلًا، فالهامش اليدوي يُصفَّر حتى لا يُحتسب مرتين
+      correctionEnergetique: resolveManualCorrectionE(manualMode, correctionE),
     })
 
     setResult(output)
@@ -419,10 +421,18 @@ export function ThreeFeedCalculator({
             <Input
               type="number"
               step="0.1"
-              value={correctionE}
+              value={manualMode ? correctionE : 0}
+              disabled={!manualMode}
               onChange={(e) => setCorrectionE(parseFloat(e.target.value) || 0)}
               className="w-32"
             />
+            {!manualMode && (
+              <p className="text-xs text-gray-500 mt-1">
+                في وضع اختيار البقرة احتياج الطاقة (BesUF) يشمل تصحيح E
+                التقديري أصلًا، فالحقل معطّل حتى لا يُحتسب E مرتين. الهامش
+                اليدوي متاح في الوضع اليدوي فقط حيث BesUF خام.
+              </p>
+            )}
           </div>
 
           <Button
