@@ -83,8 +83,8 @@ export function CalfNutrition({ calves, setCalves }: CalfNutritionProps) {
           Besoin de Croissance des Veaux (Calf Growth Requirements)
         </h1>
         <p className="text-gray-600">
-          Calculez les besoins nutritionnels pour la croissance des nouveaux-nés. 
-          Sélectionnez la méthode de référence: INRA (approché) ou NRC 2001
+          Calculez les besoins nutritionnels de croissance des veaux sevrés.
+          Hypothèse: veau sevré/ruminant (tables INRA 2007 veaux d&apos;élevage, dès 50 kg) — la phase lactée (lait/allaitement) n&apos;est pas couverte.
         </p>
       </motion.div>
 
@@ -548,6 +548,9 @@ function CalfGrowthAnalysisView({
             </p>
             <p>
               <strong>Consommation Estimée:</strong> capacité d&apos;ingestion des tables INRA 2007 selon le poids (kg MS/jour, UEB au-delà de 150 kg)
+            </p>
+            <p>
+              <strong>Hypothèse:</strong> veau sevré/ruminant dès 50 kg (Tableau 3 veaux d&apos;élevage, après sevrage) ; un veau de 50 kg encore au lait relève d&apos;un plan d&apos;allaitement, pas de ces tables.
             </p>
           </CardContent>
         </Card>
