@@ -63,6 +63,18 @@ export interface ThreeFeedInput {
   ufSimilarityThreshold?: number
 }
 
+/**
+ * هامش E اليدوي صالح فقط في الوضع اليدوي حيث BesUF خام.
+ * في وضع اختيار البقرة يأتي BesUF من energy.total شاملًا E التقديري أصلًا،
+ * فإضافة هامش يدوي هناك تحتسب E مرتين — لذلك يُصفَّر قسرًا.
+ */
+export function resolveManualCorrectionE(
+  manualMode: boolean,
+  enteredValue: number
+): number {
+  return manualMode ? enteredValue : 0
+}
+
 export type ThreeFeedStepId =
   | "forage_only"
   | "needs_concentrate1"
