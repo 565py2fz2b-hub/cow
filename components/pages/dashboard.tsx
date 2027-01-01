@@ -295,7 +295,7 @@ export function Dashboard({ cows, rations, healthRecords, farmSettings, setFarmS
                 </div>
               ) : (
                 <div className="space-y-3">
-                  {healthRecords
+                  {[...healthRecords]
                     .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
                     .slice(0, 5)
                     .map((record) => {
