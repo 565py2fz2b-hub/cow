@@ -11,6 +11,7 @@ import {
   type ThreeFeedInput,
 } from "@/lib/nutrition"
 import { calculateAge } from "@/lib/utils"
+import { withPinnedToday } from "./fixed-clock"
 import { parseStoredValue } from "@/hooks/use-local-storage"
 import {
   validateStoredCalves,
@@ -107,16 +108,15 @@ test("parseLocalDate rejects impossible calendar dates instead of rolling over",
 })
 
 test("calculateAge reports completed months/years and handles invalid dates", () => {
-  const now = new Date()
-  const elevenMonthsAgo = new Date(now.getFullYear(), now.getMonth() - 11, 15)
-  const iso = (date: Date) =>
-    `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(
-      date.getDate()
-    ).padStart(2, "0")}`
-
-  assert.equal(calculateAge(iso(elevenMonthsAgo)), "11 mois")
-  assert.equal(calculateAge("2999-01-01"), "—")
-  assert.equal(calculateAge("2025-02-30"), "—")
+  withPinnedToday("2026-06-15", () => {
+    // يوم الذكرى لم يحلّ بعد: 11 شهرًا ناقصة يومًا = 10 أشهر مكتملة
+    assert.equal(calculateAge("2025-07-16"), "10 mois")
+    assert.equal(calculateAge("2025-07-15"), "11 mois")
+    assert.equal(calculateAge("2025-06-15"), "1 an")
+    assert.equal(calculateAge("2024-06-15"), "2 ans")
+    assert.equal(calculateAge("2999-01-01"), "—")
+    assert.equal(calculateAge("2025-02-30"), "—")
+  })
 })
 
 const threeFeedInput: ThreeFeedInput = {

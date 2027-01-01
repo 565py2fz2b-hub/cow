@@ -295,7 +295,7 @@ export const DEFAULT_FEED_LIBRARY = [
     type: "forage" as const,
     dryMatter: 86,
     crudeProtein: 3.5,
-    digestibleProtein: 44,
+    digestibleProtein: 44, // PDIE كتيب INRA 2007 للأعلاف الخشنة. feedtables On DM = 51 — لا يُستبدل هنا (انظر SYSTEM_BASIS)
     ufl: 0.42,
     ufv: 0.40,
     ndf: 75,
@@ -314,7 +314,7 @@ export const DEFAULT_FEED_LIBRARY = [
     price: 0.05,
     availability: 8000,
     source: "Tables INRA",
-    sourceBasis: "UFL/PDIN/PDIE (INRA 2007) وCa_abs/P_abs/Cl/S: INRA-CIRAD-AFZ feedtables \"Wheat straw\" — انظر SYSTEM_BASIS.md",
+    sourceBasis: "PDIN 24 وCa_abs/P_abs/Cl/S: feedtables \"Wheat straw\" على أساس المادة الجافة. UFL 0.42 وUFV 0.40 وPDIE 44 من كتيب INRA 2007 للخشنات لا من عمود feedtables On DM (0.49 / 0.37 / 51): استبدالها يجعل تخفيف الجافة إلى 1.5% من الوزن مع سقف بروتين +15% غير ممكن. انظر SYSTEM_BASIS.md",
     labAnalysis: false,
     description: "مادة مالئة، عالي الألياف، منخفض القيمة الغذائية",
   },

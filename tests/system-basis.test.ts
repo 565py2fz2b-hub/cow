@@ -19,8 +19,9 @@ test("الأعلاف الـ19 تحمل وسم مصدر/أساس صريحًا", (
 })
 
 test("قيم PDIE/UFL المصححة تطابق INRA 2007 feedtables", () => {
+  // f7 مستثنى: UFL/PDIE من كتيب الخشنات لا من عمود feedtables On DM
   const expected: Record<string, [number, number]> = {
-    f6: [0.76, 110], f7: [0.42, 44], c1: [1.26, 95], c2: [1.09, 100], c3: [1.18, 104],
+    f6: [0.76, 110], c1: [1.26, 95], c2: [1.09, 100], c3: [1.18, 104],
     c4: [0.97, 74], c5: [1.18, 264], c6: [0.95, 156], c7: [0.69, 109], c8: [0.94, 200],
     c9: [0.9, 91], c10: [1, 108], c11: [0.85, 62], c13: [1.57, 77],
   }
@@ -29,6 +30,11 @@ test("قيم PDIE/UFL المصححة تطابق INRA 2007 feedtables", () => {
     assert.equal(feed?.ufl, ufl, `${id} ufl`)
     assert.equal(feed?.digestibleProtein, pdie, `${id} pdie`)
   }
+  const straw = library.find((f) => f.id === "f7")
+  assert.equal(straw?.ufl, 0.42)
+  assert.equal(straw?.digestibleProtein, 44)
+  assert.match(straw?.sourceBasis ?? "", /0\.49/)
+  assert.match(straw?.sourceBasis ?? "", /51/)
 })
 
 test("SYSTEM_BASIS يصرّح بالهجين وقواعد عدم الخلط", () => {
