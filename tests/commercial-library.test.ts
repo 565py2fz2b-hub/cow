@@ -5,6 +5,7 @@ import { validateStoredFeedLibrary } from "@/lib/storage-schema"
 import { validateMsPct } from "@/lib/commercial/as-fed"
 import {
   createLabLot,
+  forageTableStillDriving,
   missingDataBadges,
   rationsUsingFeed,
   safePricePerKgBrut,
@@ -236,6 +237,23 @@ test("إنشاء دفعة مخبر ينسخ دون تعديل الأصل", () =>
   lot.dryMatter = 38
   lot.chloride = 4.1
   assert.deepEqual(base, snapshot)
+})
+
+test("تغيّر MS أو البروتين الخام دون UFL/PDIE يُبقي الجدول هو قائد العليقة", () => {
+  const base = byId.get("f1")!
+  assert.equal(forageTableStillDriving(base, base), false)
+  assert.equal(
+    forageTableStillDriving({ ...base, dryMatter: 33, crudeProtein: 7.4 }, base),
+    true
+  )
+  assert.equal(
+    forageTableStillDriving(
+      { ...base, crudeProtein: 8.1, digestibleProtein: 70 },
+      base
+    ),
+    false
+  )
+  assert.equal(forageTableStillDriving({ ...base, chloride: 2.2 }, base), false)
 })
 
 test("وسوم النقص وDCAD", () => {
