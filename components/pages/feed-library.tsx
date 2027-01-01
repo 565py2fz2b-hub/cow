@@ -21,6 +21,7 @@ import { generateId, formatDate } from "@/lib/utils"
 import { normalizeFeedName } from "@/lib/formula-templates"
 import { getDefaultSubstitutionRate } from "@/lib/nutrition/three-feed-ration-calculator"
 import { pricePerKgBrut, validateMsPct } from "@/lib/commercial/as-fed"
+import { feedDcad } from "@/lib/commercial/dcad"
 import { useToast } from "@/hooks/use-toast"
 import { useFarmSettings, currencySymbol } from "@/hooks/use-farm-settings"
 
@@ -92,6 +93,80 @@ export function missingDataBadges(feed: FeedIngredient): string[] {
     badges.push("DCAD ناقص")
   }
   return badges
+}
+
+/**
+ * تحليل الخشن غيّر MS أو البروتين الخام، بينما UFL وPDIE وPDIN
+ * ما زالت نسخة الجدول. العليقة تستهلك هذه الثلاثة لا البروتين الخام.
+ */
+export function forageTableStillDriving(
+  lot: Partial<FeedIngredient>,
+  base: Pick<
+    FeedIngredient,
+    "dryMatter" | "crudeProtein" | "ufl" | "digestibleProtein" | "pdin"
+  > | undefined
+): boolean {
+  if (!base) return false
+  const compositionChanged =
+    lot.dryMatter !== base.dryMatter || lot.crudeProtein !== base.crudeProtein
+  const tableEnergyUnchanged =
+    lot.ufl === base.ufl &&
+    lot.digestibleProtein === base.digestibleProtein &&
+    lot.pdin === base.pdin
+  return compositionChanged && tableEnergyUnchanged
+}
+
+function ForageLabStatus({
+  formData,
+  parent,
+}: {
+  formData: Partial<FeedIngredient>
+  parent: FeedIngredient | undefined
+}) {
+  const dcad = feedDcad({
+    id: formData.id ?? "draft",
+    name: formData.name ?? "",
+    sodium: formData.sodium,
+    potassium: formData.potassium,
+    chloride: formData.chloride,
+    sulfur: formData.sulfur,
+  } as FeedIngredient)
+  const tableStillDriving = forageTableStillDriving(formData, parent)
+  return (
+    <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm space-y-2">
+      <p className="font-medium text-amber-950">
+        تحليل الخشن يفتح DCAD فقط إذا اكتملت Na وK وCl وS بوحدة g/kg MS
+      </p>
+      {dcad.dcadMeqPerKgMs === null ? (
+        <p className="text-amber-800">
+          DCAD غير محسوب. الناقص:{" "}
+          {dcad.missing
+            .map((element) =>
+              element === "sodium"
+                ? "Na"
+                : element === "potassium"
+                  ? "K"
+                  : element === "chloride"
+                    ? "Cl"
+                    : "S"
+            )
+            .join("، ")}
+          . لا يُفترض صفر لعنصر فارغ. 0.35% MS = 3.5 g/kg MS.
+        </p>
+      ) : (
+        <p className="text-emerald-800 font-medium">
+          DCAD هذه الدفعة: {Math.round(dcad.dcadMeqPerKgMs)} mEq/kg MS
+        </p>
+      )}
+      {tableStillDriving && (
+        <p className="text-amber-900">
+          المادة الجافة أو البروتين الخام تغيّرا عن الجدول، لكن UFL وPDIE وPDIN
+          ما زالت نسخة الأصل. العليقة تحسب الطاقة والبروتين من هذه الثلاثة، لا من
+          البروتين الخام، إلى أن تعدّلها من التحليل أو تتركها وتصرّح بذلك.
+        </p>
+      )}
+    </div>
+  )
 }
 
 /**
@@ -623,6 +698,18 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary, rations = [] }: FeedL
                       ))}
                     </div>
                   )}
+                  {(() => {
+                    const dcad = feedDcad(feed).dcadMeqPerKgMs
+                    if (dcad === null) return null
+                    return (
+                      <div className="flex items-center justify-between text-xs bg-slate-50 rounded p-2">
+                        <span className="text-slate-700">DCAD</span>
+                        <span className="font-bold text-slate-900">
+                          {Math.round(dcad)} mEq/kg MS
+                        </span>
+                      </div>
+                    )
+                  })()}
                   {feed.isCustomLabLot && (
                     <Badge
                       variant="outline"
@@ -852,7 +939,19 @@ export function FeedLibrary({ feedLibrary, setFeedLibrary, rations = [] }: FeedL
               }
             </DialogDescription>
           </DialogHeader>
-          
+
+          {formData.type === "forage" &&
+            (creatingLabLot || formData.labAnalysis || formData.isCustomLabLot) && (
+              <ForageLabStatus
+                formData={formData}
+                parent={
+                  formData.baseFeedId
+                    ? feedLibrary.find((feed) => feed.id === formData.baseFeedId)
+                    : undefined
+                }
+              />
+            )}
+
           <div className="space-y-6 py-4">
             {/* Basic Information */}
             <div className="space-y-4">
